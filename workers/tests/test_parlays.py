@@ -64,10 +64,11 @@ class TestParlay(ap.ParlayAgent):
 
 def agent(data: ps.SlotQuotes | None, *, tier: str = "safer", at: datetime = COMMIT,
           db_now: datetime = COMMIT, guard=lambda: None, client: Any = None,
-          starts: Any = None) -> TestParlay:
+          starts: Any = None, no_quotes: Any = None) -> TestParlay:
     a = type(f"Test{tier}", (TestParlay,), {"tier": tier})(
         client=client or FakeClient(), clock=lambda: at, slots=lambda key: data, guard=guard,
-        db_now=lambda: db_now, rho=T, draws=2000, starts=starts or (lambda events: {}))
+        db_now=lambda: db_now, rho=T, draws=2000, starts=starts or (lambda events: {}),
+        no_quotes=no_quotes or (lambda key, at: "no re-quote for this slot (test)"))
     return a
 
 
@@ -153,14 +154,108 @@ class SharedRequote(LedgerTestCase):
         self.assertIn("hour='10,16'", str(job.trigger))
 
 
+class LostSlot(LedgerTestCase):
+    """Owner, Nov 30: a slot whose tiers go empty on `fresh` pushes once, naming the
+    slot and the re-quote's wall time; a re-quote still running at :43 logs at
+    ERROR; a late re-quote is a failed job, never a success."""
+
+    KEY = ps.slot_key(COMMIT)
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.sent: list[Any] = []
+        for clear in (kb.SLOT_REQUOTE.clear, ps._STORE.clear, ps._ALERTED.clear, ps._RUNNING.clear):
+            self.addCleanup(clear)
+        ps._ALERTED.clear()
+        import logging
+        logging.disable(logging.NOTSET)  # tests/__init__ silences logs; the ERROR line is the behaviour here
+        self.addCleanup(logging.disable, logging.CRITICAL)
+
+    def late_job(self, finished: datetime):
+        data = slot()
+        data.finished_at = finished
+        with mock.patch.object(ps, "gate_open", lambda: None), mock.patch.object(ps, "requote_slot", lambda: data), \
+                mock.patch.object(ps.push, "send", self.sent.append):
+            return ps.requote_job()
+
+    def test_commit_and_warning_times_are_chicago_45_and_43(self):
+        self.assertEqual(ps.commit_at(self.KEY), COMMIT)
+        self.assertEqual(ps.warn_at(self.KEY), COMMIT - timedelta(minutes=2))
+        pm = (date(2026, 11, 25), "pm")
+        self.assertEqual(ps.commit_at(pm), datetime(2026, 11, 25, 22, 45, tzinfo=UTC))
+
+    def test_a_requote_finished_after_the_commit_pushes_its_wall_time_and_fails_the_job(self):
+        with self.assertLogs("valemont.parlay_slot", "ERROR"), self.assertRaises(ps.SlotLost):
+            self.late_job(COMMIT + timedelta(seconds=1))
+        (msg,) = self.sent
+        self.assertEqual(msg.kind, "parlay_slot_lost")
+        self.assertIn("2026-11-22 am", msg.title)
+        self.assertIn("ran 721 s", msg.body)  # REQUOTED (:33) to :45:01
+        self.assertIn("after the :45 commit", msg.body)
+
+    def test_a_requote_finished_before_the_commit_is_a_success_and_pushes_nothing(self):
+        r = self.late_job(COMMIT - timedelta(seconds=1))
+        self.assertIn("2026-11-22 am", r.job_note)
+        self.assertEqual(self.sent, [])
+
+    def test_no_requote_at_the_commit_pushes_once_per_slot(self):
+        with self.assertLogs("valemont.parlay_slot", "ERROR"):
+            why = ps.no_quotes_at_commit(self.KEY, COMMIT, send=self.sent.append)
+            ps.no_quotes_at_commit(self.KEY, COMMIT, send=self.sent.append)  # the second tier
+        self.assertIn("no re-quote", why)
+        (msg,) = self.sent
+        self.assertIn("2026-11-22 am", msg.title)
+
+    def test_a_requote_still_running_at_the_commit_logs_and_leaves_the_push_to_its_finish(self):
+        ps._RUNNING[self.KEY] = REQUOTED
+        with self.assertLogs("valemont.parlay_slot", "ERROR"):
+            why = ps.no_quotes_at_commit(self.KEY, COMMIT, send=self.sent.append)
+        self.assertIn("still running", why)
+        self.assertIn("720 s", why)
+        self.assertEqual(self.sent, [])
+        with self.assertLogs("valemont.parlay_slot", "ERROR"), self.assertRaises(ps.SlotLost):
+            self.late_job(COMMIT + timedelta(minutes=30))
+        self.assertEqual(len(self.sent), 1)  # one push for the slot, from the finish
+
+    def test_a_requote_still_running_at_43_logs_at_error(self):
+        timers = []
+
+        class FakeTimer:
+            def __init__(self, delay, fn):
+                self.delay, self.fn, self.cancelled = delay, fn, False
+                timers.append(self)
+
+            def start(self):
+                pass
+
+            def cancel(self):
+                self.cancelled = True
+
+        def requote(events):
+            with self.assertLogs("valemont.parlay_slot", "ERROR") as logs:
+                timers[0].fn()  # :43 arrives while the re-quote is still going
+            self.assertIn("STILL RUNNING at :43", logs.output[0])
+            self.assertEqual(ps.running_since(self.KEY), REQUOTED)
+            return slot().requote
+
+        rows = [{k: v for k, v in market(i).__dict__.items()} for i in range(3)]
+        ps.requote_slot(now=lambda: REQUOTED, read=lambda: (rows, {}), requote=requote, timer=FakeTimer)
+        (t,) = timers
+        self.assertEqual(t.delay, 600.0)  # :33 to :43
+        self.assertTrue(t.cancelled)
+        self.assertIsNone(ps.running_since(self.KEY))
+
+
 # --------------------------------------------------------------------------- the agent
 class Thesis(LedgerTestCase):
     def test_no_requote_for_the_slot_is_an_empty_slot_bound_by_fresh(self):
-        a = agent(None)
+        seen = []
+        a = agent(None, no_quotes=lambda key, at: seen.append((key, at)) or "why it is empty")
         a._tick_run_id = 1
         self.assertIsNone(a.form_thesis(a.observe()))
         (kind, detail), = [e for e in self.ledger.events() if e[0] == "gate_evaluated"]
-        self.assertEqual(detail["binding"], "fresh")
+        self.assertEqual((detail["binding"], detail["why"]), ("fresh", "why it is empty"))
+        self.assertEqual(seen, [(ps.slot_key(COMMIT), COMMIT)])  # owner, Nov 30: the lost slot is reported
 
     def test_a_leg_older_than_20_minutes_at_selection_is_dropped(self):
         a = agent(slot(quoted_at=COMMIT - timedelta(minutes=21)))
