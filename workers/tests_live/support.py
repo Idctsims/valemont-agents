@@ -85,35 +85,51 @@ class LiveLedgerTestCase(unittest.TestCase):
     #: Generous: the wait is a poll on the server, so this only bounds a hang.
     SERVER_WAIT_TIMEOUT = timedelta(seconds=30)
 
-    #: Every row that belongs to something other than a test agent, per table.
-    #: `briefs` has no agent at all, so any row there counts. An event with a
-    #: NULL agent is not quarantined by anything, so it counts too.
-    NON_TEST_ROWS = """
+    #: Where each table's ids stood when the test began: a row above the floor
+    #: was written during the test, by it or by anyone else.
+    FLOORS = """
+        SELECT (SELECT coalesce(max(id), 0) FROM runs),
+               (SELECT coalesce(max(id), 0) FROM events),
+               (SELECT coalesce(max(id), 0) FROM briefs)
+    """
+
+    #: The test's OWN rows that belong to a real agent, per table. Its own rows
+    #: are those under a run it started (every harness run is noted
+    #: 'tests_live...', above the floor) or on a commitment it created, and
+    #: their children. Each must belong to a test agent. Counting only these
+    #: (owner, 2026-11-30, the #98/#115 pattern) is what lets the suite run while
+    #: the parlay agents write real rows around the clock: the old whole-table
+    #: count failed whichever test overlapped a real capture or sweep.
+    #:
+    #: Two kinds of row carry no agent or run, so they are counted above the
+    #: floor globally: an event with a NULL agent (one ever, Oct 20) and a real
+    #: brief (the morning brief job, once a day 06:15-09:30 Chicago). Those are
+    #: the only collisions left.
+    OWN_REAL_ROWS = """
+        WITH own_runs AS (
+               SELECT id FROM runs WHERE id > %(run_floor)s AND notes LIKE 'tests_live%%'),
+             own_c AS (
+               SELECT id FROM commitments
+                WHERE id = ANY(%(created)s) OR run_id IN (SELECT id FROM own_runs)),
+             real_c AS (
+               SELECT c.id FROM commitments c JOIN agents a ON a.id = c.agent_id
+                WHERE c.id IN (SELECT id FROM own_c) AND NOT a.is_test)
         SELECT
           (SELECT count(*) FROM runs r JOIN agents a ON a.id = r.agent_id
-            WHERE NOT a.is_test),
+            WHERE r.id IN (SELECT id FROM own_runs) AND NOT a.is_test),
           (SELECT count(*) FROM events e LEFT JOIN agents a ON a.id = e.agent_id
-            WHERE a.is_test IS NOT TRUE),
-          (SELECT count(*) FROM commitments c JOIN agents a ON a.id = c.agent_id
-            WHERE NOT a.is_test),
-          (SELECT count(*) FROM legs x JOIN commitments c ON c.id = x.commitment_id
-            JOIN agents a ON a.id = c.agent_id WHERE NOT a.is_test),
-          (SELECT count(*) FROM resolutions x JOIN commitments c ON c.id = x.commitment_id
-            JOIN agents a ON a.id = c.agent_id WHERE NOT a.is_test),
-          (SELECT count(*) FROM resolution_attempts x
-            JOIN commitments c ON c.id = x.commitment_id
-            JOIN agents a ON a.id = c.agent_id WHERE NOT a.is_test),
-          (SELECT count(*) FROM closing_snapshots x
-            JOIN commitments c ON c.id = x.commitment_id
-            JOIN agents a ON a.id = c.agent_id WHERE NOT a.is_test),
-          (SELECT count(*) FROM commitment_factors x
-            JOIN commitments c ON c.id = x.commitment_id
-            JOIN agents a ON a.id = c.agent_id WHERE NOT a.is_test),
-          (SELECT count(*) FROM selections x JOIN commitments c ON c.id = x.commitment_id
-            JOIN agents a ON a.id = c.agent_id WHERE NOT a.is_test),
-          (SELECT count(*) FROM briefs)
+            WHERE e.id > %(event_floor)s
+              AND (e.agent_id IS NULL OR (e.run_id IN (SELECT id FROM own_runs) AND NOT a.is_test))),
+          (SELECT count(*) FROM real_c),
+          (SELECT count(*) FROM legs WHERE commitment_id IN (SELECT id FROM real_c)),
+          (SELECT count(*) FROM resolutions WHERE commitment_id IN (SELECT id FROM real_c)),
+          (SELECT count(*) FROM resolution_attempts WHERE commitment_id IN (SELECT id FROM real_c)),
+          (SELECT count(*) FROM closing_snapshots WHERE commitment_id IN (SELECT id FROM real_c)),
+          (SELECT count(*) FROM commitment_factors WHERE commitment_id IN (SELECT id FROM real_c)),
+          (SELECT count(*) FROM selections WHERE commitment_id IN (SELECT id FROM real_c)),
+          (SELECT count(*) FROM briefs WHERE id > %(brief_floor)s AND NOT is_test)
     """
-    NON_TEST_TABLES = (
+    OWN_TABLES = (
         "runs", "events", "commitments", "legs", "resolutions",
         "resolution_attempts", "closing_snapshots", "commitment_factors",
         "selections", "briefs",
@@ -122,15 +138,21 @@ class LiveLedgerTestCase(unittest.TestCase):
     def setUp(self) -> None:
         #: Commitment ids this test wrote, checked for due-set leaks on the way out.
         self._created: list[int] = []
-        self._non_test_before = self._non_test_rows()
+        self._floors = self._id_floors()
         self.run_id = ledger.start_run(self.agent_id, notes="tests_live")
         self.addCleanup(self._close_run)
         self.addCleanup(self._assert_quarantined)
 
-    def _non_test_rows(self) -> dict[str, int]:
+    def _id_floors(self) -> dict[str, int]:
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn, conn.cursor() as cur:
-            cur.execute(self.NON_TEST_ROWS)
-            return dict(zip(self.NON_TEST_TABLES, cur.fetchone()))
+            cur.execute(self.FLOORS)
+            run_floor, event_floor, brief_floor = cur.fetchone()
+            return {"run_floor": run_floor, "event_floor": event_floor, "brief_floor": brief_floor}
+
+    def _own_real_rows(self) -> dict[str, int]:
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn, conn.cursor() as cur:
+            cur.execute(self.OWN_REAL_ROWS, {**self._floors, "created": list(self._created)})
+            return dict(zip(self.OWN_TABLES, cur.fetchone()))
 
     def _close_run(self) -> None:
         try:
@@ -142,29 +164,25 @@ class LiveLedgerTestCase(unittest.TestCase):
         """Nothing this test wrote may belong to an agent in the track record.
 
         Two halves. `_test` must still carry its flag, or everything it wrote
-        just joined the track record. And the count of non-test rows in every
-        ledger table must be unchanged, which is the direct check: a test that
-        wrote as a real agent, or wrote a brief, moves a number here.
+        just joined the track record. And none of the test's own rows (its
+        runs, their events and commitments, the commitments it created, and
+        their legs, resolutions, attempts, snapshots, factors and selections)
+        may belong to a real agent; nor may a real brief or an agentless event
+        appear while it runs.
 
-        The count is global, so a real agent writing concurrently would trip it.
-        None has ever written (see CLAUDE.md, Current State); once one runs, a
-        failure here names the table, and a production write shows up as rows
-        belonging to that agent rather than to this test's run.
+        Until Nov 30 this counted every real row in each table, so the parlay
+        agents' real captures and sweeps (from Nov 21) failed whichever test they
+        overlapped: two merge gates on Nov 30 each failed one test that way.
         """
         self.assertTrue(
             ledger.agent_is_test(TEST_SLUG),
             f"{TEST_SLUG} lost its is_test flag mid-run",
         )
-        after = self._non_test_rows()
-        changed = {
-            table: (self._non_test_before[table], after[table])
-            for table in self.NON_TEST_TABLES
-            if after[table] != self._non_test_before[table]
-        }
+        own = self._own_real_rows()
+        wrong = {table: n for table, n in own.items() if n}
         self.assertEqual(
-            changed, {},
-            f"non-test rows changed during this test (table: before, after): "
-            f"{changed}",
+            wrong, {},
+            f"this test's own rows belong to a real agent (table: rows): {wrong}",
         )
         self._assert_left_nothing_due()
 
