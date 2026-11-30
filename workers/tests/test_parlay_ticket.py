@@ -190,10 +190,15 @@ class Search(unittest.TestCase):
         self.assertEqual([s.encode("utf-8") for s in one.ticket.leg_reasons],
                          [s.encode("utf-8") for s in two.ticket.leg_reasons])
 
-    def test_too_few_candidates_is_an_empty_slot_naming_rules_1_to_4(self):
+    def test_fewer_candidates_than_the_tier_minimum_binds_window_as_stamped(self):
+        # Owner, Nov 24 (item 5): §3's "too few candidates" is `window`, never "rules 1-4".
+        # At 92c no Safer count reaches 0.40 (0.92^5 = 0.659): the window's own wording.
         r = pt.search("safer", board(2), T, sport="Basketball", **DRAWS)
         self.assertIsNone(r.ticket)
-        self.assertEqual(r.binding, "rules 1-4: 2 candidates < 3")
+        self.assertEqual(r.binding, "window: no leg count from 3 to 5 reaches it on asks 92-92¢")
+        # At 75c, 4 legs reach it (0.316): two candidates are too few, counts recorded.
+        r = pt.search("safer", board(2, ask="0.75", p="0.78"), T, sport="Basketball", **DRAWS)
+        self.assertEqual(r.binding, "window: 2 candidates < 4, the fewest legs that reach the window")
 
     def test_a_tier_that_cannot_reach_its_window_is_empty_with_window_never_a_wider_band(self):
         cands = sorted(board(5, ask="0.95", p="0.96"), key=lambda c: c.order)  # 0.95^5 = 0.774 > 0.40
@@ -216,7 +221,7 @@ class Search(unittest.TestCase):
         r = pt.search("safer", [], T, sport="Tennis", **DRAWS)
         self.assertEqual((r.ticket, r.binding, r.candidates), (None, "no candidates", 0))
         r2 = pt.search("safer", board(2, sport="Tennis"), T, sport="Tennis", **DRAWS)
-        self.assertEqual(r2.binding, "rules 1-4: 2 candidates < 3")
+        self.assertTrue(r2.binding.startswith("window: "))  # candidates, however few: never "no candidates"
 
     def test_an_empty_slot_names_the_rule_that_bound(self):
         # Reachable counts exist (75c legs), but one event caps them to one leg each: event cap binds.
@@ -499,7 +504,8 @@ class Slot(unittest.TestCase):
                                 ("lotto", "sport", "Basketball"), ("lotto", "sport", "Hockey"),
                                 ("lotto", "cross_sport", None)])
         by = {k: r for k, r in zip(keys, s.results)}
-        self.assertEqual(by[("mid", "sport", "Hockey")].binding, "rules 1-4: 4 candidates < 6")
+        self.assertEqual(by[("mid", "sport", "Hockey")].binding,
+                         "window: 4 candidates < 7, the fewest legs that reach the window")
         for r in s.results:
             if r.ticket and r.scope == "sport":
                 self.assertEqual({c.m.sport for c in r.ticket.legs}, {r.sport})
