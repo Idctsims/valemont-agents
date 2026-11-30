@@ -48,6 +48,32 @@ pick.
     fallback is acceptable, because this is a private, single-user app.
 13. **MASTER_PLAN Chat 6 item 3's checklist line** now reads "a screenshot
     or a shared image lands in the Lookbook."
+14. **Board layout: B, the table (flat lay). Final pick (owner,
+    2026-11-30)**, after reviewing both on the Preview deployment (A was
+    the provisional pick). Two binding conditions:
+    - **14a. Every piece carries its slot in the data model** (`head`,
+      `outer`, `top`, `bottom`, `shoes`, `accessories`), even though B
+      lays nothing out by slot. That way a column view can be added later
+      without a migration.
+      - `pieces.slot` is NOT NULL, with a CHECK over those six values.
+        It is set at ingest (the vision or ladder category, mapped) and
+        can be edited by the owner.
+      - Every item in a `fit_versions.layout` also stores the slot it
+        filled when the fit was saved.
+      - So a column view is a new page reading the same rows.
+    - **14b. The designer's critique explicitly covers proportion and
+      length on the owner's frame**, because the flat lay will not show
+      it.
+      - The critique's structured output has a required
+        `proportion_and_length` section, read against the size profile:
+        hems and the trouser break, sleeve length, rise, the
+        shoulder-to-hem line, and scale against the frame.
+      - A critique without it is invalid and retried once, then refused
+        loudly; a test proves it.
+      - This needs the frame itself in the size profile (Phase 6.1
+        question Q1).
+15. Depop and Grailed: Safari share only, no Watch (single-item resale;
+    H2).
 
 Where it sits: both features fold into Chat 6 (the Lookbook and the vision
 service). The sequence stands (owner, Nov 2): 8 → 9 → 10–12 → 6 → 13. This
@@ -418,11 +444,11 @@ anon nothing, `valemont_readonly` select. The worker writes through
 |---|---|---|
 | `size_profiles` | **append-only**, versioned | `version` (unique), `profile` jsonb (tops, chest, neck/sleeve, waist, inseam, rise, shoe size and width, hat, per-category fit, per-brand overrides), `created_at`. The latest row is current; a fit version stores the `size_profile_id` it was built under |
 | `retailers` | app table | `domain` unique, `name`, `trust` 1–3, `last_step`, `blocked_seen_at` |
-| `pieces` | app table: owner may update `status` (want / owned / archived), `category`, `notes` only | `canonical_url` unique, `retailer_id`, `brand`, `title`, `colorway`, `category`, `origin` (link / shortcut / extract / closet) |
+| `pieces` | app table: owner may update `status` (want / owned / archived), `category`, `slot`, `notes` only | `canonical_url` unique, `retailer_id`, `brand`, `title`, `colorway`, `category`, **`slot` NOT NULL, CHECK in (head, outer, top, bottom, shoes, accessories)** (§0.14a), `origin` (link / shortcut / extract / closet) |
 | `piece_snapshots` | **append-only** | `piece_id`, `fetched_at`, `step` (0–5), `http_status`, `price`, `currency`, `sizes` jsonb `[{label, canon, available}]`, `via`. Price history for Watch |
 | `piece_images` | app table | `piece_id`, `sort`, `source_url`, `path`, `cutout_path`, `bytes`, `w`, `h` |
 | `fits` | app table (identity only) | `name`, `archived` |
-| `fit_versions` | **append-only** | `fit_id`, `version` (unique per fit), `name`, `occasion[]`, `season[]`, `layout` jsonb (`piece_id`, `slot`, x, y, scale, z), `total` at save time, `size_profile_id`, `created_at`. An edit is a new version |
+| `fit_versions` | **append-only** | `fit_id`, `version` (unique per fit), `name`, `occasion[]`, `season[]`, `layout` jsonb (`piece_id`, `slot` as filled at save time, x, y, rotation, scale, z: the table's free placement, §0.14), `total` at save time, `size_profile_id`, `created_at`. An edit is a new version |
 | `extractions` | **append-only** | `path`, `source` (upload / shortcut / paste), `model`, `ai_usage_id` |
 | `extraction_items` | **append-only** | `extraction_id`, `idx`, `kind`, `category`, `attributes` jsonb, `brand_guess`, `confidence`, `box` (0–1000) |
 | `extraction_box_edits` | **append-only** | `item_id`, `box`. The newest edit wins; the detection is never changed |
@@ -484,7 +510,8 @@ screenshots a month, **~25 MB a month**, about 2.5% of the 1 GB a month.
 Each phase closes on the owner's checklist and a screenshot gate (phone
 and desktop, both themes).
 
-**6.1 The vision service, the size profile and the inbox.**
+**6.1 The vision service, the size profile and the inbox.** Detailed
+plan: `docs/fitlab_phase61.md` (waiting for the owner's approval).
 Keys: none new. The owner creates an inbox token in Settings and installs
 the Shortcut, with a walkthrough.
 - [ ] The size profile is filled in, saved, edited, and the old version is
@@ -526,6 +553,8 @@ Keys: a SerpApi account and key, with a walkthrough.
       saves (Chat 6 item 4)
 - [ ] The designer builds a fit around one piece from pieces in size only,
       and critiques a fit honestly
+- [ ] Every critique has its proportion-and-length section, read against
+      the size profile's frame (§0.14b); one missing it is refused (tested)
 - [ ] A month's projection from real `ai_usage` is inside budget
 
 **6.6 Lookbook proper, and Watch.**
@@ -547,8 +576,11 @@ approved scope, including item 3's new done-when (§2.4).
 `apps/web/src/app/(app)/design/fitlab/`). Fit Lab **A, the column** (the
 Board stands the fit up head to shoe, the Rack a thumb drawer) and **B, the
 table** (a free flat lay, slots as tags), plus the Extractor (a fit and a
-room). Each is shown on the phone and the desktop, in both themes. The
-owner picks A or B. Owner screenshot spec: `e2e/screens-fitlab.spec.ts`.
+room). Each is shown on the phone and the desktop, in both themes.
+**Owner's final pick: B, the table (2026-11-30, §0.14, with conditions 14a
+and 14b).** Owner screenshot spec: `e2e/screens-fitlab.spec.ts`. The route
+returns a 404 on production (`VERCEL_ENV`), so it is Preview and local
+only.
 The text sketches below were the Step 0 drafts.
 
 **Phone:** the Rack (`/lookbook/fitlab`), about 40 KB of JSON for 60
