@@ -236,6 +236,16 @@ policies arrive in db/019+ before apps/web reads any table. db/019 (push_subscri
   `DATABASE_URL_READONLY` were found on Vercel Production and Preview, unused
   by `apps/web`, and deleted from every environment on 2026-10-10. Never add
   either back.
+  - **One secret key per route (owner, 2026-11-30, Fit Lab D1;
+    `docs/fitlab_plan.md` §0.10).** A route that needs a secret key gets
+    its own dedicated key, read only in that route. A key is never
+    reused across routes. `check:secret-key` holds the route → key
+    pairing. The second key is planned: `SUPABASE_INBOX_KEY`, read only
+    in `/api/inbox` (the Fit Lab iOS Shortcut's inbox, Chat 6). That
+    route verifies a hashed, revocable Shortcut token stored in a table,
+    then writes with that key. **No function is ever executable by
+    `anon`**: a public path goes through its own route and its own key.
+    Not built yet; it lands with Chat 6 Phase 6.1.
 - Workers connect **only** from `DATABASE_URL` in `.env`. Never a hardcoded host.
 - Use the **Session pooler** connection string (port 5432), not the direct
   `db.<ref>` host, which is IPv6-only.
