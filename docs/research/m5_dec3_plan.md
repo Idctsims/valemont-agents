@@ -16,49 +16,126 @@ use), `docs/research/m5_step0.md`, db/084.
 - At Nov 20-29's sizes (0.61-2.66 MB a snapshot) the last six add ~8 MiB, so
   ~43 MiB at the end.
 
-## 1. Decisions needed before Dec 3 10:30 (nothing is computed until they are made)
+## 1. Three decisions for the owner, by Dec 2 (nothing is computed until they are made)
 
-The frozen text leaves two things open. Both must be fixed in writing, and
-the analysis script committed, **before** the 28th snapshot is taken, so no
-choice is made with the full data in view.
+**Where these come from.** Every option and recommendation below is derived
+only from the frozen texts quoted with it and from the design (the stamped
+pre-registration, CLAUDE.md, db/084). None comes from the Nov 26 dry run
+(audit §10): its rules, outputs and summaries were not read for this. The
+author of this section did see, while tracing that session on Nov 30, the
+per-snapshot leg counts it printed (all, banded, books-tier, espn-tier legs
+for snapshots 12-48); nothing below uses them. The decisions, the analysis
+script and its grid are committed **before** the 28th snapshot, so no choice
+is made with the full data in view.
 
-1. **The cost measure.** §6 M5 says "cost = `expected_quote` + fee − fair p",
-   and §7 says "the lowest median cost over fair". `expected_quote` does not
-   exist: M1 and M1b were both inconclusive and the owner closed M1 with no
-   third attempt (`m1b_result_2026-11-20.md`), so it stays absent and never
-   scored. Options:
-   - **(a) recommended:** cost = scored price (product of the legs' asks) +
-     the taker fee per contract, over fair p, minus 1. That is P2's own
-     selection measure (`rel_cost_over_fair`) with the fee added, and it uses
-     only what a snapshot holds. Under §0 this is the stricter reading
-     (it is the price actually paid).
-   - (b) the same without the fee (exactly P2's measure).
-   - (c) declare M5 unevaluable as frozen, so P2.1 stays (§7: "if it is not
-     accepted, P2 stays").
-2. **The candidate rule sets.** §6 M5 names the dimensions, not the grid:
-   ask band, spread cap, one prop per player, maximum legs per game, modeled
-   pairs only, eligible only, one leg per capped event. The grid must be
-   written down in full before any run, from that list only. **The Nov 26
-   draft P3 (§10 of the audit) is not an input:** its rules, outputs and
-   summaries are not consulted. A proposed grid, for the owner to edit:
+**The frozen texts:**
 
-   | Dimension | Values |
-   |---|---|
-   | Ask band | 0.75-0.95 (P2.1), 0.70-0.95, 0.80-0.95 |
-   | Spread cap | 3¢ (P2.1), 2¢, 5¢ |
-   | Legs per game | 3 (P2.1), 2 |
-   | One prop per player | yes (P2.1), always on |
-   | Modeled pairs only | yes (P2.1), always on |
-   | Eligible only, one leg per capped event | always on (Kalshi's own limits) |
+> `docs/preregistration_parlays.md` §7 (stamped): "M5 (audit §6, frozen)
+> snapshots the board for 14 days from the day db/084 deploys. Its rule
+> picks, per tier, the rule set with the lowest median cost over fair among
+> those that draw at least 5 distinct tickets on 12 of the 14 days and stay
+> at or above 1¢ on 95% of tickets."
 
-   That is 18 sets per tier, P2.1's own among them, so "no change" can win.
-   The tiers' leg counts and price windows (§1, §3) are not in the grid:
-   §7 replaces §3's leg rules only.
-3. **What a "day" is for "at least 5 distinct tickets on 12 of the 14
-   days".** Proposed: a Chicago date with at least one snapshot; the window
-   holds 15 such dates (Nov 19 pm to Dec 3 am), so the rule reads "on at
-   least 12 of the 15 dates", the stricter reading (§0). A ticket is distinct
-   by its leg set (the slate rule's identity, CLAUDE.md §3).
+> `docs/betting_science_audit.md` §6 M5 (frozen): "Method: simulate each tier
+> under candidate rules: ask band, spread cap, one prop per player, maximum
+> legs per game, modeled pairs only, eligible only, one leg per capped event.
+> Output per rule set: cost = `expected_quote` + fee − fair p, hit
+> probability, payout multiple, how often the tick binds. Decision rule: per
+> tier, the rule set with the lowest median cost over fair, among those that
+> can draw at least 5 distinct tickets on 12 of the 14 days and whose
+> leg-implied price is above 1¢ on 95% of tickets. Ties go to the set with
+> the larger share of modeled pairs."
+
+One discrepancy between them, settled by §0 ("a rule that turns out
+ambiguous takes its stricter reading, and the reading is recorded"): §7 says
+"at or above 1¢", the audit "above 1¢". **Stricter: strictly above 1¢.**
+
+### Decision 1: the cost measure, without `expected_quote`
+
+What is frozen: "cost = `expected_quote` + fee − fair p" (audit), ranked as
+"the lowest median cost over fair" (both). `expected_quote` is "the product
+of mids plus M1's measured premium ... once M1 is frozen; until then absent,
+shown as 'pending (M1)'" and "Never scored" (§4). M1 and M1b were both
+inconclusive, with no third attempt, so it does not exist and cannot.
+
+| Option | Cost per ticket | For | Against |
+|---|---|---|---|
+| **A** | (scored price + taker fee per contract) / fair p − 1 | Uses the price the agents actually commit at (§4: `scored_price` is the entry, the fee is inside the risk, §5). "Over fair" read as a ratio, as P2's own `rel_cost_over_fair` | Replaces `expected_quote` with the ask product, which the frozen text did not name |
+| B | scored price / fair p − 1 | Exactly the measure P2 already selects on | Drops the fee the frozen text includes |
+| C | scored price + fee − fair p (a difference) | Keeps the frozen formula's shape | Differences favour cheap tickets (a Lotto's cost is a few tenths of a cent); "over fair" reads as a ratio |
+| D | product of mids + fee, against fair p | Closest to `expected_quote`'s definition (M1's premium taken as 0) | Assumes a fill at the mid, which M1 could not confirm, and the stamped §4 says an unmeasured `expected_quote` is never scored |
+| E | Unevaluable as frozen: no switch, P2.1 stays | The most literal | Spends the 14 days for nothing |
+
+**Recommendation: A.** It is the frozen formula with its one unmeasurable
+term replaced by the measured price the ticket is committed at, with the fee
+kept as the frozen text says, and ranked as a ratio as "over fair" says. It
+is the stricter reading: it never credits a fill better than the ask.
+
+### Decision 2: the candidate grid
+
+What is frozen: seven dimensions (ask band, spread cap, one prop per player,
+maximum legs per game, modeled pairs only, eligible only, one leg per capped
+event), with no values, and "per tier, the rule set with the lowest median
+cost". Not frozen: how many sets, and which values.
+
+Three of the seven cannot sensibly vary:
+- **Eligible only** and **one leg per capped event** are Kalshi's own combo
+  limits (rule 1, rule 6): a ticket that breaks them cannot be built.
+- **Modeled pairs only** (rule 9): without it a pair is priced at an assumed
+  0, and `fair_p`, the measure's denominator, is no longer defined by the
+  rho table.
+
+They stay on in every set. The other four vary.
+
+| Option | Sets per tier | For | Against |
+|---|---|---|---|
+| **One at a time** around P2.1 | 9 | Each change is read against P2.1 alone; few sets means less chance that the lowest median is luck (28 snapshots, a minimum over many sets favours noise) | Misses combinations |
+| Full factorial (the values below) | 4 × 3 × 3 × 2 = 72 | Every combination | Many comparisons on 28 snapshots: the winner is likely the luckiest |
+| On/off only (each of the 4 at P2.1's value or relaxed) | 16 | Simple | "Relaxed" has no value in the frozen text |
+
+**Recommendation: one at a time, 9 sets per tier,** P2.1's own set first, so
+"no change" can win:
+
+| Set | Ask band | Spread cap | Legs per game | One prop per player |
+|---|---|---|---|---|
+| 0 (P2.1) | 0.75-0.95 | 3¢ | 3 | on |
+| 1 | 0.70-0.95 | 3¢ | 3 | on |
+| 2 | 0.80-0.95 | 3¢ | 3 | on |
+| 3 | 0.75-0.90 | 3¢ | 3 | on |
+| 4 | 0.75-0.95 | 2¢ | 3 | on |
+| 5 | 0.75-0.95 | 5¢ | 3 | on |
+| 6 | 0.75-0.95 | 3¢ | 2 | on |
+| 7 | 0.75-0.95 | 3¢ | 4 | on |
+| 8 | 0.75-0.95 | 3¢ | 3 | off |
+
+The values are one step either side of P2.1's, chosen from the rules
+themselves (the 5¢ band edges, the 1¢ spread steps, one leg either side of
+`3 per game`), not from any data. Each tier's leg counts and price window
+(§1, §3) are unchanged in every set: §7 replaces §3's leg rules only. Set 8
+(one prop per player off) still keeps rule 7: the pricer refuses a stat beside
+a sum that holds it.
+
+### Decision 3: what "12 of the 14 days" counts
+
+What is frozen: "14 days from the day db/084 deploys" (§7) and "at least 5
+distinct tickets on 12 of the 14 days". The design took one snapshot per slot,
+twice a day, 28 in all (db/084, `m5_step0.md`): Nov 19 pm to Dec 3 am, which
+touches **15 Chicago dates**, the first and last with one snapshot each.
+
+| Option | A "day" | Threshold | For | Against |
+|---|---|---|---|---|
+| **A** | 14 consecutive pairs of snapshots (Nov 19 pm + Nov 20 am, ..., Dec 2 pm + Dec 3 am) | 12 of 14 | Exactly "14 days" and exactly the 28 snapshots; every day has two snapshots | A "day" crosses midnight Chicago |
+| B | Each Chicago date with a snapshot | 12 of 15 | Calendar days | Looser: 15 chances for 12; two dates hold one snapshot |
+| C | The 13 Chicago dates with both snapshots | 12 of 13 | Calendar days, all whole | Drops 2 snapshots of data; stricter than the frozen 12 of 14 |
+
+**Recommendation: A.** It is the only reading in which "14 days" and the 28
+snapshots are the same thing, and it neither loosens nor tightens the frozen
+threshold.
+
+**Shared with all three:** a ticket is distinct by its set of legs (market
+and side), the identity the slate rule uses (CLAUDE.md §3); "5 distinct
+tickets on a day" counts, per tier, the distinct tickets the set draws over
+that day's two snapshots, every sport and the cross-sport Lotto together.
 
 ## 2. Dec 3, in order
 
@@ -99,12 +176,13 @@ choice is made with the full data in view.
   rules, the tier's leg counts and window unchanged; `fair_p` from the
   snapshot's consensus p and the frozen rho table (the version the agents
   use, its sha256 recorded).
-- Per tier and set: the median cost over fair, the dates with at least 5
-  distinct tickets, the share of tickets at or above 1¢ (leg-implied price),
-  hit probability (fair p) and payout multiple, measured-pair share.
+- Per tier and set: the median cost over fair (decision 1), the days with at
+  least 5 distinct tickets (decision 3), the share of tickets strictly above
+  1¢ (leg-implied price), how often the tick binds, hit probability (fair p),
+  payout multiple, and the modeled-pair share, as the frozen output list says.
 - **The rule (§7, frozen):** per tier, the set with the lowest median cost
-  among those that draw at least 5 distinct tickets on 12 of the dates and
-  stay at or above 1¢ on 95% of tickets; ties to the larger modeled-pair
+  among those that draw at least 5 distinct tickets on 12 of the 14 days and
+  stay strictly above 1¢ on 95% of tickets; ties to the larger modeled-pair
   share. If no set qualifies for a tier, that tier keeps P2.1.
 - **Run once.** The output is written once with its sha256; a rerun refuses
   if the output exists.
