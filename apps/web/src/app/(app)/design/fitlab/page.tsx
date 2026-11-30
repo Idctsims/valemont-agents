@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/ui/page-header";
 import type { Theme } from "@/lib/theme";
@@ -16,7 +17,7 @@ import {
   TableDesktop,
 } from "./fitlab-samples";
 
-// Owner-only like every (app) route. Low-fidelity mockups for the owner's
+// Owner-only like every (app) route, and never on production (below). Low-fidelity mockups for the owner's
 // pick (docs/fitlab_plan.md §7): Fit Lab option A (the column) and option B
 // (the table), and the Inspo Extractor. Test data only; nothing is fetched.
 
@@ -56,6 +57,10 @@ function BothThemes({ children }: { children: (theme: Theme) => React.ReactNode 
 }
 
 export default function FitLabMockups() {
+  // Preview and local only (owner, 2026-11-30): production never serves the
+  // mockups, even after a merge. VERCEL_ENV is read per request (the page is
+  // dynamic, under the owner check).
+  if (process.env.VERCEL_ENV === "production") notFound();
   return (
     <>
       <PageHeader
