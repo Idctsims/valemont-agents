@@ -540,7 +540,15 @@ approved scope, including item 3's new done-when (§2.4).
 
 ---
 
-## 7. Low-fidelity layouts (the `/design` versions follow approval)
+## 7. Low-fidelity layouts
+
+**Built 2026-11-30 at `/design/fitlab`** (owner-only; static test data;
+`apps/web/src/app/(app)/design/fitlab/`). Fit Lab **A, the column** (the
+Board stands the fit up head to shoe, the Rack a thumb drawer) and **B, the
+table** (a free flat lay, slots as tags), plus the Extractor (a fit and a
+room). Each is shown on the phone and the desktop, in both themes. The
+owner picks A or B. Owner screenshot spec: `e2e/screens-fitlab.spec.ts`.
+The text sketches below were the Step 0 drafts.
 
 **Phone:** the Rack (`/lookbook/fitlab`), about 40 KB of JSON for 60
 pieces, thumbnails by signed URL.
