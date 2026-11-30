@@ -216,22 +216,23 @@ has not run).
   |---|---|---|---|
   | **SKIMS** | 200 (Shopify behind Cloudflare, passed) | 200. JSON-LD `ProductGroup`, 9 variants, each with `availability` (sample: XS InStock, S–XL OutOfStock, 2X–5X InStock) and price. `/products/<h>.js` 404 (headless storefront) | **Yes** (ladder step 2, JSON-LD) |
   | **Ralph Lauren (Polo)** | 200 (Cloudflare, passed) | 200. No Product JSON-LD. An embedded `availability-map` lists `primarysize` with `orderable` per size for the selected colour (sample: 8–18 true, 20 false) | **Yes, with a site parser** (one small per-site reader, tested on a saved page) |
-  | **DXL** | 200 (Akamai, passed) | **Not reached:** category pages render products in the browser and the sitemap lists no products | **Pending:** the owner shares one DXL product link and the page is probed |
-  | Depop | 403, Cloudflare challenge (`robots.txt` also 403) | blocked | No: Safari capture only |
-  | Grailed | 403, Cloudflare challenge | blocked | No: Safari capture only |
+  | **DXL** | 200 (Akamai, passed) | 200 on the owner's link (probed 2026-11-30 with the ad-tracking parameters stripped). JSON-LD `ProductGroup`, 5 variants, each with `availability` (sample: 12–16 InStock) and price ($42). Each size is a schema.org `SizeSpecification` object (`name` "13", US men's), which the normalizer must read. `robots.txt` does not disallow `/p/` | **Yes** (ladder step 2, JSON-LD) |
+  | Depop | 403, Cloudflare challenge (`robots.txt` also 403) | blocked | **No, by design (owner, 2026-11-30):** single-item resale, so there is no size restock to watch. Safari share only |
+  | Grailed | 403, Cloudflare challenge | blocked | **No, by design (owner, 2026-11-30):** single-item resale. Safari share only |
   | SSENSE | 403, Cloudflare challenge | blocked | No: Safari capture only |
   | Farfetch | 403, Akamai (`robots.txt` also 403) | blocked | No: Safari capture only |
   | ASOS | no answer within 20 s (home and `robots.txt`) | blocked | No: Safari capture only |
 
-  **So Watch qualifies today for SKIMS and Ralph Lauren; DXL is pending.**
+  **So Watch qualifies today for SKIMS, DXL and Ralph Lauren (with its
+  parser).**
   This list is **provisional until it is re-run from Railway** in Phase
   6.2: a datacenter IP is usually treated worse than a home IP. Only a
   retailer that passes from Railway gets the Watch toggle. The check is
   repeated weekly, and a retailer that starts failing loses Watch with a
   notice, never silently.
-- **Resale (Depop, Grailed)** listings are one item in one size. "In your
-  size" is read once, at capture, and Watch would mean "sold or price
-  dropped": moot while both block the server.
+- **Resale (Depop, Grailed): Safari share only, no Watch (owner,
+  2026-11-30).** A listing is one item in one size, so there is no size
+  restock to watch. "In your size" is read once, at capture.
 - `robots.txt` was read where it answered (SKIMS, Grailed, DXL, RL). Each
   site's product-path rules are checked per domain at Phase 6.2, before the
   worker fetches anything; a disallowed path is never fetched (Safari
