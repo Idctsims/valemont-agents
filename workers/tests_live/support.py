@@ -173,6 +173,17 @@ class LiveLedgerTestCase(unittest.TestCase):
         Until Nov 30 this counted every real row in each table, so the parlay
         agents' real captures and sweeps (from Nov 21) failed whichever test they
         overlapped: two merge gates on Nov 30 each failed one test that way.
+
+        **The one known collision left, accepted (owner, 2026-11-30):** a real
+        brief has no agent or run, so it is counted globally above the floor.
+        The morning brief job writes one a day, between 06:15 and 09:30
+        Chicago; a test running across that write fails here on `briefs`.
+        Rerun it by name and match it to the brief's `created_at`. (An
+        agentless event is counted the same way; one has been written ever.)
+
+        The backstop is `tests_live/test_quarantine_guard.CrossLinks`: links,
+        not counts, across the whole ledger, so it catches a test row written
+        into a real record by any route without colliding with the worker.
         """
         self.assertTrue(
             ledger.agent_is_test(TEST_SLUG),
