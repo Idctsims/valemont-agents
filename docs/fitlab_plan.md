@@ -74,6 +74,41 @@ pick.
         question Q1).
 15. Depop and Grailed: Safari share only, no Watch (single-item resale;
     H2).
+16. **Phase 6.1 plan APPROVED (owner, 2026-11-30)**, with these answers
+    (`docs/fitlab_phase61.md` §2):
+    - **Q1 (the frame):** height is required. A build note, the preferred
+      trouser break and a sleeve preference are optional. **No weight
+      field.**
+    - **Q2:** the vision service runs on the worker, with 1-hour signed
+      URLs.
+    - **Q3:** the Lookbook stays off the nav until 6.2.
+    - **Q4/Q5:** `C:\Users\12563\Pictures\fitlab\{refs,tests,slip}` were
+      created on 2026-11-30, empty.
+    - **The build does not start yet.**
+17. **Migration number: `db/096`, reserved on main** (`0b4d9a2`, its own
+    commit; CLAUDE.md "Next new file" is now `db/097`).
+    - Before reserving, I checked every worktree (27), remote branch and
+      open PR (#155–#158, #160): none held a `db/` file past 095.
+    - The only soft claim was PR #158's M5 Dec 3 plan, "db/096 (or the
+      next free number)", which takes `db/097`.
+    - `db/096` waits for Chat 6's slot, so it may be applied after higher
+      numbers (the `db/013` precedent).
+18. **The `fitlab` Storage bucket is made in the dashboard, not by
+    migration** (owner's question; checked 2026-11-30, read via
+    db_inspect):
+    - `supabase_storage_admin` owns `storage.buckets` and
+      `storage.objects`.
+    - `postgres` is not a superuser and not a member of that role. It
+      holds INSERT on `storage.buckets`, so a bucket row could be
+      inserted, but it cannot `CREATE POLICY` on `storage.objects`:
+      Postgres requires the table's owner for that.
+    - CLAUDE.md §5 keeps migrations in `public` in any case.
+    - So the owner creates the bucket and its one read policy in the
+      dashboard (walkthrough: `docs/fitlab_phase61.md` §3 Step 0), and
+      `db/096` only asserts both exist, with the bucket private.
+    - `valemont_readonly` has no USAGE on the `storage` schema, so
+      db_inspect cannot see the bucket. The check is db/096's assertion
+      (run as `postgres`) plus a `tests_live` test (also `postgres`).
 
 Where it sits: both features fold into Chat 6 (the Lookbook and the vision
 service). The sequence stands (owner, Nov 2): 8 → 9 → 10–12 → 6 → 13. This

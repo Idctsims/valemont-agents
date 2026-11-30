@@ -1,6 +1,8 @@
 # Fit Lab Phase 6.1: the vision service, the size profile and the inbox
 
-**Status: PLAN, waiting for the owner's approval. Nothing is built.**
+**Status: APPROVED by the owner 2026-11-30, with the answers in §2 and two
+fixes (the migration number, reserved; the bucket, made in the dashboard).
+The build has NOT started; it waits for the owner's go.**
 Written 2026-11-30 on branch `chat6-fitlab`. The parent plan is
 `docs/fitlab_plan.md`: its §0 holds the owner's binding answers, and its §6
 is the phase list this expands. The build waits for Chat 6's slot in the
@@ -32,7 +34,19 @@ Pinterest, discovery and Watch (6.6), closet photos (after the rest, §0.5).
 
 ---
 
-## 2. Questions for the owner before approval
+## 2. Questions for the owner (ANSWERED 2026-11-30)
+
+- **Q1 (the frame):**
+  - **Height: required.**
+  - **Build note, preferred trouser break, sleeve preference: optional.**
+  - **No weight field.**
+- **Q2: the worker**, with 1-hour signed URLs, as recommended.
+- **Q3: yes.** The Lookbook stays off the nav until 6.2.
+- **Q4/Q5:** `C:\Users\12563\Pictures\fitlab\refs`, `\tests` and `\slip`
+  were created 2026-11-30 and are empty. The H4 run waits for `\tests`;
+  the slip check waits for `\slip`.
+
+The questions as asked:
 
 - **Q1. The frame, for condition 14b.** The proportion-and-length critique
   needs the frame, not only garment sizes. Proposed new size-profile
@@ -70,10 +84,60 @@ Pinterest, discovery and Watch (6.6), closet photos (after the rest, §0.5).
 
 ## 3. The build, in order
 
+### Step 0. The owner creates the `fitlab` bucket in the dashboard (before db/096)
+
+Why the dashboard (checked 2026-11-30):
+- `supabase_storage_admin` owns `storage.buckets` and `storage.objects`.
+- Our `postgres` role is neither a superuser nor a member of that role.
+- `CREATE POLICY` needs the table's owner, so a migration cannot add the
+  read policy.
+- CLAUDE.md §5 keeps migrations in `public` anyway.
+
+**Walkthrough** (Supabase dashboard, the Valemont project; the separate
+account, never through an MCP):
+1. **Storage** in the left sidebar, then **New bucket**.
+2. **Name:** `fitlab` (lowercase, exactly).
+3. **Public bucket: OFF.** It must stay private: every read goes through a
+   signed URL.
+4. **Restrict file upload size: ON, 5 MB** (the route's cap; resized
+   screenshots are well under 1 MB).
+5. **Allowed MIME types:** `image/jpeg, image/webp, image/png`.
+6. **Create bucket.**
+7. Open **Storage → Policies** (or the bucket's **Policies** tab). Under
+   `fitlab`, choose **New policy**, then **For full customization**.
+8. **Policy name:** `fitlab owner read`.
+9. **Allowed operation:** SELECT only (leave INSERT, UPDATE and DELETE
+   unticked).
+10. **Target roles:** `authenticated`.
+11. **Policy definition (USING):**
+    `bucket_id = 'fitlab' and public.is_owner()`
+    (checked 2026-11-30: `authenticated` may execute `public.is_owner()`,
+    `anon` may not; the same function guards every app table.)
+12. **Review**, then **Save policy**.
+13. Add **no other policy** on `fitlab`. Uploads come only from
+    `/api/inbox` with `SUPABASE_INBOX_KEY` (a secret key bypasses RLS);
+    the owner's session only reads, to make signed URLs.
+14. Tell me "bucket done". db/096 then asserts it (below).
+
 ### Step 1. Migration `db/096_fitlab_inbox_vision.sql`
 
-`db/096` is the next free number (read from main, Nov 30; read it again at
-build time). The usual rules apply:
+**`db/096` is reserved on main for this phase** (`0b4d9a2`, 2026-11-30;
+CLAUDE.md "Next new file" now reads `db/097`). Before writing the file, read
+CLAUDE.md again to confirm the reservation still stands.
+
+**db/096 does not create the bucket or any storage policy.** Its first
+statement is a DO block that, run as `postgres` (which has USAGE on
+`storage` and SELECT on `storage.buckets`), refuses the whole paste unless:
+- `storage.buckets` has a row with `id = 'fitlab'` and `public = false`;
+- `pg_policies` has `fitlab owner read` on `storage.objects`, a SELECT
+  policy for `authenticated`, and no other `fitlab` policy for INSERT,
+  UPDATE or DELETE.
+
+It only reads `storage`; it never writes there. A `tests_live` test repeats
+the same check over `DATABASE_URL`. `valemont_readonly` has no USAGE on
+`storage`, so db_inspect cannot see the bucket. That is not changed.
+
+The usual rules apply:
 - the rolled-back self-test DO block;
 - a scratch PG 17 run with mutations, each of which must turn it red;
 - INSERT tuples checked mechanically;
@@ -84,13 +148,13 @@ build time). The usual rules apply:
 
 | Object | Kind | Notes |
 |---|---|---|
-| `size_profiles` | **append-only**, TRUNCATE-guarded | `version` unique, `profile` jsonb (validated by CHECK on the required keys: tops letter + tall flag, chest, waist, inseam, rise, shoe size + width, hat, per-category fit, per-brand overrides, plus Q1's frame fields), `is_test`, `created_at`. Owner INSERT and SELECT by RLS; no UPDATE or DELETE |
+| `size_profiles` | **append-only**, TRUNCATE-guarded | `version` unique, `profile` jsonb (validated by CHECK on the required keys: tops letter + tall flag, chest, waist, inseam, rise, shoe size + width, hat, per-category fit, per-brand overrides, **height (required, Q1)**; optional `build_note`, `trouser_break` (none / slight / full), `sleeve_pref`; **no weight field**), `is_test`, `created_at`. Owner INSERT and SELECT by RLS; no UPDATE or DELETE |
 | `inbox_tokens` | app table | `token_sha256` unique, `label`, `created_at`, `revoked_at` (set once, by trigger), `last_used_at`, `is_test`. Owner SELECT, INSERT, UPDATE of `revoked_at` only. The route reads it with the inbox key |
 | `inbox_items` | **append-only** | `token_id`, `kind` (image / url / page), `url`, `page` jsonb (≤ 256 KB, CHECK), `storage_path`, `received_at`, `is_test`. Status lives in a separate append-only `inbox_item_events` (queued, detected, waiting_ingest, failed + reason), so the item row never changes |
 | `extractions` | **append-only** | `inbox_item_id` or an upload, `storage_path`, `width`, `height`, `schema` (scene_items / slip), `model`, `ai_usage_id`, `result` jsonb, `is_test` |
 | `extraction_items` | **append-only** | `extraction_id`, `idx`, `kind`, `category`, `slot` (when apparel: one of the six, §0.14a), `attributes` jsonb, `brand_guess`, per-field `confidence`, `box` (0–1000 ints, CHECK) |
 | `extraction_box_edits` | **append-only** | `item_id`, `box`. The newest edit wins; the detection is never changed |
-| Storage bucket `fitlab` | private | Inserted into `storage.buckets` by the migration. `storage.objects` policies: the owner can SELECT (for signed URLs) under `fitlab/`, and nothing else. The inbox key writes |
+| Storage bucket `fitlab` | private | **Made in the dashboard (Step 0), not here.** db/096 only asserts it exists, is private, and has exactly the owner SELECT policy |
 | `add_test_inbox_token`, `add_test_size_profile` | test helpers | e2e marker, test rows only (db/027 pattern) |
 | `ctx_fitlab()` | provider (not a brief section) | the current size profile and the last 5 extractions' item counts: small, for Wags |
 
@@ -216,6 +280,8 @@ of these is a money table, so none carries `mode`.
 
 ## 5. Accounts and keys introduced in 6.1 (with a walkthrough at the step)
 
+0. **The `fitlab` bucket and its read policy**, created by the owner in
+   the Supabase dashboard (§3 Step 0), before db/096 is pasted.
 1. **`SUPABASE_INBOX_KEY`**: a new secret key created in the Supabase
    dashboard (API keys → New secret key, named `vercel-inbox`). It is set
    on Vercel Production and Preview as Sensitive, and in
@@ -237,8 +303,12 @@ of these is a money table, so none carries `mode`.
 
 ## 7. Done when (the owner ticks)
 
+- [ ] The `fitlab` bucket was created in the dashboard (private, 5 MB,
+      images only, the one owner SELECT policy), and db/096's assertion
+      passed
 - [ ] db/096 applied and verified (log row, RLS, grants, bodies), recorded
-      in CLAUDE.md the same session; "Next new file" moves to db/097
+      in CLAUDE.md the same session; the reservation line becomes the
+      applied record
 - [ ] Size profile: filled in, saved, edited again; the first version is
       still listed, read-only
 - [ ] The Shortcut is installed; a screenshot shared from Photos appears
