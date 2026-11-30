@@ -60,18 +60,22 @@ def crawler_running() -> bool:
 #: candidate markets and its candidate read. The owner's bar (Nov 24): at 1.5x
 #: this board, the re-quote ends with at least 4 minutes before the :45 commit.
 SATURDAY_MARKETS, SATURDAY_READ_S = 33_597, 20.6
+#: Saturday Nov 28 10:33 Chicago (rivalry week; the bar from Nov 30, owner):
+#: 30,788 candidate markets, a 20.6 s candidate read (the slot's payload).
+SATURDAY_28_MARKETS, SATURDAY_28_READ_S = 30_788, 20.6
 START_MIN, COMMIT_MIN, SPARE_MIN = 33, 45, 4
 
 
-def projection(rq: pl.Requote, markets: int, read_s: float) -> dict:
-    """1.5x Saturday from this run, linear in candidate markets: calls, the
+def projection(rq: pl.Requote, markets: int, read_s: float, *, base_markets: int = SATURDAY_MARKETS,
+               base_read_s: float = SATURDAY_READ_S) -> dict:
+    """1.5x a Saturday board from this run, linear in candidate markets: calls, the
     re-quote's seconds and the candidate read all scale by the same factor.
     Conservative for the series reads (their over-read is smaller on a board whose
     games are mostly in the window), and it assumes this run's answer times."""
     if not markets:
         return {}
-    k = 1.5 * SATURDAY_MARKETS / markets
-    secs = rq.seconds * k + SATURDAY_READ_S * 1.5
+    k = 1.5 * base_markets / markets
+    secs = rq.seconds * k + base_read_s * 1.5
     spare = (COMMIT_MIN - START_MIN) * 60 - secs
     return {"scale": round(k, 2), "calls": round(rq.calls * k), "seconds": round(secs), "ends_at_min": round(
         START_MIN + secs / 60, 1), "spare_min": round(spare / 60, 1), "meets_4_min": spare >= SPARE_MIN * 60,
@@ -136,7 +140,9 @@ def main(argv: list[str] | None = None) -> int:
                    "peak_over_start": None if start_mb is None or rss.peak_mb is None else round(rss.peak_mb - start_mb, 1),
                    "note": "this machine's working set (Windows) or RSS (Linux); the worker is Linux",
                    "fresh_markets_kept": len(fresh)},
-        "projection_1_5x_saturday": projection(rq, len(markets), read_s),
+        "projection_1_5x_saturday_nov28": projection(rq, len(markets), read_s, base_markets=SATURDAY_28_MARKETS,
+                                                     base_read_s=SATURDAY_28_READ_S),
+        "projection_1_5x_saturday_nov21": projection(rq, len(markets), read_s),
         "funnel_legs_by_sport": table, "funnel_legs_total": totals,
     }
     out = DATA_DIR.parent / "parlays"  # research_data/ (VALEMONT_RESEARCH_DIR for a worktree)

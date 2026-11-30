@@ -273,6 +273,46 @@ class OrderAndAge(unittest.TestCase):
         self.assertEqual(pl.REQUOTE_FLOOR, 0.10)
         self.assertEqual(kb.PACE_FLOOR, 0.3)
 
+    def storm(self, n_events=400):
+        """A Nov 25-like run: one read per event, 17 429s (a burst of 5 early,
+        then 12 spread out), every call answered in 0.2 s, on a virtual clock."""
+        es = [f"KXS{i:03d}-26NOV25E{i:03d}" for i in range(n_events)]
+        t = [0.0]
+        limited = {2, 4, 6, 8, 10, *range(40, 40 + 12 * 30, 30)}
+        n = [0]
+
+        def http(url):
+            n[0] += 1
+            t[0] += 0.2
+            return (429, None) if n[0] in limited else (200, page([]))
+
+        def sleep(s):
+            t[0] += s
+        r = pl.requote(es, http=http, now=lambda: NOW, clock=lambda: t[0], sleep=sleep)
+        return r, len(limited)
+
+    def test_after_a_429_storm_the_requote_pace_returns_to_its_floor(self):
+        # Owner, Nov 30: Nov 25 16:33's pace reached the 4.0 s ceiling and never came
+        # back (870 calls, 17 429s, 2,556 s). The re-quote halves after 10 clean answers.
+        r, n429 = self.storm()
+        self.assertEqual(r.limited, n429)
+        self.assertEqual(r.pace, pl.REQUOTE_FLOOR)
+        self.assertLess(r.seconds, 300)
+
+    def test_the_refresh_easing_would_have_kept_the_storm_slow(self):
+        # The same storm at the refresh's easing (10% per 25): the Nov 25 behaviour.
+        from unittest import mock
+        fast, _ = self.storm()
+        with mock.patch.object(pl, "REQUOTE_EASE_AFTER", 25), mock.patch.object(pl, "REQUOTE_EASE", 0.9):
+            slow, _ = self.storm()
+        self.assertGreater(slow.pace, 1.0)
+        self.assertGreater(slow.seconds, 4 * fast.seconds)
+
+    def test_the_board_refresh_keeps_its_easing(self):
+        from venues.kalshi import board as kb
+        self.assertEqual((kb.PACE_EASE_AFTER, kb.PACE_EASE), (25, 0.9))
+        self.assertEqual((pl.REQUOTE_EASE_AFTER, pl.REQUOTE_EASE), (10, 0.5))
+
 
 class Rows(unittest.TestCase):
     def test_reader_rows_become_markets(self):

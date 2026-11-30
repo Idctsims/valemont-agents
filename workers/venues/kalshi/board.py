@@ -78,7 +78,8 @@ WINDOW = timedelta(hours=36)
 REFRESH_WITHIN = timedelta(hours=3)
 #: Paced's adaptive pacing, seconds between calls (owner, Nov 7: < 2% 429s).
 PACE_START, PACE_FLOOR, PACE_CEILING = 0.5, 0.3, 4.0
-PACE_EASE_AFTER = 25
+#: The refresh's easing: 10% after this many answers in a row without a 429.
+PACE_EASE_AFTER, PACE_EASE = 25, 0.9
 #: Set for the whole of a parlay slot's re-quote (consensus/parlay_slot.py;
 #: owner, Nov 20). While it is set the board refresh yields: it skips a run
 #: that is due, and stops a run already going at its next event, so the
@@ -182,11 +183,13 @@ class Paced(Counting):
     def __init__(self, *, interval: float, max_calls: int | None = None, deadline: float | None = None,
                  http: Http | None = None, clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep, timeout: float = 30.0,
-                 floor: float = PACE_FLOOR) -> None:
+                 floor: float = PACE_FLOOR, ease_after: int = PACE_EASE_AFTER, ease: float = PACE_EASE) -> None:
         super().__init__(timeout, http)
-        #: The board refresh keeps PACE_FLOOR; only the parlay re-quote passes its own
-        #: (owner, Nov 20). The AIMD steps are the same for both.
+        #: The board refresh keeps PACE_FLOOR and its easing; only the parlay re-quote
+        #: passes its own floor (owner, Nov 20) and its own easing (Nov 30: at the
+        #: refresh's 10% per 25, the Nov 25 16:33 re-quote never left the ceiling).
         self.floor = floor
+        self.ease_after, self.ease = ease_after, ease
         self.interval = min(max(interval, floor), PACE_CEILING)
         self.max_calls, self.deadline = max_calls, deadline
         self._clock, self._sleep = clock, sleep
@@ -221,8 +224,8 @@ class Paced(Counting):
             self._ok_run = 0
         else:
             self._ok_run += 1
-            if self._ok_run >= PACE_EASE_AFTER:
-                self.interval = max(self.interval * 0.9, self.floor)
+            if self._ok_run >= self.ease_after:
+                self.interval = max(self.interval * self.ease, self.floor)
                 self._ok_run = 0
         return status, body
 

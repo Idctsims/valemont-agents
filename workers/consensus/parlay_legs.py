@@ -43,6 +43,11 @@ CALL_TIMEOUT_S = 15.0
 #: The re-quote's pace floor (owner, Nov 20: faster, not smaller). The board
 #: refresh keeps kb.PACE_FLOOR; the AIMD steps are unchanged.
 REQUOTE_FLOOR = 0.10
+#: The re-quote's easing (owner, Nov 30): halve the interval after 10 answers in a
+#: row without a 429, so the ceiling (4.0 s) is back at the floor within ~60
+#: calls. At the refresh's 10% per 25 that took ~875 calls: on Nov 25 16:33 the
+#: pace reached 4.0 s and stayed there (870 calls, 17 429s, 2,556 s; slot lost).
+REQUOTE_EASE_AFTER, REQUOTE_EASE = 10, 0.5
 #: The re-quote's page (owner, Nov 24): Kalshi's documented maximum for /markets.
 REQUOTE_PAGE = 1000
 #: A series with at most this many of the slot's events is read event by event;
@@ -393,7 +398,8 @@ def requote(events: Sequence[str], *, http: kb.Http | None = None, max_calls: in
     fail `fresh`."""
     t0 = clock()
     paced = kb.Paced(interval=pace, max_calls=max_calls, deadline=None if max_seconds is None else t0 + max_seconds,
-                     http=http, clock=clock, sleep=sleep, timeout=CALL_TIMEOUT_S, floor=floor)
+                     http=http, clock=clock, sleep=sleep, timeout=CALL_TIMEOUT_S, floor=floor,
+                     ease_after=REQUOTE_EASE_AFTER, ease=REQUOTE_EASE)
     client = KalshiClient(transport=paced, min_interval=0, sleep=paced.sleep)
     run = Requote()
     reads = requote_plan(events)
