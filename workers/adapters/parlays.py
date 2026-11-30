@@ -113,6 +113,7 @@ class ParlayAgent(BaseAgent[Observation, Thesis]):
                  db_now: Callable[[], datetime] | None = None,
                  rho: cr.RhoTable | None = None,
                  starts: Callable[[Sequence[str]], Mapping[str, datetime]] | None = None,
+                 no_quotes: Callable[[Any, datetime], str] = parlay_slot.no_quotes_at_commit,
                  draws: int = cr.MC_DRAWS, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         if self.tier not in pt.TIERS:
@@ -125,6 +126,9 @@ class ParlayAgent(BaseAgent[Observation, Thesis]):
         self.rho = rho
         #: P2.1 §6: each leg's start as the board knows it now (to follow a postponement).
         self.starts = starts or (lambda events: ledger.board_event_starts(events))
+        #: A slot with no quotes at the commit: logged loudly, and pushed once per slot
+        #: unless a re-quote is still running (it pushes when it finishes; owner, Nov 30).
+        self.no_quotes = no_quotes
         self.draws = draws
 
     # -- observe -----------------------------------------------------------------
@@ -150,10 +154,11 @@ class ParlayAgent(BaseAgent[Observation, Thesis]):
         slot = f"{observation.key[0]} {observation.key[1]}"
         data = observation.data
         if data is None:
-            # No re-quote for this slot (it misfired past its grace, or failed):
-            # every leg fails rule 2. The slot is empty, binding rule `fresh`.
+            # No quotes for this slot (the re-quote misfired, failed, or is still
+            # running): every leg fails rule 2. The slot is empty, binding rule `fresh`.
+            why = self.no_quotes(observation.key, observation.at)
             self.record_gate_evaluation({"slot": slot, "tier": self.tier, "binding": "fresh",
-                                         "why": "no re-quote for this slot"}, "empty: fresh")
+                                         "why": why}, "empty: fresh")
             return None
         legs = pl.legs_of(data.markets, data.quotes)
         f = pl.funnel(legs, observation.at, cut=data.cut)
