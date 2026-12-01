@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ColourPanel } from "@/components/fitlab/colour-panel";
 import { FitControls } from "@/components/fitlab/fit-controls";
 import { FitTable } from "@/components/fitlab/fit-table";
 import { money } from "@/components/fitlab/piece-image";
 import { button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireOwner } from "@/lib/auth";
+import { latestColourCheck } from "@/lib/fitlab/colour-checks";
 import { fitDetail } from "@/lib/fitlab/fits";
 import { showTests } from "@/lib/fitlab/marker";
 import { SLOT_LABEL, type Slot } from "@/lib/fitlab/match";
@@ -26,8 +28,10 @@ export default async function FitPage({ params, searchParams }: PageProps<"/look
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id < 1) notFound();
   const v = Number(((await searchParams) as { v?: string }).v);
-  const d = await fitDetail(id, await showTests(), Number.isInteger(v) ? v : undefined);
+  const tests = await showTests();
+  const d = await fitDetail(id, tests, Number.isInteger(v) ? v : undefined);
   if (!d) notFound();
+  const colour = await latestColourCheck(id, d.shown.version, tests);
   const latest = d.shown.version === d.versions[0].version;
   const byId = new Map(d.pieces.map((p) => [p.id, p]));
   const total = money(d.shown.total, d.shown.currency);
@@ -70,6 +74,9 @@ export default async function FitPage({ params, searchParams }: PageProps<"/look
               {total ? `Total ${total}` : "No total: a piece has no price, or the prices are in different currencies."}
             </p>
           </section>
+
+          <ColourPanel layout={d.shown.layout} pieces={d.pieces} background={d.shown.background}
+                       fitId={id} version={d.shown.version} initial={colour} />
 
           <section aria-labelledby="versions-h">
             <h2 id="versions-h" className="font-display text-2xl text-text">Versions</h2>

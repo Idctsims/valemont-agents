@@ -9,7 +9,7 @@ import {
   validateBuild,
   type RackPiece,
 } from "../src/lib/fitlab/build";
-import { STYLIST_RULES, validateColour } from "../src/lib/fitlab/colour";
+import { STYLIST_RULES, checkImagePayload, checkPieceIds, validateColour } from "../src/lib/fitlab/colour";
 import type { ExtractionItem } from "../src/lib/fitlab/data";
 
 // Fit Lab 6.5 (docs/fitlab_phase65.md): the pure parts of build-from-a-reference
@@ -107,6 +107,23 @@ test.describe("the colour check", () => {
       [{ id: 1, slot: "top" }, { id: 2, slot: "shoes" }], cands);
     expect(r.fixes.length).toBe(3);
     expect(r.pieces.map((p) => p.pieceId)).toEqual([1]);
+  });
+
+  test("the board image: base64 only, under 400 KB", () => {
+    expect(checkImagePayload("QUJD".repeat(50))).toBe("QUJD".repeat(50));
+    expect(checkImagePayload("QUJD".repeat(100_001))).toBeNull();
+    expect(checkImagePayload("data:image/jpeg;base64," + "QUJD".repeat(50))).toBeNull();
+    expect(checkImagePayload("short")).toBeNull();
+    expect(checkImagePayload(42)).toBeNull();
+  });
+
+  test("a colour check needs 2 to 30 distinct pieces", () => {
+    expect(checkPieceIds([3, 4])).toEqual([3, 4]);
+    expect(checkPieceIds([3, 3])).toBeNull();
+    expect(checkPieceIds([3])).toBeNull();
+    expect(checkPieceIds(Array.from({ length: 31 }, (_, i) => i + 1))).toBeNull();
+    expect(checkPieceIds([3, -1])).toBeNull();
+    expect(checkPieceIds("3,4")).toBeNull();
   });
 
   test("STYLIST_RULES carries the six rules", () => {

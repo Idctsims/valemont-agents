@@ -63,3 +63,45 @@ test("build a fit from a reference: worn items only, Rack first, rows editable, 
   await page.goto(`/lookbook/inspo/${extractionId}`);
   await expect(page.getByTestId("build-open")).toBeVisible();
 });
+
+test("the colour check: needs 2 pieces, gives a verdict and notes, a fix swaps on the table, a refused budget says so", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await useE2eMarker(page.context(), testInfo.project.use.baseURL!);
+  await signIn(page, "/lookbook/fits/new");
+  await page.goto("/lookbook/fits/new");
+  const shelf = page.getByTestId("fit-shelf-piece");
+  test.skip((await shelf.count()) < 2, "needs 2 test pieces on the Rack: run fitlab-rack.spec.ts first");
+
+  await shelf.nth(0).click();
+  await page.getByTestId("colour-check").click();
+  await expect(page.getByTestId("colour-error")).toHaveText("Add at least 2 pieces to check their colours.");
+
+  await shelf.nth(1).click();
+  await page.getByTestId("colour-check").click();
+  await expect(page.getByTestId("colour-result")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("colour-verdict")).toHaveText(/Works|Close|Clashes/);
+  await expect(page.getByTestId("colour-pieces").locator("li")).toHaveCount(2);
+  const swap = page.getByTestId("colour-swap");
+  if (await swap.count()) {
+    const labels = async () => (await page.getByTestId("fit-piece").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).sort();
+    const before = await labels();
+    await swap.first().click();
+    await expect(page.getByTestId("fit-piece")).toHaveCount(2);
+    expect(await labels()).not.toEqual(before);
+  }
+
+  // Saved: the version's check shows again on its page without a new call.
+  await page.getByTestId("fit-name").fill(`e2e colour fit ${Date.now()}`);
+  await page.getByTestId("fit-save").click();
+  await page.waitForURL(/\/lookbook\/fits\/\d+$/, { timeout: 30_000 });
+  await page.getByTestId("colour-check").click();
+  await expect(page.getByTestId("colour-result")).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(page.getByTestId("colour-result")).toBeVisible();
+  await expect(page.getByTestId("colour-check")).toHaveText("Check again");
+
+  // A spent budget: a readable refusal, nothing stored.
+  await page.setExtraHTTPHeaders({ "x-wags-e2e-budget": "over" });
+  await page.getByTestId("colour-check").click();
+  await expect(page.getByTestId("colour-error")).toContainText("AI budget is spent");
+});

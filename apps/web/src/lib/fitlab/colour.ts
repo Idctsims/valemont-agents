@@ -97,6 +97,14 @@ export function colourPrompt(pieces: (RackPiece & { slot: string })[], cands: Ma
   ].filter((l) => l !== "").join("\n");
 }
 
+/** A colour check's pieces: 2 to 30 distinct positive ids (db/100 colour_checks). */
+export function checkPieceIds(ids: unknown): number[] | null {
+  if (!Array.isArray(ids)) return null;
+  const n = ids.map(Number);
+  if (n.length < 2 || n.length > 30 || n.some((x) => !Number.isSafeInteger(x) || x < 1) || new Set(n).size !== n.length) return null;
+  return n;
+}
+
 /** The board image sent inline: base64 JPEG, at most 400 KB of text. */
 export const MAX_IMAGE_CHARS = 400_000;
 export function checkImagePayload(b64: unknown): string | null {
