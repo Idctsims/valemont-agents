@@ -910,6 +910,10 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
         SystemJob(parlay_slot.JOB, parlay_slot.INTERVAL_S,
                   CronTrigger(hour="10,16", minute=parlay_slot.REQUOTE_MINUTE, timezone=OWNER_TZ),
                   parlay_slot.requote_job, misfire_grace=parlay_slot.MISFIRE_GRACE_S, run_at_boot=False),
+        # Its quotes dropped once the tiers have committed, and the heap released (owner, Nov 30).
+        SystemJob(parlay_slot.DROP_JOB, parlay_slot.INTERVAL_S,
+                  CronTrigger(hour="10,16", minute=parlay_slot.DROP_MINUTE, timezone=OWNER_TZ),
+                  parlay_slot.drop_job, misfire_grace=1800, run_at_boot=False),
         # The Parlays page (Phase 4.5): legs' display fields before the board prunes
         # them, and one push per ticket that hits (docs/parlays_page.md).
         SystemJob(parlay_watch.CAPTURE_JOB, parlay_watch.CAPTURE_INTERVAL_S,
