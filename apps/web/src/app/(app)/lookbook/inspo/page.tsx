@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { UploadScreenshots } from "@/components/fitlab/upload-screenshots";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireOwner } from "@/lib/auth";
 import { recentExtractions, recentSends } from "@/lib/fitlab/data";
@@ -8,9 +9,9 @@ import { showTests } from "@/lib/fitlab/marker";
 
 export const metadata: Metadata = { title: "Inspo" };
 
-// Every image shared to the Shortcut and what was found in it (Fit Lab Phase
-// 6.1, db/096), newest first. Images still being read, or that failed, are
-// listed first with their status.
+// Every screenshot added here (6.1b, db/097) or shared through the optional
+// Shortcut (6.1, db/096) and what was found in it, newest first. Images still
+// being read, stuck or failed are listed first with their status.
 
 function when(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
@@ -26,13 +27,14 @@ export default async function InspoPage() {
       <PageHeader
         label="Fit Lab"
         title="Inspo"
-        summary="Share a screenshot or a photo to Send to Valemont on your iPhone. Every item in it is found and boxed here, clothes or anything else."
+        summary="Add screenshots and every item in them is found and boxed here, clothes or anything else."
       />
+      <UploadScreenshots />
       {pending.length > 0 && (
         <ul className="mb-8 border-t border-border" data-testid="inspo-pending">
           {pending.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3">
-              <span className="text-sm text-text">Image shared {when(s.received_at)}</span>
+              <span className="text-sm text-text">Image added {when(s.received_at)}</span>
               <span className={`text-sm ${s.status === "queued" ? "text-text-muted" : "text-danger"}`}>
                 {s.status === "queued" ? "Finding items" : `${s.status === "stuck" ? "Stuck" : "Failed"}: ${s.reason ?? "unknown"}`}
               </span>
@@ -41,7 +43,7 @@ export default async function InspoPage() {
         </ul>
       )}
       {done.length === 0 ? (
-        <p className="text-sm text-text-muted">Nothing yet. Set up the Shortcut in Settings, Shortcut inbox, then share an image.</p>
+        <p className="text-sm text-text-muted">Nothing yet. Add a screenshot above.</p>
       ) : (
         <ul className="border-t border-border" data-testid="inspo-list">
           {done.map((e) => (

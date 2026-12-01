@@ -1066,3 +1066,20 @@ export async function extractionItemIds(extractionId: number): Promise<number[]>
     return (data ?? []).map((r) => r.id);
   });
 }
+
+/** The latest status of each TEST app upload (db/097, source 'app') received since `sinceIso`, oldest first. */
+export async function appUploadStatuses(sinceIso: string): Promise<string[]> {
+  return asOwner(async (supabase) => {
+    const { data: items, error } = await supabase
+      .from("inbox_items")
+      .select("id")
+      .eq("source", "app")
+      .eq("is_test", true)
+      .gte("received_at", sinceIso)
+      .order("id");
+    if (error) throw new Error(`app uploads failed: ${error.message}`);
+    const out: string[] = [];
+    for (const { id } of items ?? []) out.push((await inboxItemStatus(id))?.status ?? "none");
+    return out;
+  });
+}

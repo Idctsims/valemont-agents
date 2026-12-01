@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { bearerToken, jpegSize, parseBody, refusalStatus, sha256Hex, storagePath } from "../src/lib/fitlab/inbox";
 import { profileSchema } from "../src/lib/fitlab/profile";
 import { normalizeSize } from "../src/lib/fitlab/sizes";
+import { LONG_EDGE, fitWithin, isUploadPath, uploadPath } from "../src/lib/fitlab/upload";
 
 // Fit Lab Phase 6.1 (db/096; docs/fitlab_phase61.md): the size normalizer's
 // TS twin against the shared table, the inbox's parsing and refusals, and the
@@ -99,5 +100,27 @@ test.describe("the size profile (Q1: height required, no weight)", () => {
     expect(profileSchema.safeParse({ ...ok, weight: 300 }).success).toBe(false);
     expect(profileSchema.safeParse({ ...ok, tops: { letter: "9XL", tall: true } }).success).toBe(false);
     expect(profileSchema.safeParse({ ...ok, shoe: { size: 14.3 } }).success).toBe(false);
+  });
+});
+
+test.describe("uploading in the app (6.1b, db/097)", () => {
+  test("resized to a 1568 px long edge, never enlarged", () => {
+    expect(LONG_EDGE).toBe(1568);
+    expect(fitWithin(1170, 2532)).toEqual({ width: 725, height: 1568 });
+    expect(fitWithin(4032, 3024)).toEqual({ width: 1568, height: 1176 });
+    expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 });
+    expect(() => fitWithin(0, 10)).toThrow();
+  });
+
+  test("paths: uploads/ for real, uploads/test/ for the marker, and nothing else registers", () => {
+    const id = "0b0c4e3a-1f2d-4c5b-9a8e-7d6c5b4a3f2e";
+    expect(uploadPath(false, id)).toBe(`uploads/${id}.jpg`);
+    expect(uploadPath(true, id)).toBe(`uploads/test/${id}.jpg`);
+    expect(isUploadPath(`uploads/${id}.jpg`, false)).toBe(true);
+    expect(isUploadPath(`uploads/test/${id}.jpg`, false)).toBe(false);
+    expect(isUploadPath(`uploads/test/${id}.jpg`, true)).toBe(true);
+    expect(isUploadPath(`inbox/${id}.jpg`, false)).toBe(false);
+    expect(isUploadPath(`uploads/../${id}.jpg`, false)).toBe(false);
+    expect(isUploadPath(42, false)).toBe(false);
   });
 });

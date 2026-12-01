@@ -396,3 +396,95 @@ of these is a money table, so none carries `mode`.
 | A leaked Shortcut token | Hashed at rest; revoke in one tap; rate-limited; it only writes inbox rows (nothing readable through it) |
 | The Shortcut JS breaks on a site | It sends the URL anyway (kind url), so 6.2's ladder still has a path; the capture JS is unit-tested on saved pages |
 | Boxes misplaced | Nudge edits are append-only; H4 measures box usefulness before the owner relies on it |
+
+
+---
+
+## 9. Phase 6.1b: uploading screenshots in the app (owner, 2026-12-01)
+
+**Why:** the owner adds screenshots (§0.21 of the plan), so this is the main
+way in. The Shortcut stays optional.
+
+**Status: BUILT on `fitlab-app-upload`, not merged.** db/097 is written and
+not pasted.
+
+### 9.1 What it does
+
+- An **Add screenshots** box at the top of Lookbook → Inspo:
+  - pick up to 20 from the camera roll (several at once);
+  - on a computer, paste or drop them.
+- **In the browser**, each image is:
+  - resized to a 1568 px long edge as JPEG (0.85);
+  - uploaded straight to the private `fitlab` bucket under `uploads/`, with
+    the owner's own session. No secret key is involved, and Vercel's 4.5 MB
+    request limit doesn't apply.
+- **Then a server action:**
+  - signs each file for 1 hour (signing fails for a file that isn't there);
+  - records it with `inbox_upload()`, which queues ONE `vision_detect` job,
+    exactly as a Shortcut image does.
+- The Inspo list shows it as "Finding items", then the result.
+
+### 9.2 The owner's step before db/097: one more storage policy (dashboard)
+
+1. Storage → Policies → **New policy** under `fitlab` → **For full
+   customization**.
+2. **Name:** `fitlab owner upload`
+3. **Allowed operation:** **INSERT** only.
+4. **Target roles:** `authenticated`
+5. **WITH CHECK:** `bucket_id = 'fitlab' and public.is_owner() and name like 'uploads/%'`
+6. **Review**, then **Save policy**.
+
+Read it back after saving (via db_inspect: `pg_policies` is readable)
+before db/097 is pasted.
+
+### 9.3 db/097 (reserved on main; written; not pasted)
+
+- **`inbox_items.source`**, `shortcut` | `app`:
+  - an app upload carries no token, is an image, and lives under
+    `uploads/`;
+  - Shortcut images stay under `inbox/`;
+  - test rows sit under `<prefix>/test/`.
+- `token_id` is now nullable.
+- The stamp trigger takes `is_test` from a token only when there is one.
+- **`inbox_upload()`**, SECURITY DEFINER:
+  - for the signed-in owner only (never anon);
+  - at most 40 uploads in 10 minutes;
+  - test rows only with the verified e2e marker.
+- **Section 0** (read only) refuses unless the bucket is private and
+  exactly two policies reference `fitlab`:
+  - the owner read (SELECT);
+  - the owner upload (INSERT, `uploads/` only).
+  - Names are matched as prefixes.
+- Existing rows: all are Shortcut test rows, kept as they are
+  (`source = 'shortcut'`).
+
+**Checked on a scratch PG 17** (production's schema at db/096, both
+policies stubbed as the dashboard makes them):
+- it passes as one transaction and on a re-paste;
+- **21/21 cases as expected**: 14 file mutations and 6 environment cases
+  red; the other-bucket control green;
+- on the first run, 2 mutations stayed green. Both were weak self-test
+  probes, fixed: an unknown-source probe another check caught first, and an
+  unasserted is_test inheritance;
+- 10 INSERT tuples checked;
+- `tests_live.test_fitlab_sql` 9/9, two of them new for db/097.
+
+### 9.4 Web, and checks
+
+- `src/lib/fitlab/upload.ts` (the resize maths and the paths, unit-tested).
+- `prepareUploads` and `registerUploads` (Inspo's actions).
+- `src/components/fitlab/upload-screenshots.tsx`.
+- Inspo's copy now leads with uploads.
+- Settings → Shortcut inbox labels app uploads "Upload".
+- tsc clean; lint clean (0 warnings); `test:unit` 338 passed (2 new).
+- Owner e2e: `fitlab-inbox.spec.ts` test 4, a real JPEG through the
+  camera-roll input to `detected` (~$0.013).
+
+### 9.5 Done when (the owner ticks)
+
+- [ ] The `fitlab owner upload` policy is saved and read back
+- [ ] db/097 applied and verified; recorded in CLAUDE.md the same session
+- [ ] Merged and deployed
+- [ ] On the phone: add 3 screenshots from the camera roll; each shows
+      "Sent: finding items", then appears in Inspo with its items boxed
+- [ ] The owner e2e test 4 passes

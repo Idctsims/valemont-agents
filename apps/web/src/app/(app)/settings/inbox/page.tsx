@@ -45,7 +45,7 @@ export default async function InboxPage() {
               {sends.map((s) => (
                 <li key={s.id} data-testid="send-row" data-status={s.status} className="border-b border-border py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-base text-text">{KIND[s.kind]}</span>
+                    <span className="text-base text-text">{s.source === "app" ? "Upload" : KIND[s.kind]}</span>
                     <span className={`text-sm ${s.status === "failed" || s.status === "stuck" ? "text-danger" : "text-text-muted"}`}>{STATUS[s.status]}</span>
                   </div>
                   {s.url && <p className="mt-1 truncate font-mono text-xs text-text-muted">{s.url}</p>}
