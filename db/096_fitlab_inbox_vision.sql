@@ -29,7 +29,9 @@
 -- dashboard by the owner (2026-11-30): a migration stays in public, and postgres
 -- cannot CREATE POLICY on storage.objects. Section 0 only READS storage and
 -- refuses the paste unless the bucket exists, is private, and the policies that
--- reference bucket 'fitlab' are exactly that one (owner, Nov 30).
+-- reference bucket 'fitlab' are exactly that one (owner, Nov 30). The dashboard
+-- appends a suffix to a policy's name (read Nov 30: "fitlab owner read 1dyg7h8_0"),
+-- so the name is matched as a prefix; its command, role and condition exactly.
 --
 -- None of these is a money table (CLAUDE.md §1): no mode column.
 -- Prerequisites: db/020 (is_owner, reject_truncate, job_queue, context_providers),
@@ -55,7 +57,7 @@ BEGIN
     END IF;
     IF NOT EXISTS (
         SELECT 1 FROM pg_policies
-         WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'fitlab owner read'
+         WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname LIKE 'fitlab owner read%'
            AND cmd = 'SELECT' AND roles = '{authenticated}'::name[]
            AND qual LIKE '%''fitlab''%' AND qual LIKE '%is_owner()%') THEN
         RAISE EXCEPTION '096: "fitlab owner read" must be SELECT, for authenticated, using bucket_id = ''fitlab'' and public.is_owner()';

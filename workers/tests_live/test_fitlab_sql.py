@@ -66,7 +66,8 @@ class Bucket(FitlabSqlCase):
                    AND (coalesce(qual, '') || ' ' || coalesce(with_check, '')) LIKE '%''fitlab''%'""").fetchall()
             self.assertEqual(len(rows), 1, rows)
             name, cmd, roles, qual = rows[0]
-            self.assertEqual((name, cmd, roles), ("fitlab owner read", "SELECT", "{authenticated}"))
+            self.assertTrue(name.startswith("fitlab owner read"), name)  # the dashboard appends a suffix
+            self.assertEqual((cmd, roles), ("SELECT", "{authenticated}"))
             self.assertIn("is_owner()", qual)
 
 
