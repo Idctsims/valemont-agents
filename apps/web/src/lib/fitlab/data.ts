@@ -44,8 +44,21 @@ export type ExtractionItem = {
   edited: boolean;
 };
 
+/** What a product-page screenshot showed (6.2; core/vision.py product_page), or null. */
+export type ProductPage = {
+  title: string | null;
+  brand: string | null;
+  price: number | null;
+  currency: string | null;
+  color: string | null;
+  sizes: { label: string; available: boolean | null }[];
+  photo_box: number[] | null;
+  item_index: number | null;
+};
+
 export type ExtractionDetail = {
   id: number;
+  page: ProductPage | null;
   created_at: string;
   width: number;
   height: number;
@@ -134,7 +147,7 @@ export async function extractionDetail(id: number, tests: boolean): Promise<Extr
   const supabase = await createClient();
   const { data: e, error } = await supabase
     .from("extractions")
-    .select("id, created_at, width, height, model, label, storage_path, is_test")
+    .select("id, created_at, width, height, model, label, storage_path, is_test, result")
     .eq("id", id)
     .eq("schema", "scene_items")
     .maybeSingle();
@@ -165,6 +178,7 @@ export async function extractionDetail(id: number, tests: boolean): Promise<Extr
   }
   return {
     id: e.id,
+    page: ((e.result as { page?: ProductPage | null } | null)?.page ?? null),
     created_at: e.created_at,
     width: e.width,
     height: e.height,

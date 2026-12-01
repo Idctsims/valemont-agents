@@ -1,6 +1,59 @@
 # Fit Lab Phase 6.2: pieces and the Rack
 
-**Status: PLAN, waiting for the owner's approval. Nothing is built.**
+**Status: APPROVED (owner, 2026-12-01: "go with your recommendations, build
+it") and BUILT on `fitlab-62`; not merged.** db/098 is reserved on main
+(`1380a49`), written, and not pasted.
+
+**The answers:**
+- Q1: links are read in the web app, under the owner's session.
+- Q2: the vision call decides whether a screenshot is a product page.
+- Q3: a Pinterest link becomes Inspo.
+- Q4: the Lookbook opens to the Rack.
+- Q5: up to 4 images kept per linked piece.
+- Q6: Watch stays in 6.6.
+
+### Built and checked (2026-12-01)
+
+- **The product-page read (worker):**
+  - `scene_items` gains a `page` object, validated, never guessed;
+  - stored in `extractions.result`;
+  - `tests/` 1,770 OK (3 new);
+  - **checked on the real API** (Sonnet, the production path, ai_usage
+    17444–17445): a generated product page read title, brand, $128.00, the
+    colour and four sizes with the sold-out one marked; an outfit came back
+    `page: null`.
+- **db/098:** `pieces` (slot NOT NULL; only status, slot, category, title,
+  brand, colour and notes change; archived, never deleted), `piece_images`
+  and `piece_snapshots` (append-only), and `piece_save()` (owner only,
+  never anon; all three in one transaction). Its read-only storage check
+  needs three policies.
+  - On a scratch PG 17 at db/097 with all three policies stubbed: it
+    passes, and on a re-paste; **25/25 cases as expected** (19 file
+    mutations and 5 environment cases red, the control green).
+  - Corrected on the way: one mutation was malformed SQL and was redone.
+    "Deletable" is refused by the foreign key before the guard, because a
+    piece always has a snapshot row.
+  - 7 INSERT tuples checked; `tests_live.test_fitlab_sql` 11/11 there.
+- **Web:**
+  - `lib/fitlab/ingest.ts` (the ladder, pure), `link.ts` (fetch,
+    robots.txt, the Haiku fallback, image copies, Pinterest),
+    `match.ts` ("in my size", slot guesses), `rack.ts` (reads);
+  - the Rack actions;
+  - `/lookbook/rack`, `/lookbook/rack/[id]`, Save to Rack and the
+    product-page banner on Inspo;
+  - the Lookbook opens to the Rack.
+  - Checks: tsc and lint clean; `test:unit` **351 passed** (13 new).
+  - **On the real saved pages** (the Nov 30 probe):
+    - SKIMS: title, brand, $54.60, per-size stock;
+    - DXL: title, Nautica, $42, sizes 12–16;
+    - Ralph Lauren: title, brand, per-size stock, **no price** (the page
+      publishes none in a readable form; the Haiku fallback runs only when
+      neither a title nor a price is found).
+- **Pending:**
+  - the owner's dashboard policy and the paste;
+  - the live suite on production;
+  - `e2e/fitlab-rack.spec.ts` (a real DXL read);
+  - the phone checks and the screenshot gate.
 Written 2026-12-01. Parent plan: `docs/fitlab_plan.md` (§0 holds the
 owner's decisions; §0.21: screenshots are the main way in). Phase 6.1 and
 6.1b are live (`docs/fitlab_phase61.md`).

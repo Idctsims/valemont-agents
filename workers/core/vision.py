@@ -95,6 +95,9 @@ class Analysis:
     usage_id: int | None = None
     dropped: list[str] = field(default_factory=list)
     attempts: int = 1
+    #: scene_items only: what a product-page screenshot says about its product
+    #: (Fit Lab 6.2, docs/fitlab_phase62.md, owner Q2: the call decides), else None.
+    page: dict[str, Any] | None = None
 
 
 # ------------------------------------------------------------------ the asks
@@ -114,10 +117,27 @@ def _pairs(value_type: str) -> dict[str, Any]:
                                        "properties": {"name": {"type": "string"}, "value": {"type": value_type}}}}
 
 
+def _page_schema() -> dict[str, Any]:
+    text = _nullable({"type": "string"})
+    return {
+        "type": "object", "additionalProperties": False,
+        "required": ["is_product_page", "title", "brand", "price", "currency", "color", "sizes", "photo_box", "item_index"],
+        "properties": {
+            "is_product_page": {"type": "boolean"},
+            "title": text, "brand": text, "price": _nullable({"type": "number"}), "currency": text, "color": text,
+            "sizes": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False, "required": ["label", "available"],
+                "properties": {"label": {"type": "string"}, "available": _nullable({"type": "boolean"})}}},
+            "photo_box": _nullable({"type": "array", "items": {"type": "integer"}}),
+            "item_index": _nullable({"type": "integer"}),
+        },
+    }
+
+
 def _scene_schema() -> dict[str, Any]:
     return {
-        "type": "object", "additionalProperties": False, "required": ["items"],
-        "properties": {"items": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["page", "items"],
+        "properties": {"page": _page_schema(), "items": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
             "required": ["kind", "category", "slot", "attributes", "brand_guess", "confidence", "box"],
             "properties": {
@@ -171,7 +191,13 @@ def prompt_for(schema: str, width: int, height: int) -> str:
             "color, material, silhouette, details, as visible); brand_guess (only if a logo or design makes "
             "it identifiable, else null); confidence (0-1 per field you filled: kind, category, slot, "
             "color, brand_guess...); box = [x0, y0, x1, y1] in pixels of THIS image, tight around the item. "
-            "Describe only what is visible. Do not identify or describe people, only the items."
+            "Describe only what is visible. Do not identify or describe people, only the items. "
+            "Also fill `page`: is_product_page is true ONLY if this is a screenshot of a shop's product page "
+            "(one product for sale, with its title and usually a price). If true, copy what the page shows: "
+            "title, brand, price (a number, no symbol), currency (ISO code, e.g. USD), color, the sizes listed "
+            "(label as printed; available true/false only if the page shows it, else null), photo_box = the box "
+            "of the main product photo in pixels, and item_index = the index in items of that product. If "
+            "false, set every other field of page to null and sizes to []. Never guess a price or a size."
         )
     if schema == "slip":
         return (
@@ -262,6 +288,31 @@ def scene_items(data: Any, width: int, height: int,
     return items, dropped
 
 
+def product_page(data: Any, width: int, height: int, items: list[Item]) -> dict[str, Any] | None:
+    """The product a product-page screenshot shows, validated, or None. A
+    malformed page object drops to None (the items still stand); the photo box
+    is converted to 0-1000 like every other box."""
+    page = data.get("page") if isinstance(data, Mapping) else None
+    if not isinstance(page, Mapping) or page.get("is_product_page") is not True:
+        return None
+    price = page.get("price")
+    price = round(float(price), 2) if isinstance(price, (int, float)) and not isinstance(price, bool) and 0 < price < 1_000_000 else None
+    currency = page.get("currency")
+    currency = currency.upper() if isinstance(currency, str) and len(currency) == 3 and currency.isalpha() else None
+    sizes = []
+    for s in (page.get("sizes") or [])[:40]:
+        label = _text(s.get("label"), 1, 30) if isinstance(s, Mapping) else None
+        if label:
+            avail = s.get("available")
+            sizes.append({"label": label, "available": avail if isinstance(avail, bool) else None})
+    idx = page.get("item_index")
+    idx = idx if isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < len(items) else None
+    return {"title": _text(page.get("title"), 1, 200), "brand": _text(page.get("brand"), 1, 120), "price": price,
+            "currency": currency, "color": _text(page.get("color"), 1, 60), "sizes": sizes,
+            "photo_box": list(b) if (b := to_unit_box(page.get("photo_box"), width, height)) else None,
+            "item_index": idx}
+
+
 def slip(data: Any) -> dict[str, Any]:
     if not isinstance(data, Mapping) or not isinstance(data.get("legs"), list):
         raise VisionError("the slip answer has no legs list")
@@ -318,7 +369,8 @@ def analyze(image: Image, schema: str, *, purpose: str,
                 assert slot_for is not None
                 items, dropped = scene_items(data, image.width, image.height, slot_for)
                 return Analysis(schema, recorded.get("model", model), dict(data), items,
-                                recorded.get("usage_id"), dropped, attempt)
+                                recorded.get("usage_id"), dropped, attempt,
+                                page=product_page(data, image.width, image.height, items))
             return Analysis(schema, recorded.get("model", model), slip(data), [],
                             recorded.get("usage_id"), [], attempt)
         except VisionError as exc:
