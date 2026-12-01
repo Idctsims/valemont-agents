@@ -6,6 +6,10 @@ Chicago).** Sources: `docs/preregistration_parlays.md` §7 (stamped),
 `docs/betting_science_audit.md` §6 M5 (frozen) and §10 (the Nov 26 early
 use), `docs/research/m5_step0.md`, db/084.
 
+**The three §1 decisions were made by the owner on 2026-12-01, before any M5
+analysis and before the 28th snapshot.** Each is recorded under its
+decision below as "Decided".
+
 ## 0. Where it stands (read via db_inspect, Nov 30 ~19:30 UTC)
 
 - 22 of 28 real snapshots, none missed (Nov 19 pm to Nov 30 am). Left: Nov 30
@@ -16,7 +20,7 @@ use), `docs/research/m5_step0.md`, db/084.
 - At Nov 20-29's sizes (0.61-2.66 MB a snapshot) the last six add ~8 MiB, so
   ~43 MiB at the end.
 
-## 1. Three decisions for the owner, by Dec 2 (nothing is computed until they are made)
+## 1. Three decisions, made by the owner on Dec 1 (nothing is computed until the 28th snapshot)
 
 **Where these come from.** Every option and recommendation below is derived
 only from the frozen texts quoted with it and from the design (the stamped
@@ -66,10 +70,19 @@ inconclusive, with no third attempt, so it does not exist and cannot.
 | D | product of mids + fee, against fair p | Closest to `expected_quote`'s definition (M1's premium taken as 0) | Assumes a fill at the mid, which M1 could not confirm, and the stamped §4 says an unmeasured `expected_quote` is never scored |
 | E | Unevaluable as frozen: no switch, P2.1 stays | The most literal | Spends the 14 days for nothing |
 
-**Recommendation: A.** It is the frozen formula with its one unmeasurable
-term replaced by the measured price the ticket is committed at, with the fee
-kept as the frozen text says, and ranked as a ratio as "over fair" says. It
-is the stricter reading: it never credits a fill better than the ask.
+**Decided (owner, Dec 1): A.** Cost over fair per ticket = (scored price +
+taker fee per contract) ÷ fair p − 1. The fee is exactly the one §4 and §5
+define: 0.07 × P × (1 − P) per contract on the scored price P, the order's
+fee rounded up to the cent at the nominal 100 contracts, divided back to a
+per-contract figure.
+
+Why: A is the frozen expression with one substitution. The audit defines the
+cost as a difference (`expected_quote` + fee − fair p) and ranks it "over
+fair", that is, divided by fair p, which gives (`expected_quote` + fee) ÷ fair
+p − 1. `expected_quote` cannot exist (M1 and M1b inconclusive, no third
+attempt), so the scored price takes its place. That is the price the ledger
+scores (§4, §5), and it never credits a fill better than the ask. The fee is
+kept, as the frozen text names it.
 
 ### Decision 2: the candidate grid
 
@@ -85,7 +98,9 @@ Three of the seven cannot sensibly vary:
   0, and `fair_p`, the measure's denominator, is no longer defined by the
   rho table.
 
-They stay on in every set. The other four vary.
+They stay on in every set. So do each tier's leg counts and price window
+(§1, §3): they came with version 2, after the audit froze, and are not among
+its seven dimensions. The other four vary.
 
 | Option | Sets per tier | For | Against |
 |---|---|---|---|
@@ -93,27 +108,53 @@ They stay on in every set. The other four vary.
 | Full factorial (the values below) | 4 × 3 × 3 × 2 = 72 | Every combination | Many comparisons on 28 snapshots: the winner is likely the luckiest |
 | On/off only (each of the 4 at P2.1's value or relaxed) | 16 | Simple | "Relaxed" has no value in the frozen text |
 
-**Recommendation: one at a time, 9 sets per tier,** P2.1's own set first, so
-"no change" can win:
+**Decided (owner, Dec 1): one at a time around P2.1, 9 sets per tier, P2.1
+as set 0.** The same 9 sets for Safer, Mid and Lotto (the cross-sport Lotto
+included). Nine sets per tier, not 18: PR #158's description said "18 sets
+per tier", which was wrong; this list is the record.
 
-| Set | Ask band | Spread cap | Legs per game | One prop per player |
-|---|---|---|---|---|
-| 0 (P2.1) | 0.75-0.95 | 3¢ | 3 | on |
-| 1 | 0.70-0.95 | 3¢ | 3 | on |
-| 2 | 0.80-0.95 | 3¢ | 3 | on |
-| 3 | 0.75-0.90 | 3¢ | 3 | on |
-| 4 | 0.75-0.95 | 2¢ | 3 | on |
-| 5 | 0.75-0.95 | 5¢ | 3 | on |
-| 6 | 0.75-0.95 | 3¢ | 2 | on |
-| 7 | 0.75-0.95 | 3¢ | 4 | on |
-| 8 | 0.75-0.95 | 3¢ | 3 | off |
+| Set | Ask band | Spread cap | Legs per game | One prop per player | Changed from P2.1 |
+|---|---|---|---|---|---|
+| 0 (P2.1) | 0.75-0.95 | 3¢ | 3 | on | nothing |
+| 1 | 0.70-0.95 | 3¢ | 3 | on | band floor down |
+| 2 | 0.80-0.95 | 3¢ | 3 | on | band floor up |
+| 3 | 0.75-0.90 | 3¢ | 3 | on | band top down |
+| 4 | 0.75-0.95 | 2¢ | 3 | on | spread cap down |
+| 5 | 0.75-0.95 | 4¢ | 3 | on | spread cap up |
+| 6 | 0.75-0.95 | 3¢ | 2 | on | legs per game down |
+| 7 | 0.75-0.95 | 3¢ | 4 | on | legs per game up |
+| 8 | 0.75-0.95 | 3¢ | 3 | off | one prop per player off |
 
-The values are one step either side of P2.1's, chosen from the rules
-themselves (the 5¢ band edges, the 1¢ spread steps, one leg either side of
-`3 per game`), not from any data. Each tier's leg counts and price window
-(§1, §3) are unchanged in every set: §7 replaces §3's leg rules only. Set 8
-(one prop per player off) still keeps rule 7: the pricer refuses a stat beside
-a sum that holds it.
+- **Every set keeps fixed:** eligible only (rule 1), one leg per capped event
+  (rule 6), modeled pairs only (rule 9), rule 7's refusals, rule 11's floor,
+  and each tier's leg counts and price window. §7 replaces §3's leg rules
+  only. Set 8 still keeps rule 7: the pricer refuses a stat beside a sum that
+  holds it. Sets 6 and 7 carry their own value into the `3 per game` count
+  (2 or 4 times the scope's games).
+- **The values** are one step either side of P2.1's, taken from the rules
+  themselves, not from any data: the 5¢ band edges, 1¢ spread steps (2¢ and
+  4¢), and one leg either side of 3 a game.
+- **The band's top only steps down (0.90), never up.** Version 2's §0 records
+  why: ordered by ask ÷ mid, the search bought 95¢ legs, the top of rule 3's
+  band, "so every tier was a heavy-favourite parlay", and the windows were
+  added to stop it. A top above 0.95 would add 96-99¢ legs, the direction v2
+  moved away from.
+
+**The tie rules (owner, Dec 1).** With modeled pairs only on in every set,
+the frozen tie-break ("the larger share of modeled pairs") is always a tie:
+every pair in every set is modeled. Recorded readings:
+1. **Within 1 point of set 0 is a tie (the stricter reading under §0,
+   decided Dec 1 before any M5 analysis).** A qualifying set whose median
+   cost over fair is within 1 percentage point of set 0's (|median − set 0's
+   median| ≤ 0.01) ties with set 0, and set 0 (P2.1) stays. A change wins
+   only by more than a point. This applies only when set 0 itself qualifies
+   (5 distinct tickets on 12 of the 14 days, 95% strictly above 1¢).
+2. **Other ties** (equal medians among sets, none of them set 0, or set 0
+   not qualifying): the larger share of measured (not prior or borrowed)
+   pairs, P2.1's own §3 tie-break; then the set nearer P2.1, in set order.
+   Every set 1-8 differs from P2.1 in exactly one rule, so nearness alone
+   never separates two of them; set order does (lowest set number wins), and
+   set 0 is first.
 
 ### Decision 3: what "12 of the 14 days" counts
 
@@ -128,14 +169,24 @@ touches **15 Chicago dates**, the first and last with one snapshot each.
 | B | Each Chicago date with a snapshot | 12 of 15 | Calendar days | Looser: 15 chances for 12; two dates hold one snapshot |
 | C | The 13 Chicago dates with both snapshots | 12 of 13 | Calendar days, all whole | Drops 2 snapshots of data; stricter than the frozen 12 of 14 |
 
-**Recommendation: A.** It is the only reading in which "14 days" and the 28
-snapshots are the same thing, and it neither loosens nor tightens the frozen
-threshold.
+**Decided (owner, Dec 1): A.** The 14 days are 14 consecutive 24-hour
+periods from the first snapshot (Nov 19 16:30 Chicago), ending Dec 3 16:30
+Chicago. Each holds two snapshots (a pm and the next am), so the 14 days are
+exactly the 28 snapshots and the job's own cap. A set must draw at least 5
+distinct tickets on **12 of the 14**. Of the readings that keep both "14" and
+"12 of 14", A drops no snapshot (D, Chicago dates Nov 19-Dec 2, would drop
+the 28th). §0's stricter reading then takes it over B (12 of 15). C rewrites
+14 as 13.
 
-**Shared with all three:** a ticket is distinct by its set of legs (market
-and side), the identity the slate rule uses (CLAUDE.md §3); "5 distinct
-tickets on a day" counts, per tier, the distinct tickets the set draws over
-that day's two snapshots, every sport and the cross-sport Lotto together.
+**Shared with all three decisions (owner, Dec 1):**
+- **A distinct ticket** is its set of (market, side), the identity the slate
+  rule uses (CLAUDE.md §3).
+- **"5 distinct tickets on a day"** counts, per tier and per set, the
+  distinct tickets drawn over that day's two snapshots, every sport plus the
+  cross-sport Lotto together. A ticket drawn in both snapshots counts once.
+- **The 1¢ test is strictly above 1¢** (the audit's "above", stricter than
+  §7's "at or above"): a ticket whose leg-implied price (the product of its
+  side asks, the scored price) is exactly 1¢ counts against the 95%.
 
 ## 2. Dec 3, in order
 
@@ -182,8 +233,14 @@ that day's two snapshots, every sport and the cross-sport Lotto together.
   payout multiple, and the modeled-pair share, as the frozen output list says.
 - **The rule (§7, frozen):** per tier, the set with the lowest median cost
   among those that draw at least 5 distinct tickets on 12 of the 14 days and
-  stay strictly above 1¢ on 95% of tickets; ties to the larger modeled-pair
-  share. If no set qualifies for a tier, that tier keeps P2.1.
+  stay strictly above 1¢ on 95% of tickets. Ties by §1's tie rules (owner,
+  Dec 1): a qualifying set within 1 percentage point of a qualifying set 0
+  ties with it, and set 0 stays; other ties go to the larger measured-pair
+  share, then the lowest set number. The modeled-pair share is reported, but
+  it is 100% in every set. If no set qualifies for a tier, that tier keeps
+  P2.1.
+- Also reported per tier: set 0's median, the winner's, and their difference,
+  so the 1-point tie can be read off the output.
 - **Run once.** The output is written once with its sha256; a rerun refuses
   if the output exists.
 
