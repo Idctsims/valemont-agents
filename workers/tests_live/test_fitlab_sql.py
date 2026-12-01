@@ -307,5 +307,150 @@ class FitsAndFinder(FitlabSqlCase):
             self.assertFalse(can("authenticated", "serp_calls", "UPDATE"))
 
 
+class Style100(FitlabSqlCase):
+    """db/100 (Fit Lab 6.5): references, Style DNA's queue and cap, builds and their
+    choices, colour checks, and ctx_fitlab. Real rows only inside the rolled-back
+    transaction, read back by id."""
+
+    TABLES = ("style_ref_marks", "style_dna", "fit_builds", "fit_build_choices", "colour_checks")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        with _rolled_back() as conn:
+            if conn.execute("SELECT to_regclass('public.style_dna')").fetchone()[0] is None:
+                raise unittest.SkipTest("db/100 not pasted")
+
+    J = staticmethod(psycopg.types.json.Json)
+
+    def owner_session(self, conn) -> None:
+        conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+
+    def piece(self, conn, slot: str, status: str = "want") -> int:
+        pid = conn.execute("SELECT piece_save(%s::jsonb, '[]', '{\"step\": \"manual\"}')", (self.J(
+            {"source": "link", "kind": "clothing", "slot": slot, "category": slot, "status": status,
+             "domain": "tests-live.invalid", "url": f"https://tests-live.invalid/{uuid.uuid4()}"}),)).fetchone()[0]
+        return pid
+
+    def reference(self, conn, slots: tuple[str, ...]) -> tuple[int, int, list[int]]:
+        """A real uploaded image, detected: (inbox item, extraction, item ids)."""
+        path = f"uploads/{uuid.uuid4()}.jpg"
+        item = conn.execute("SELECT inbox_upload(%s, 724, 1568, %s)", (path, SIGNED)).fetchone()[0]
+        ext = conn.execute(
+            "INSERT INTO extractions (source, inbox_item_id, storage_path, width, height, schema, model, result, item_count)"
+            " VALUES ('inbox', %s, %s, 724, 1568, 'scene_items', 'x', '{}', %s) RETURNING id", (item, path, len(slots))).fetchone()[0]
+        ids = [conn.execute(
+            "INSERT INTO extraction_items (extraction_id, idx, kind, category, slot, x0, y0, x1, y1)"
+            " VALUES (%s, %s, 'clothing', %s, %s, 1, 1, 9, 9) RETURNING id", (ext, i, s, s)).fetchone()[0]
+            for i, s in enumerate(slots)]
+        return item, ext, ids
+
+    def queued(self, conn) -> list[tuple]:
+        return conn.execute("SELECT id, run_after FROM job_queue WHERE kind = 'style_dna' AND status = 'queued'").fetchall()
+
+    def test_grants_and_policies(self) -> None:
+        with _rolled_back() as conn:
+            def can(role, obj, p):
+                return conn.execute("SELECT has_table_privilege(%s, %s, %s)", (role, f"public.{obj}", p)).fetchone()[0]
+            for t in self.TABLES:
+                self.assertFalse(can("anon", t, "SELECT"), t)
+                self.assertTrue(can("authenticated", t, "SELECT"), t)
+                self.assertTrue(can("valemont_readonly", t, "SELECT"), t)
+                self.assertFalse(can("authenticated", t, "UPDATE"), t)
+                self.assertFalse(can("authenticated", t, "DELETE"), t)
+                self.assertEqual(can("authenticated", t, "INSERT"), t != "style_dna", t)
+            self.assertTrue(can("valemont_readonly", "v_style_refs", "SELECT"))
+            self.assertFalse(can("anon", "v_style_refs", "SELECT"))
+
+    def test_a_mark_queues_one_debounced_job(self) -> None:
+        with _rolled_back() as conn:
+            self.owner_session(conn)
+            item, _, _ = self.reference(conn, ("top",))
+            conn.execute("INSERT INTO style_ref_marks (inbox_item_id, is_on) VALUES (%s, true)", (item,))
+            conn.execute("INSERT INTO style_ref_marks (inbox_item_id, is_on) VALUES (%s, false)", (item,))
+            jobs = self.queued(conn)
+            self.assertEqual(len(jobs), 1, jobs)
+            gap = conn.execute("SELECT extract(epoch FROM %s - now())", (jobs[0][1],)).fetchone()[0]
+            today = conn.execute("SELECT count(*) FROM style_dna WHERE NOT is_test AND (created_at AT TIME ZONE 'America/Chicago')::date = owner_today()").fetchone()[0]
+            if today < 4:
+                self.assertAlmostEqual(float(gap), 1200, delta=5)
+            self.assertEqual(conn.execute("SELECT count(*) FROM v_style_refs WHERE inbox_item_id = %s", (item,)).fetchone()[0], 0)
+
+    def _fill_today(self, conn) -> None:
+        today = conn.execute("SELECT count(*) FROM style_dna WHERE NOT is_test AND (created_at AT TIME ZONE 'America/Chicago')::date = owner_today()").fetchone()[0]
+        for _ in range(4 - today):
+            conn.execute("INSERT INTO style_dna (summary, palette, silhouettes, staples, sources, model)"
+                         " VALUES ('tests_live', '[]', '{}', '{}', '{}', 'x')")
+
+    def test_the_fifth_rebuild_of_a_day_is_refused(self) -> None:
+        with _rolled_back() as conn:
+            self._fill_today(conn)
+            with self.assertRaisesRegex(psycopg.errors.RaiseException, "4 rebuilds"):
+                with conn.transaction():
+                    conn.execute("INSERT INTO style_dna (summary, palette, silhouettes, staples, sources, model)"
+                                 " VALUES ('tests_live', '[]', '{}', '{}', '{}', 'x')")
+
+    def test_past_the_cap_the_job_waits_for_tomorrow(self) -> None:
+        with _rolled_back() as conn:
+            self._fill_today(conn)
+            self.owner_session(conn)
+            self.piece(conn, "top")
+            nxt, midnight = conn.execute(
+                "SELECT style_dna_next_run(), ((owner_today() + 1)::timestamp AT TIME ZONE 'America/Chicago')").fetchone()
+            self.assertGreater(nxt, midnight)
+            self.assertEqual([j[1] for j in self.queued(conn)], [nxt])
+
+    def test_a_choice_must_fit_the_slot(self) -> None:
+        with _rolled_back() as conn:
+            self.owner_session(conn)
+            _, ext, (top, shoes) = self.reference(conn, ("top", "shoes"))
+            _, other_ext, (other,) = self.reference(conn, ("top",))
+            tee, boot, old = self.piece(conn, "top"), self.piece(conn, "shoes", "owned"), self.piece(conn, "top")
+            conn.execute("UPDATE pieces SET status = 'archived' WHERE id = %s", (old,))
+            build = conn.execute("INSERT INTO fit_builds (extraction_id, rows, model) VALUES (%s, %s, 'x') RETURNING id", (
+                ext, self.J([{"item_id": top, "piece_id": tee, "alternates": [], "reason": "r"},
+                             {"item_id": shoes, "piece_id": None, "alternates": [], "reason": "r"}]))).fetchone()[0]
+            conn.execute("INSERT INTO fit_build_choices (build_id, item_id, piece_id, excluded) VALUES (%s, %s, %s, false)", (build, shoes, boot))
+            conn.execute("INSERT INTO fit_build_choices (build_id, item_id, piece_id, excluded) VALUES (%s, %s, NULL, true)", (build, top))
+            for item, piece in ((top, boot), (top, old), (other, tee)):
+                with self.assertRaises(psycopg.errors.RaiseException, msg=(item, piece)):
+                    with conn.transaction():
+                        conn.execute("INSERT INTO fit_build_choices (build_id, item_id, piece_id, excluded) VALUES (%s, %s, %s, false)",
+                                     (build, item, piece))
+            with self.assertRaises(psycopg.errors.RaiseException):  # a build row naming a piece from another slot
+                with conn.transaction():
+                    conn.execute("INSERT INTO fit_builds (extraction_id, rows, model) VALUES (%s, %s, 'x')", (
+                        ext, self.J([{"item_id": shoes, "piece_id": tee, "alternates": [], "reason": "r"}])))
+            self.assertEqual(conn.execute("SELECT is_test FROM fit_builds WHERE id = %s", (build,)).fetchone()[0], False)
+            del other_ext
+
+    def test_colour_check_shape(self) -> None:
+        with _rolled_back() as conn:
+            self.owner_session(conn)
+            a, b = self.piece(conn, "top"), self.piece(conn, "bottom")
+            ok = {"verdict": "close", "summary": "s", "pieces": [], "fixes": []}
+            conn.execute("INSERT INTO colour_checks (piece_ids, result, model) VALUES (%s, %s, 'x')", ([a, b], self.J(ok)))
+            bad = [
+                ([a, b], dict(ok, verdict="ok"), None, None),
+                ([a, b], dict(ok, fixes=[{}, {}, {}, {}]), None, None),
+                ([a], ok, None, None),
+                ([a, b], ok, 1, None),
+            ]
+            for ids, result, fit, version in bad:
+                with self.assertRaises((psycopg.errors.CheckViolation, psycopg.errors.RaiseException), msg=result):
+                    with conn.transaction():
+                        conn.execute("INSERT INTO colour_checks (piece_ids, result, model, fit_id, fit_version) VALUES (%s, %s, 'x', %s, %s)",
+                                     (ids, self.J(result), fit, version))
+
+    def test_ctx_fitlab_keys_and_time(self) -> None:
+        with _rolled_back() as conn:
+            for _ in range(3):
+                t = conn.execute("SELECT clock_timestamp()").fetchone()[0]
+                keys = conn.execute("SELECT array(SELECT jsonb_object_keys(ctx_fitlab()) ORDER BY 1)").fetchone()[0]
+                ms = conn.execute("SELECT extract(epoch FROM clock_timestamp() - %s) * 1000", (t,)).fetchone()[0]
+                self.assertLess(float(ms), 150)
+            self.assertEqual(keys, ["about", "rack", "recent_fits", "recent_inspo", "size_profile", "style_dna"])
+
+
 if __name__ == "__main__":
     unittest.main()
