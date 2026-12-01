@@ -1620,7 +1620,9 @@ absent row as "I never looked."
     - (d) `fit_save`: definer; anon no, authenticated yes.
     - (e) Exactly 3 storage policies reference `fitlab`; 0 rows in all five tables.
     - **`tests_live.test_fitlab_sql` on production: 13/13, 0 skipped** (rolled back; 0 rows in all five tables after).
-    - Next new file: `db/100` (M5's Dec 3 drop takes it when written, unless another lands first).
+    - Next new file: `db/101` (superseded below).
+  - **`db/100` reserved for Fit Lab 6.5 (owner, 2026-12-01; `docs/fitlab_phase65.md`).** Checked before reserving: no open PR, remote branch or worktree held a `db/` file past `db/099`. M5's Dec 3 drop takes the next free number when written: `db/101` as of this reservation.
+    - Next new file: `db/101`.
   - **Rule (owner, 2026-10-12): the migration record updates in the same session a migration is verified, never deferred to a merge.** Record `applied_at` from `migration_log` and the verification, and move "Next new file" here and in MASTER_PLAN §"Migration numbering", in their own commit.
 - **Known intermittent `tests_live` skip (identified 2026-10-12):** `test_system_jobs_sql.SystemJobsSql.test_claim_retry_and_finish` skips with "another poller claimed the test job first" when the production worker's 10 s `job_queue` poller claims the test's `noop` job first (observed 2 of 60 isolated runs). By design (skip, not fail); not a broken invariant. Two sibling tests in the same file skip the same way ("another poller claimed/failed the test job first"). Since 2026-10-13 `tests_live` runs with `-v`, so a skip is named, not assumed.
   - **2026-10-13, cleared (owner):** a quiet Phase 3 run reported "314 tests, OK (skipped=1)" with no name. The full verbose rerun had **0 skips** (314 OK, 593 s). The owner's judgment: the plausible cause is this documented poller race, since every migration-gated skip cannot fire (all applied). One alternative was not ruled out: a class whose own `setUpClass` hits a transient "database unreachable" is also reported as one skip.
