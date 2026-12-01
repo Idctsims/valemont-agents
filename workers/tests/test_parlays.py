@@ -139,6 +139,51 @@ class SharedRequote(LedgerTestCase):
         with mock.patch.dict(os.environ, {"ROSTER": ""}), self.assertRaisesRegex(JobSkipped, "ROSTER"):
             ps.requote_job()
 
+    def test_the_store_keeps_only_the_latest_slot(self):
+        # Owner, Nov 30 (RSS): two slots were kept for 18 h; the tiers read only their own.
+        first = slot()
+        ps.put(first)
+        later = slot()
+        later.key = (date(2026, 11, 22), "pm")
+        ps.put(later)
+        self.assertEqual(list(ps._STORE), [later.key])
+        self.assertIsNone(ps.get(first.key))
+
+    def test_the_drop_job_forgets_the_slot_and_releases_the_heap(self):
+        released = []
+        ps.put(slot())
+        r = ps.drop_job(release=lambda: released.append(1))
+        self.assertEqual(ps._STORE, {})
+        self.assertEqual(released, [1])
+        self.assertIn("2026-11-22 am", r.job_note)
+        self.assertEqual(ps.drop_job(release=lambda: None).job_note, "dropped nothing")
+
+    def test_the_requote_job_releases_the_heap_on_success_and_on_a_lost_slot(self):
+        for finished, raises in ((COMMIT - timedelta(seconds=1), None), (COMMIT + timedelta(seconds=1), ps.SlotLost)):
+            released = []
+            data = slot()
+            data.finished_at = finished
+            ps._ALERTED.clear()
+            with mock.patch.object(ps, "gate_open", lambda: None), mock.patch.object(ps, "requote_slot", lambda: data), \
+                    mock.patch.object(ps.push, "send", lambda m: None):
+                if raises:
+                    with self.assertRaises(raises):
+                        ps.requote_job(release=lambda: released.append(1))
+                else:
+                    ps.requote_job(release=lambda: released.append(1))
+            self.assertEqual(released, [1])
+        ps._ALERTED.clear()
+
+    def test_the_drop_job_runs_at_55_never_at_boot(self):
+        from core.system_jobs import build_system_jobs
+        (job,) = [j for j in build_system_jobs() if j.name == ps.DROP_JOB]
+        self.assertFalse(job.run_at_boot)
+        self.assertIn("minute='55'", str(job.trigger))
+        self.assertIn("hour='10,16'", str(job.trigger))
+
+    def test_the_worker_image_caps_malloc_arenas(self):
+        self.assertIn("ENV MALLOC_ARENA_MAX=2", (paths.REPO_ROOT / "workers" / "Dockerfile").read_text(encoding="utf-8"))
+
     def test_slot_keys_by_chicago_date_and_half(self):
         self.assertEqual(ps.slot_key(COMMIT), (date(2026, 11, 22), "am"))
         self.assertEqual(ps.slot_key(datetime(2026, 11, 22, 22, 45, tzinfo=UTC)), (date(2026, 11, 22), "pm"))

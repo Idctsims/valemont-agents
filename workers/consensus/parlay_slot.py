@@ -35,7 +35,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from consensus import parlay_legs as pl
-from core import ledger, push
+from core import ledger, memory, push
 from core.jobs import JobSkipped
 from venues.kalshi import board as kb
 
@@ -163,16 +163,31 @@ class SlotQuotes:
                 "finished_at": self.finished_at.isoformat()}
 
 
-#: The slot store, in worker memory: the latest re-quote per slot key, at most two kept.
+#: The slot store, in worker memory: the latest re-quote only (owner, Nov 30:
+#: two were kept, ~22 MB of objects each on an 11k-market board, held for 18 h;
+#: the tiers read only their own slot). Dropped at :55 by `drop_job`.
 _STORE: dict[tuple[date, str], SlotQuotes] = {}
 _STORE_LOCK = threading.Lock()
+#: The slot's quotes are dropped after the :45 commit (owner, Nov 30), then the
+#: freed heap handed back (core/memory.release): the tiers finish within a minute.
+DROP_JOB = "parlay_slot_drop"
+DROP_MINUTE = 55
 
 
 def put(data: SlotQuotes) -> None:
     with _STORE_LOCK:
+        _STORE.clear()
         _STORE[data.key] = data
-        for k in sorted(_STORE)[:-2]:
-            del _STORE[k]
+
+
+def drop_job(*, release: Callable[[], None] = memory.release) -> RequoteResult:
+    """parlay_slot_drop (10:55 and 16:55 Chicago, never at boot): forget the
+    slot's quotes once its tiers have committed, then release the heap."""
+    with _STORE_LOCK:
+        dropped = [slot_label(k) for k in sorted(_STORE)]
+        _STORE.clear()
+    release()
+    return RequoteResult(f"dropped {', '.join(dropped) or 'nothing'}")
 
 
 def get(key: tuple[date, str]) -> SlotQuotes | None:
@@ -237,11 +252,21 @@ def requote_slot(*, now: Callable[[], datetime] = lambda: datetime.now(timezone.
     return data
 
 
-def requote_job() -> RequoteResult:
-    """The parlay_requote system job (10:33 and 16:33 Chicago, never at boot)."""
+def requote_job(*, release: Callable[[], None] = memory.release) -> RequoteResult:
+    """The parlay_requote system job (10:33 and 16:33 Chicago, never at boot).
+    Ends by releasing the heap, as every other big job does (core/memory.py;
+    owner, Nov 30: the re-quote's freed JSON pages were never handed back, and
+    each big board ratcheted the worker's RSS up)."""
     closed = gate_open()
     if closed is not None:
         raise JobSkipped(closed)
+    try:
+        return _requote_job()
+    finally:
+        release()
+
+
+def _requote_job() -> RequoteResult:
     data = requote_slot()
     s = data.summary()
     log.info("parlay re-quote %s: %s", s["slot"], s)
