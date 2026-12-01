@@ -104,9 +104,8 @@ def validate(data: Any) -> dict[str, Any]:
         if any(v is None for v in vals):
             raise StyleError(f"an empty or over-long entry in {key}")
         lists[key] = vals[:8]
-    if len(palette) > 8:
-        raise StyleError(f"{len(palette)} palette colours (max 8)")
-    return {"summary": summary, "palette": palette, **lists}
+    # The prompt asks for at most 8, most used first: keep those, as for the lists.
+    return {"summary": summary, "palette": palette[:8], **lists}
 
 
 def build_job(payload: Mapping[str, Any], *, complete: Callable[..., Any] = ai.complete,

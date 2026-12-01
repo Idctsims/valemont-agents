@@ -84,6 +84,13 @@ class StyleDnaJob(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
         self.write.assert_not_called()
 
+    def test_more_than_8_colours_keeps_the_first_8(self) -> None:
+        self.inputs.return_value = _inputs(3, 3)
+        many = dict(ANSWER, palette=[{"name": f"c{i}", "hex": f"#00000{i}"} for i in range(10)])
+        run = style_dna.build_job({}, complete=self.complete(many))
+        self.assertEqual(run.outcome, "written")
+        self.assertEqual([c["name"] for c in self.write.call_args.kwargs["palette"]], [f"c{i}" for i in range(8)])
+
     def test_the_prompt_is_text_only(self) -> None:
         self.inputs.return_value = _inputs(3, 3)
         style_dna.build_job({}, complete=self.complete(ANSWER))

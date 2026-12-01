@@ -6,6 +6,7 @@ import { refresh } from "next/cache";
 
 import { Refusal, settle, type ActionResult } from "@/lib/action-result";
 import { requireOwner } from "@/lib/auth";
+import { reuseRefusal } from "@/lib/fitlab/build";
 import { SIGNED_URL_SECONDS, jpegSize } from "@/lib/fitlab/inbox";
 import { isPinterest, type ProductRead, type SizeRow } from "@/lib/fitlab/ingest";
 import { downloadImages, pinImage, readProduct } from "@/lib/fitlab/link";
@@ -136,9 +137,13 @@ export async function saveLink(input: {
     if (error) {
       if (/pieces_link_once|duplicate key/.test(error.message)) {
         if (input.reuse) {
-          const { data: had } = await supabase.from("pieces").select("id").eq("url", u.toString()).eq("is_test", m.kind === "test")
+          const { data: had } = await supabase.from("pieces").select("id, status, slot").eq("url", u.toString()).eq("is_test", m.kind === "test")
             .eq("source", "link").maybeSingle();
-          if (had) return { id: had.id as number, reused: true };
+          if (had) {
+            const why = reuseRefusal(had as { status: string; slot: string }, input.slot);
+            if (why) throw new Refusal(why);
+            return { id: had.id as number, reused: true };
+          }
         }
         throw new Refusal("That link is already on your Rack.");
       }

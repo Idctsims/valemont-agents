@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import {
   buildCandidates,
   buildReturn,
+  reuseRefusal,
+  wornRefCount,
   buildableItems,
   effectiveChoices,
   needsModel,
@@ -59,6 +61,20 @@ test.describe("build from a reference", () => {
     for (const [b, i] of [["12", undefined], ["0", "3"], ["-1", "3"], ["1.5", "3"], ["x", "3"], [["1"], "3"]]) {
       expect(buildReturn(b, i)).toBeNull();
     }
+  });
+
+  test("a link already on the Rack can stand for a row only when it is active and in the row's slot", () => {
+    expect(reuseRefusal({ status: "want", slot: "top" }, "top")).toBeNull();
+    expect(reuseRefusal({ status: "owned", slot: "top" }, "top")).toBeNull();
+    expect(reuseRefusal({ status: "archived", slot: "top" }, "top")).toContain("archived");
+    expect(reuseRefusal({ status: "want", slot: "outer" }, "top")).toContain("an Outer piece");
+  });
+
+  test("a reference counts toward Style DNA only when it has something worn (as the worker counts)", () => {
+    const items = [{ extraction_id: 1, kind: "clothing" }, { extraction_id: 2, kind: "furniture" }, { extraction_id: 3, kind: "footwear" },
+                   { extraction_id: 3, kind: "clothing" }, { extraction_id: 9, kind: "clothing" }];
+    expect(wornRefCount([1, 2, 3], items)).toBe(2);
+    expect(wornRefCount([], items)).toBe(0);
   });
 
   test("effectiveChoices: the newest choice wins, excluded rows stay excluded", () => {

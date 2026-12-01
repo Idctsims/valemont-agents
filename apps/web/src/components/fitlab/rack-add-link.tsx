@@ -63,7 +63,7 @@ export function RackAddLink({ initialUrl = "", forBuild = null }: { initialUrl?:
       if (!res.ok) return setError(res.error);
       if (forBuild) {
         const chose = await chooseRow({ buildId: forBuild.build, itemId: forBuild.item, pieceId: res.id, excluded: false });
-        if (!chose.ok) return setError(`Saved to your Rack, but not to the build: ${chose.error}`);
+        if (!chose.ok) return setError(`${res.reused ? "It was already on your Rack" : "Saved to your Rack"}, but not to the build: ${chose.error}`);
         return router.push(`/lookbook/build/${forBuild.build}`);
       }
       router.push(`/lookbook/rack/${res.id}`);

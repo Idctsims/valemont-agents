@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { ExtractionItem } from "./data";
-import { SLOTS, type Slot } from "./match";
+import { SLOTS, SLOT_LABEL, type Slot } from "./match";
 import type { StyleDna } from "./style-types";
 
 // Fit Lab 6.5, build a fit from a reference (docs/fitlab_phase65.md §4): the
@@ -112,4 +112,22 @@ export function buildReturn(build: unknown, item: unknown): { build: number; ite
   const b = Number(build);
   const i = Number(item);
   return Number.isSafeInteger(b) && b > 0 && Number.isSafeInteger(i) && i > 0 ? { build: b, item: i } : null;
+}
+
+/** Why a link already on the Rack can't stand for a Build row (archived, or another slot), else null. */
+export function reuseRefusal(existing: { status: string; slot: string }, slot: string): string | null {
+  if (existing.status === "archived") {
+    return "That link is already on your Rack as an archived piece. Restore it on its page (Rack, Archived), then choose it here.";
+  }
+  if (existing.slot !== slot) {
+    const label = SLOT_LABEL[existing.slot as Slot] ?? existing.slot;
+    return `That link is already on your Rack as ${/^[AEIOU]/.test(label) ? "an" : "a"} ${label} piece, so it can't stand for this ${SLOT_LABEL[slot as Slot] ?? slot} item. Change its slot on its page first.`;
+  }
+  return null;
+}
+
+/** How many reference images Style DNA can read: those with a worn item (the worker's STYLE_REFS_SQL rule). */
+export function wornRefCount(refExtractionIds: number[], items: { extraction_id: number; kind: string }[]): number {
+  const refs = new Set(refExtractionIds);
+  return new Set(items.filter((i) => refs.has(i.extraction_id) && (WORN as readonly string[]).includes(i.kind)).map((i) => i.extraction_id)).size;
 }

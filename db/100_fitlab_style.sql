@@ -15,7 +15,8 @@
 --   colour_checks      APPEND-ONLY: a stylist's colour check on a fit (a saved
 --                      version, or an unsaved board).
 --   style_dna_request  queues ONE `style_dna` job, 20 minutes after the last
---                      change (a mark, a piece saved or moved, a fit saved); past
+--                      change (a mark, a marked reference's detection landing,
+--                      a piece saved or moved, a fit saved); past
 --                      the day's 4th rebuild it waits for 00:20 Chicago tomorrow.
 --   ctx_fitlab()       replaced: adds style_dna, rack counts and recent fits.
 --
@@ -338,6 +339,13 @@ BEGIN
     IF NEW.is_test THEN
         RETURN NULL;  -- a test row never moves the real Style DNA
     END IF;
+    -- A reference marked at upload is detected later: its extraction landing is a change too.
+    -- (Nested: plpgsql would compile NEW.inbox_item_id for the other tables too.)
+    IF TG_TABLE_NAME = 'extractions' THEN
+        IF NOT EXISTS (SELECT 1 FROM public.v_style_refs r WHERE r.inbox_item_id = NEW.inbox_item_id) THEN
+            RETURN NULL;
+        END IF;
+    END IF;
     PERFORM pg_advisory_xact_lock(hashtext('style_dna'));
     v_next := public.style_dna_next_run();
     -- The queued job moves to 20 minutes from now (or, past the cap, tomorrow 00:20).
@@ -359,6 +367,9 @@ CREATE TRIGGER pieces_style_dna AFTER INSERT ON pieces
 DROP TRIGGER IF EXISTS pieces_status_style_dna ON pieces;
 CREATE TRIGGER pieces_status_style_dna AFTER UPDATE OF status ON pieces
     FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status) EXECUTE FUNCTION public.style_dna_request();
+DROP TRIGGER IF EXISTS extractions_style_dna ON extractions;
+CREATE TRIGGER extractions_style_dna AFTER INSERT ON extractions
+    FOR EACH ROW EXECUTE FUNCTION public.style_dna_request();
 DROP TRIGGER IF EXISTS fit_versions_style_dna ON fit_versions;
 CREATE TRIGGER fit_versions_style_dna AFTER INSERT ON fit_versions
     FOR EACH ROW EXECUTE FUNCTION public.style_dna_request();
@@ -442,7 +453,7 @@ AS $$
                       JOIN LATERAL (SELECT fv.version, fv.layout FROM public.fit_versions fv
                                      WHERE fv.fit_id = ft.id ORDER BY fv.version DESC LIMIT 1) v ON true
                      WHERE NOT ft.is_test AND NOT ft.archived
-                     ORDER BY ft.updated_at DESC LIMIT 10) f), '[]'::jsonb));
+                     ORDER BY ft.updated_at DESC LIMIT 5) f), '[]'::jsonb));
 $$;
 
 -- ===================================================================== 8
@@ -558,12 +569,25 @@ BEGIN
             RAISE EXCEPTION 'SELFTEST FAILED: still one job after more changes';
         END IF;
 
+        -- Marked at upload, detected later: the extraction landing queues the job again;
+        -- an unmarked image's extraction does not.
         v_up2 := public.inbox_upload('uploads/6b0c4e3a-1f2d-4c5b-9a8e-7d6c5b4a3f2e.jpg', 724, 1568, 'https://example.invalid/s');
+        INSERT INTO public.style_ref_marks (inbox_item_id, is_on) VALUES (v_up2, true);
+        DELETE FROM public.job_queue WHERE kind = 'style_dna' AND status = 'queued';
         INSERT INTO public.extractions (source, inbox_item_id, storage_path, width, height, schema, model, result, item_count)
         VALUES ('inbox', v_up2, 'uploads/6b0c4e3a-1f2d-4c5b-9a8e-7d6c5b4a3f2e.jpg', 724, 1568, 'scene_items', 'x', '{}', 1)
         RETURNING id INTO v_ext2;
         INSERT INTO public.extraction_items (extraction_id, idx, kind, category, slot, x0, y0, x1, y1)
         VALUES (v_ext2, 0, 'clothing', 'tee', 'top', 1, 1, 9, 9) RETURNING id INTO v_other;
+        IF (SELECT count(*) FROM public.job_queue WHERE kind = 'style_dna' AND status = 'queued') <> 1 THEN
+            RAISE EXCEPTION 'SELFTEST FAILED: a marked reference''s detection queues Style DNA';
+        END IF;
+        DELETE FROM public.job_queue WHERE kind = 'style_dna' AND status = 'queued';
+        INSERT INTO public.extractions (source, label, width, height, schema, model, result, item_count)
+        VALUES ('local', 'self-test', 10, 10, 'scene_items', 'x', '{}', 0);
+        IF EXISTS (SELECT 1 FROM public.job_queue WHERE kind = 'style_dna' AND status = 'queued') THEN
+            RAISE EXCEPTION 'SELFTEST FAILED: an unmarked extraction queued Style DNA';
+        END IF;
 
         -- A build and the owner's choices.
         INSERT INTO public.fit_builds (extraction_id, rows, model)

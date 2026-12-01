@@ -469,6 +469,28 @@ class Style100(FitlabSqlCase):
             self.assertEqual(run.outcome, "written")
             self.assertEqual(conn.execute("SELECT ctx_fitlab() -> 'style_dna' ->> 'summary'").fetchone()[0], "tests_live style.")
 
+    def test_a_reference_detected_late_queues_the_job(self) -> None:
+        """Marked at upload, before detection: the extraction landing queues Style DNA again."""
+        with _rolled_back() as conn:
+            self.owner_session(conn)
+            path = f"uploads/{uuid.uuid4()}.jpg"
+            item = conn.execute("SELECT inbox_upload(%s, 724, 1568, %s)", (path, SIGNED)).fetchone()[0]
+            conn.execute("INSERT INTO style_ref_marks (inbox_item_id, is_on) VALUES (%s, true)", (item,))
+            conn.execute("DELETE FROM job_queue WHERE kind = 'style_dna' AND status = 'queued'")
+            conn.execute(
+                "INSERT INTO extractions (source, inbox_item_id, storage_path, width, height, schema, model, result, item_count)"
+                " VALUES ('inbox', %s, %s, 724, 1568, 'scene_items', 'x', '{}', 0)", (item, path))
+            self.assertEqual(len(self.queued(conn)), 1)
+
+    def test_ctx_fitlab_lists_the_5_latest_fits(self) -> None:
+        with _rolled_back() as conn:
+            self.owner_session(conn)
+            a, b = self.piece(conn, "top"), self.piece(conn, "bottom")
+            lay = self.J([{"piece_id": a, "x": 300, "y": 300, "w": 300}, {"piece_id": b, "x": 600, "y": 700, "w": 300}])
+            for n in range(6):
+                conn.execute("SELECT fit_save(NULL, %s, '{}', '{}', %s::jsonb, 'bg')", (f"tests_live {n}", lay))
+            self.assertEqual(conn.execute("SELECT jsonb_array_length(ctx_fitlab() -> 'recent_fits')").fetchone()[0], 5)
+
     def test_ctx_fitlab_keys_and_time(self) -> None:
         with _rolled_back() as conn:
             for _ in range(3):

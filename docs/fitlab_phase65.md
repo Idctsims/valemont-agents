@@ -344,17 +344,19 @@ times the volume.
   production's public schema (dumped as `valemont_readonly`), roles, `auth`
   and storage stubbed with the three dashboard policies:
   - passes as one transaction, and on a re-paste;
-  - **29 mutations, 29 red** (each guard, CHECK, grant, policy, the cap, the
-    debounce and the test-row rule removed one at a time);
+  - **32 mutations, 31 red** (each guard, CHECK, grant, policy, the cap, the
+    debounce, the test-row rule and the late-detection trigger removed one at
+    a time); the green one (10 recent fits instead of 5) is caught by
+    `Style100.test_ctx_fitlab_lists_the_5_latest_fits`;
   - 38 INSERT tuples checked against their column lists;
   - `ctx_fitlab` on production's Fit Lab rows, JIT off, three runs: db/096's
     6.35 / 0.42 / 0.52 ms, db/100's 4.44 / 1.07 / 1.03 ms;
-  - `tests_live.test_fitlab_sql.Style100` **8/8 there** (the cap, the
+  - `tests_live.test_fitlab_sql.Style100` **10/10 there** (the cap, the
     debounce, the slot rule, the check's shape, ctx_fitlab, and the worker
     job end to end on its own rolled-back rows).
-- **Worker:** `tests/` 1,776 OK (`test_fitlab_style_dna` 6 new).
+- **Worker:** `tests/` 1,777 OK (`test_fitlab_style_dna` 7 new).
 - **Web:** tsc, lint (tokens, contrast, the key checks) and `pnpm build`
-  clean; `test:unit` **379 passed** (`fitlab-style-unit` 18 new); logged-out
+  clean; `test:unit` **381 passed** (`fitlab-style-unit` 20 new); logged-out
   `pnpm test:e2e` 115 passed, 367 skipped (owner-only).
 - **Not run (pending):**
   - the paste, then `tests_live` on production (`Style100` and the full
@@ -364,3 +366,15 @@ times the volume.
   - a real build, colour check and Style DNA rebuild (they need real
     references and Rack pieces; production has none yet);
   - §9's ticks.
+- **Final review (fresh reviewer, Dec 1):** no critical findings. Fixed,
+  each with a test that failed first: Style DNA re-queued when a marked
+  reference's detection lands late (db/100 `extractions_style_dna`); a link
+  already on the Rack as an archived or other-slot piece says why instead of
+  a false "saved"; more than 8 palette colours keeps the first 8; the web
+  counts references as the worker does (only those with a worn item);
+  ctx_fitlab lists 5 recent fits (§7).
+- **Deploy order (binding):** paste db/100 BEFORE merging. The Rack, Inspo,
+  fit, build and Style DNA pages read db/100's tables and fail without them,
+  and Vercel deploys on merge. Between the paste and the worker's deploy, a
+  queued `style_dna` job fails "no handler" on the old worker (logged,
+  harmless; the next change queues a new one).
