@@ -1049,6 +1049,15 @@ export async function addTestExtraction(): Promise<number> {
   });
 }
 
+/** One TEST Style DNA row (db/100 add_test_style_dna, the e2e marker). */
+export async function addTestStyleDna(): Promise<number> {
+  return asOwner(async (supabase) => {
+    const { data, error } = await supabase.rpc("add_test_style_dna", { p_marker: e2eMarker() });
+    if (error) throw new Error(`test style dna failed: ${error.message}`);
+    return data as number;
+  });
+}
+
 /** The box edits on one item (test rows read back by id). */
 export async function boxEdits(itemId: number): Promise<number[][]> {
   return asOwner(async (supabase) => {

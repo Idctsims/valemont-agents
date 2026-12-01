@@ -501,6 +501,11 @@
 @utility bg-team {
   background-color: var(--vm-team, var(--vm-surface-3));
 }
+/* Fit Lab 6.5's Style DNA palette: each colour is data (the model's hex, checked
+   by db/100), set per swatch as --vm-swatch, else a neutral step. */
+@utility bg-swatch {
+  background-color: var(--vm-swatch, var(--vm-surface-3));
+}
 /* A Parlays leg row: the face, the words, the count or mark. */
 @utility grid-cols-leg {
   grid-template-columns: 2.75rem minmax(0, 1fr) auto;

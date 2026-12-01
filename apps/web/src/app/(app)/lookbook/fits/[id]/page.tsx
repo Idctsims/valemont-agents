@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AskWagsFit } from "@/components/fitlab/ask-wags";
 import { ColourPanel } from "@/components/fitlab/colour-panel";
 import { FitControls } from "@/components/fitlab/fit-controls";
 import { FitTable } from "@/components/fitlab/fit-table";
@@ -42,6 +43,7 @@ export default async function FitPage({ params, searchParams }: PageProps<"/look
                   summary={[d.fit.occasion.join(", "), d.fit.season.join(", "), d.fit.archived ? "archived" : null].filter(Boolean).join(". ") || undefined}>
         <div className="mt-6 flex flex-wrap items-start gap-2">
           {latest && <Link href={`/lookbook/fits/${id}/edit`} data-testid="fit-edit" className={button.primary}>Edit</Link>}
+          <AskWagsFit label={d.fit.name} slug={String(id)} />
           <FitControls fitId={id} name={d.fit.name} archived={d.fit.archived} layout={d.shown.layout} pieces={d.pieces} background={d.shown.background} />
         </div>
       </PageHeader>

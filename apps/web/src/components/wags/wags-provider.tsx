@@ -40,6 +40,12 @@ const PILLAR_OF: Record<string, Pillar> = {
   "/tech": "tech",
   // Screening Room (db/051 ctx_screening): shelves, upcoming, new trailers.
   "/screening": "screening",
+  // Fit Lab (db/100 ctx_fitlab): the size profile, Style DNA, the Rack, recent fits.
+  "/lookbook/rack": "fitlab",
+  "/lookbook/fits": "fitlab",
+  "/lookbook/inspo": "fitlab",
+  "/lookbook/style": "fitlab",
+  "/lookbook/profile": "fitlab",
 };
 
 /** "Context · Brief": what Ask Wags about this opens with. */

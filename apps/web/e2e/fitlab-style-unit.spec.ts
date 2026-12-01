@@ -11,6 +11,7 @@ import {
 } from "../src/lib/fitlab/build";
 import { STYLIST_RULES, checkImagePayload, checkPieceIds, validateColour } from "../src/lib/fitlab/colour";
 import type { ExtractionItem } from "../src/lib/fitlab/data";
+import { pageSlice, parsePageContext } from "../src/lib/wags/page-context";
 
 // Fit Lab 6.5 (docs/fitlab_phase65.md): the pure parts of build-from-a-reference
 // and the colour check. A model's ids are never trusted.
@@ -130,5 +131,24 @@ test.describe("the colour check", () => {
     expect(STYLIST_RULES.length).toBe(6);
     expect(STYLIST_RULES.join("\n")).toContain("One anchor colour");
     expect(STYLIST_RULES.join("\n")).toContain("Tonal fits");
+  });
+});
+
+test.describe("Ask Wags about this fit", () => {
+  const payload = { fitlab: { about: "Fit Lab", style_dna: { summary: "s" }, recent_fits: [{ id: 12, name: "Sunday" }, { id: 13, name: "Work" }] } };
+
+  test("a fit's page gets that fit and Style DNA", () => {
+    expect(pageSlice(payload, { route: "/lookbook/fits/12", label: "Fit Lab · Sunday", pillar: "fitlab", slug: "12" }))
+      .toEqual({ about: "Fit Lab", style_dna: { summary: "s" }, fit: { id: 12, name: "Sunday" } });
+  });
+
+  test("an unknown fit says it isn't in the recent fits", () => {
+    const s = pageSlice(payload, { route: "/lookbook/fits/99", label: "Fit Lab · x", pillar: "fitlab", slug: "99" }) as { note?: string };
+    expect(s.note).toContain("not in the recent fits");
+  });
+
+  test("fitlab is a page-context pillar, and the parser keeps it", () => {
+    expect(parsePageContext({ route: "/lookbook/fits/12", label: "Fit Lab · Sunday", pillar: "fitlab", slug: "12" }))
+      .toEqual({ route: "/lookbook/fits/12", label: "Fit Lab · Sunday", pillar: "fitlab", slug: "12" });
   });
 });

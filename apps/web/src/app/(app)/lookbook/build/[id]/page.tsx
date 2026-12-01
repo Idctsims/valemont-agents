@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AskWagsFit } from "@/components/fitlab/ask-wags";
 import { BuildRows } from "@/components/fitlab/build-rows";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireOwner } from "@/lib/auth";
@@ -26,7 +27,9 @@ export default async function BuildPage({ params }: PageProps<"/lookbook/build/[
         label="Fit Lab"
         title="Build a fit"
         summary={`${view.rows.length === 1 ? "1 piece" : `${view.rows.length} pieces`} in this look; ${matched} matched to your Rack. Switch any of them, leave one out, or find one to buy.`}
-      />
+      >
+        <div className="mt-4"><AskWagsFit label="Build a fit" /></div>
+      </PageHeader>
       {view.rows.length === 0 ? (
         <p className="text-sm text-text-muted">No clothing in this image to build from.</p>
       ) : (

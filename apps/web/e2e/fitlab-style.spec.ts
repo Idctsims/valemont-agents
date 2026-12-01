@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { addTestExtraction, hasOwner, signIn, useE2eMarker } from "./support/owner";
+import { addTestExtraction, addTestStyleDna, hasOwner, signIn, useE2eMarker } from "./support/owner";
 
 // Fit Lab 6.5 (db/100; docs/fitlab_phase65.md), against the local build, the
 // real database and the MOCK model (WAGS_MOCK=1: no Claude call, no ai_usage),
@@ -104,4 +104,22 @@ test("the colour check: needs 2 pieces, gives a verdict and notes, a fix swaps o
   await page.setExtraHTTPHeaders({ "x-wags-e2e-budget": "over" });
   await page.getByTestId("colour-check").click();
   await expect(page.getByTestId("colour-error")).toContainText("AI budget is spent");
+});
+
+test("Style DNA shows its summary and palette, and Ask Wags opens on Fit Lab", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await addTestStyleDna();
+  await useE2eMarker(page.context(), testInfo.project.use.baseURL!);
+  await signIn(page, "/lookbook/style");
+  await page.goto("/lookbook/style");
+  const card = page.getByTestId("style-card");
+  await expect(card).toHaveAttribute("data-state", "ready");
+  await expect(page.getByTestId("style-summary")).toContainText("earth tones");
+  await expect(page.getByTestId("style-palette").locator("li")).toHaveCount(3);
+  await page.goto("/lookbook/rack");
+  await expect(page.getByTestId("style-card")).toBeVisible();
+
+  await page.goto("/lookbook/style");
+  await page.getByTestId("fitlab-ask-wags").click();
+  await expect(page.getByText("Context · Fit Lab · Style DNA")).toBeVisible();
 });

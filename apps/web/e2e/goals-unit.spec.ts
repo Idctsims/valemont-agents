@@ -195,6 +195,8 @@ test.describe("navigation registry", () => {
                                                  { label: "The Lookbook", href: "/lookbook/rack" },
                                                  { label: "Fits", href: "/lookbook/fits" },
                                                  { label: "Inspo", href: "/lookbook/inspo" },
+                                                 // Fit Lab 6.5 (db/100).
+                                                 { label: "Style DNA", href: "/lookbook/style" },
                                                  { label: "Size profile", href: "/lookbook/profile" }] },
       // Chat 4 Phase 1.
       { key: "tech", name: "Tech", pages: [{ label: "Tech Hub", href: "/tech" }] },
