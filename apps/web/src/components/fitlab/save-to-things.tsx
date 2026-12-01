@@ -11,7 +11,7 @@ import { SHELF_LABEL, SHELVES, shelfFor, type Shelf } from "@/lib/fitlab/things-
 // Save to Spaces or Gear from a screenshot's non-clothing item (db/101): the
 // shelf comes from the detected kind and can be switched; the crop is its picture.
 
-export function SaveToThings({ item }: { item: ExtractionItem }) {
+export function SaveToThings({ item, stored }: { item: ExtractionItem; stored: boolean }) {
   const [shelf, setShelf] = useState<Shelf>(shelfFor(item.kind));
   const [status, setStatus] = useState<"want" | "owned">("want");
   const [saved, setSaved] = useState<number | null>(null);
@@ -28,6 +28,9 @@ export function SaveToThings({ item }: { item: ExtractionItem }) {
     });
   }
 
+  if (!stored) {
+    return <p className="text-sm text-text-muted">This image isn&apos;t stored, so things from it can&apos;t be kept. Use Find to save one from a shop.</p>;
+  }
   if (saved) {
     return (
       <p data-testid="things-saved" className="text-sm text-text">

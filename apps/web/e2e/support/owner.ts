@@ -1049,6 +1049,15 @@ export async function addTestExtraction(): Promise<number> {
   });
 }
 
+/** A TEST extraction with a stored image path, a chore coat and a floor lamp (db/101 add_test_stored_extraction). */
+export async function addTestStoredExtraction(): Promise<number> {
+  return asOwner(async (supabase) => {
+    const { data, error } = await supabase.rpc("add_test_stored_extraction", { p_marker: e2eMarker() });
+    if (error) throw new Error(`test stored extraction failed: ${error.message}`);
+    return data as number;
+  });
+}
+
 /** One TEST Style DNA row (db/100 add_test_style_dna, the e2e marker). */
 export async function addTestStyleDna(): Promise<number> {
   return asOwner(async (supabase) => {

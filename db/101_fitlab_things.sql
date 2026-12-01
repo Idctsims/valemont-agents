@@ -210,6 +210,9 @@ BEGIN
         IF v_itest IS DISTINCT FROM v_test THEN
             RAISE EXCEPTION 'thing_save: a test item makes only a test thing, and a real one only a real thing';
         END IF;
+        IF jsonb_array_length(p_images) <> 1 THEN
+            RAISE EXCEPTION 'thing_save: a screenshot thing has exactly its one screenshot';
+        END IF;
         IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_images) x WHERE x ->> 'storage_path' IS DISTINCT FROM v_path) THEN
             RAISE EXCEPTION 'thing_save: a screenshot thing''s image is its screenshot';
         END IF;
@@ -239,6 +242,34 @@ BEGIN
 END
 $$;
 
+-- The e2e helper: a TEST extraction whose image path is stored (an outfit with a
+-- chore coat and a floor lamp), so a thing can be saved from it. Behind the
+-- verified marker; nothing is uploaded (the page shows no picture for it).
+CREATE OR REPLACE FUNCTION public.add_test_stored_extraction(p_marker text)
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_path text := 'uploads/test/' || gen_random_uuid()::text || '.jpg';
+    v_item bigint;
+    v_id   bigint;
+BEGIN
+    IF auth.uid() IS NULL OR NOT public.is_owner() OR NOT public.e2e_marker_ok(p_marker) THEN
+        RAISE EXCEPTION 'add_test_stored_extraction: the owner with the verified test marker only';
+    END IF;
+    INSERT INTO public.inbox_items (kind, source, storage_path, width, height, is_test)
+    VALUES ('image', 'app', v_path, 724, 1568, true) RETURNING id INTO v_item;
+    INSERT INTO public.extractions (source, inbox_item_id, storage_path, width, height, schema, model, result, item_count, is_test)
+    VALUES ('inbox', v_item, v_path, 724, 1568, 'scene_items', 'e2e', '{"items": []}', 2, true) RETURNING id INTO v_id;
+    INSERT INTO public.extraction_items (extraction_id, idx, kind, category, slot, attributes, x0, y0, x1, y1, is_test)
+    VALUES (v_id, 0, 'clothing', 'chore coat', 'outer', '{"color": "olive"}', 200, 200, 800, 520, true),
+           (v_id, 1, 'lighting', 'floor lamp', NULL, '{"color": "brass"}', 820, 60, 980, 500, true);
+    RETURN v_id;
+END
+$$;
+
 -- ===================================================================== 4
 -- Access.
 
@@ -263,6 +294,8 @@ CREATE POLICY thing_snapshots_owner_read ON thing_snapshots FOR SELECT TO authen
 REVOKE ALL ON FUNCTION public.things_guard(), public.thing_children_stamp() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.thing_save(jsonb, jsonb, jsonb, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.thing_save(jsonb, jsonb, jsonb, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.add_test_stored_extraction(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.add_test_stored_extraction(text) TO authenticated;
 
 -- ===================================================================== 5
 -- Self-test, rolled back.
@@ -350,6 +383,13 @@ BEGIN
                                                          'extraction_item_id', v_lamp),
                                       jsonb_build_array(jsonb_build_object('storage_path', v_dir || '0.jpg')), '{"step": "screenshot"}');
         EXCEPTION WHEN raise_exception THEN v_n := v_n + 1; END;                                   -- another image
+        BEGIN PERFORM public.thing_save(jsonb_build_object('source', 'screenshot', 'kind', 'lighting', 'shelf', 'spaces', 'category', 'x',
+                                                         'extraction_item_id', v_lamp), '[]', '{"step": "screenshot"}');
+        EXCEPTION WHEN raise_exception THEN                                                        -- no image at all
+            IF SQLERRM LIKE '%exactly its one screenshot%' THEN v_n := v_n + 1; ELSE RAISE; END IF;
+        END;
+        BEGIN PERFORM public.add_test_stored_extraction('not-the-marker');
+        EXCEPTION WHEN raise_exception THEN v_n := v_n + 1; END;                                   -- the helper needs the marker
         BEGIN PERFORM public.thing_save(v_link_t || '{"url": "https://self-test.invalid/d"}',
                                       jsonb_build_array(jsonb_build_object('storage_path', 'pieces/test/9b0c4e3a-1f2d-4c5b-9a8e-7d6c5b4a3f2e/0.jpg')), v_snap);
         EXCEPTION WHEN check_violation THEN v_n := v_n + 1; END;                                   -- a real thing with a test image
@@ -382,8 +422,8 @@ BEGIN
             PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000000', true);
             PERFORM public.thing_save(v_link_t || '{"url": "https://self-test.invalid/h"}', '[]', v_snap);
         EXCEPTION WHEN raise_exception THEN v_n := v_n + 1; END;                                   -- nobody but the owner
-        IF v_n <> 21 THEN
-            RAISE EXCEPTION 'SELFTEST FAILED: refusals (% of 21)', v_n;
+        IF v_n <> 23 THEN
+            RAISE EXCEPTION 'SELFTEST FAILED: refusals (% of 23)', v_n;
         END IF;
 
         IF has_table_privilege('anon', 'public.things', 'SELECT')
@@ -395,7 +435,8 @@ BEGIN
            OR NOT has_column_privilege('authenticated', 'public.things', 'shelf', 'UPDATE')
            OR NOT has_table_privilege('valemont_readonly', 'public.thing_snapshots', 'SELECT')
            OR has_function_privilege('anon', 'public.thing_save(jsonb, jsonb, jsonb, text)', 'EXECUTE')
-           OR NOT has_function_privilege('authenticated', 'public.thing_save(jsonb, jsonb, jsonb, text)', 'EXECUTE') THEN
+           OR NOT has_function_privilege('authenticated', 'public.thing_save(jsonb, jsonb, jsonb, text)', 'EXECUTE')
+           OR has_function_privilege('anon', 'public.add_test_stored_extraction(text)', 'EXECUTE') THEN
             RAISE EXCEPTION 'SELFTEST FAILED: grants';
         END IF;
         IF (SELECT count(*) FROM pg_policies WHERE schemaname = 'public'

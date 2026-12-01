@@ -49,6 +49,8 @@ async function cropToUpload(imageUrl: string, box: number[]): Promise<string | n
 }
 
 function Result({ hit, slot, saveHref, sized = true }: { hit: Hit; slot: string | null; saveHref?: (link: string) => string; sized?: boolean }) {
+  // A non-clothing item's result goes to Spaces & Gear, not the Rack.
+  const saveLabel = sized ? "Save to Rack" : "Save to Spaces & Gear";
   const [fit, setFit] = useState<{ fit: Fit; size: string | null; blocked: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, run] = useTransition();
@@ -77,7 +79,7 @@ function Result({ hit, slot, saveHref, sized = true }: { hit: Hit; slot: string 
               {busy ? "Checking" : "Check my size"}
             </button>
           )}
-          <Link href={saveHref ? saveHref(hit.link) : `/lookbook/rack?add=${encodeURIComponent(hit.link)}`} data-testid="find-save" className={button.ghost}>Save to Rack</Link>
+          <Link href={saveHref ? saveHref(hit.link) : `/lookbook/rack?add=${encodeURIComponent(hit.link)}`} data-testid="find-save" className={button.ghost}>{saveLabel}</Link>
         </span>
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
       </div>

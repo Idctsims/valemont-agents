@@ -147,7 +147,7 @@ export function InspoViewer({ detail }: { detail: ExtractionDetail }) {
         )}
         {item ? <Details item={item} /> : <p className="text-sm text-text-muted">Nothing was found in this image.</p>}
         {item && (isThingKind(item.kind) ? (
-          <SaveToThings key={item.id} item={item} />
+          <SaveToThings key={item.id} item={item} stored={detail.stored} />
         ) : (
           <SaveToRack key={item.id} item={item} page={detail.page}
                       onlyWorn={detail.items.filter((i) => ["clothing", "footwear", "accessory"].includes(i.kind)).length === 1} />

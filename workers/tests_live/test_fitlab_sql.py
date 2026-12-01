@@ -517,7 +517,7 @@ class Things101(FitlabSqlCase):
     LINK = {"source": "link", "kind": "lighting", "shelf": "spaces", "category": "floor lamp", "title": "tests_live lamp",
             "domain": "tests-live.invalid"}
 
-    def item(self, conn, kind: str, slot: str | None = None) -> int:
+    def item(self, conn, kind: str, slot: str | None = None) -> tuple[int, str]:
         path = f"uploads/{uuid.uuid4()}.jpg"
         up = conn.execute("SELECT inbox_upload(%s, 724, 1568, %s)", (path, SIGNED)).fetchone()[0]
         ext = conn.execute(

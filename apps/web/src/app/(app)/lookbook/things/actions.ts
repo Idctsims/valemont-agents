@@ -9,7 +9,7 @@ import { requireOwner } from "@/lib/auth";
 import type { ProductRead } from "@/lib/fitlab/ingest";
 import { downloadImages } from "@/lib/fitlab/link";
 import { fitlabMarker } from "@/lib/fitlab/marker";
-import { SHELVES, isThingKind, type Shelf, type ThingKind } from "@/lib/fitlab/things-kinds";
+import { SHELVES, isThingKind, snapshotMoney, type Shelf, type ThingKind } from "@/lib/fitlab/things-kinds";
 import { createClient } from "@/lib/supabase/server";
 
 // Spaces & Gear (db/101; docs/fitlab_things.md): the non-clothing things kept
@@ -101,7 +101,11 @@ export async function saveThingLink(input: {
         title: read.title, brand: read.brand, color: read.color, url: u.toString(), domain: u.hostname.toLowerCase(),
       },
       p_images: images,
-      p_snapshot: { step: read.step, http_status: read.httpStatus, price: read.price, currency: read.price ? read.currency : null, note: read.note },
+      p_snapshot: (() => {
+        const money = snapshotMoney(read.price, read.currency);
+        return { step: read.step, http_status: read.httpStatus, price: money.price, currency: money.currency,
+                 note: [read.note, money.note].filter(Boolean).join(" ").slice(0, 300) || null };
+      })(),
       p_marker: m.kind === "test" ? m.marker : null,
     });
     if (error) {

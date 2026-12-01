@@ -1,17 +1,18 @@
 import { expect, test } from "@playwright/test";
 
-import { addTestExtraction, hasOwner, signIn, useE2eMarker } from "./support/owner";
+import { addTestStoredExtraction, hasOwner, signIn, useE2eMarker } from "./support/owner";
 
 // Fit Lab Spaces & Gear (db/101; docs/fitlab_things.md), against the local
 // build and the real database, TEST rows only (the e2e marker). The reference
-// is add_test_extraction's outfit, whose third item is a floor lamp.
+// is db/101's add_test_stored_extraction: a chore coat and a floor lamp, with a
+// stored image path (nothing uploaded, so no picture shows).
 //   pnpm test:e2e e2e/fitlab-things.spec.ts --project=phone --output=test-results/fitlab-things
 
 test.skip(!hasOwner, "set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD to run");
 
 test("a lamp from a screenshot saves to Spaces, then moves to Gear and is archived", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
-  const extractionId = await addTestExtraction();
+  const extractionId = await addTestStoredExtraction();
   await useE2eMarker(page.context(), testInfo.project.use.baseURL!);
   await signIn(page, `/lookbook/inspo/${extractionId}`);
   await page.goto(`/lookbook/inspo/${extractionId}`);
@@ -36,7 +37,7 @@ test("a lamp from a screenshot saves to Spaces, then moves to Gear and is archiv
 
 test("clothing still goes to the Rack, not Spaces & Gear", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
-  const extractionId = await addTestExtraction();
+  const extractionId = await addTestStoredExtraction();
   await useE2eMarker(page.context(), testInfo.project.use.baseURL!);
   await signIn(page, `/lookbook/inspo/${extractionId}`);
   await page.goto(`/lookbook/inspo/${extractionId}`);
