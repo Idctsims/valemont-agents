@@ -502,5 +502,82 @@ class Style100(FitlabSqlCase):
             self.assertEqual(keys, ["about", "rack", "recent_fits", "recent_inspo", "size_profile", "style_dna"])
 
 
+class Things101(FitlabSqlCase):
+    """db/101: Spaces & Gear, the non-clothing things kept from Inspo. Rolled back, read by id."""
+
+    J = staticmethod(psycopg.types.json.Json)
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        with _rolled_back() as conn:
+            if conn.execute("SELECT to_regclass('public.things')").fetchone()[0] is None:
+                raise unittest.SkipTest("db/101 not pasted")
+
+    LINK = {"source": "link", "kind": "lighting", "shelf": "spaces", "category": "floor lamp", "title": "tests_live lamp",
+            "domain": "tests-live.invalid"}
+
+    def item(self, conn, kind: str, slot: str | None = None) -> int:
+        path = f"uploads/{uuid.uuid4()}.jpg"
+        up = conn.execute("SELECT inbox_upload(%s, 724, 1568, %s)", (path, SIGNED)).fetchone()[0]
+        ext = conn.execute(
+            "INSERT INTO extractions (source, inbox_item_id, storage_path, width, height, schema, model, result, item_count)"
+            " VALUES ('inbox', %s, %s, 724, 1568, 'scene_items', 'x', '{}', 1) RETURNING id", (up, path)).fetchone()[0]
+        return conn.execute("INSERT INTO extraction_items (extraction_id, idx, kind, category, slot, x0, y0, x1, y1)"
+                            " VALUES (%s, 0, %s, 'x', %s, 1, 1, 9, 9) RETURNING id", (ext, kind, slot)).fetchone()[0], path
+
+    def test_a_link_thing_with_its_images_and_price(self) -> None:
+        with _rolled_back() as conn:
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+            d = f"pieces/{uuid.uuid4()}/"
+            thing = dict(self.LINK, url=f"https://tests-live.invalid/t/{uuid.uuid4()}")
+            tid = conn.execute("SELECT thing_save(%s::jsonb, %s::jsonb, %s::jsonb)", (
+                self.J(thing), self.J([{"storage_path": d + "0.jpg"}]),
+                self.J({"step": "jsonld", "http_status": 200, "price": 249, "currency": "USD"}))).fetchone()[0]
+            self.assertEqual(conn.execute("SELECT shelf, status, is_test FROM things WHERE id = %s", (tid,)).fetchone(), ("spaces", "want", False))
+            self.assertEqual(conn.execute("SELECT price FROM thing_snapshots WHERE thing_id = %s", (tid,)).fetchone()[0], 249)
+            with self.assertRaises(psycopg.errors.UniqueViolation):
+                with conn.transaction():
+                    conn.execute("SELECT thing_save(%s::jsonb, '[]', '{\"step\": \"jsonld\"}')", (self.J(thing),))
+            conn.execute("UPDATE things SET shelf = 'gear', status = 'owned' WHERE id = %s", (tid,))
+            for sql in ("UPDATE things SET url = 'https://a.b/c' WHERE id = %s", "DELETE FROM things WHERE id = %s"):
+                with self.assertRaises(psycopg.errors.RaiseException):
+                    with conn.transaction():
+                        conn.execute(sql, (tid,))
+
+    def test_a_screenshot_thing_only_from_a_non_clothing_item_of_its_kind(self) -> None:
+        with _rolled_back() as conn:
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+            lamp, path = self.item(conn, "lighting")
+            tid = conn.execute("SELECT thing_save(%s::jsonb, %s::jsonb, '{\"step\": \"screenshot\"}')", (
+                self.J({"source": "screenshot", "kind": "lighting", "shelf": "spaces", "category": "floor lamp", "extraction_item_id": lamp}),
+                self.J([{"storage_path": path, "crop": [1, 1, 9, 9]}]))).fetchone()[0]
+            self.assertEqual(conn.execute("SELECT x1 FROM thing_images WHERE thing_id = %s", (tid,)).fetchone()[0], 9)
+            coat, cpath = self.item(conn, "clothing", "outer")
+            for thing, imgs in (
+                ({"source": "screenshot", "kind": "lighting", "shelf": "spaces", "category": "x", "extraction_item_id": coat}, [{"storage_path": cpath}]),
+                ({"source": "screenshot", "kind": "electronics", "shelf": "gear", "category": "x", "extraction_item_id": lamp}, [{"storage_path": path}]),
+                (dict(self.LINK, url="https://tests-live.invalid/k", kind="clothing"), []),
+                (dict(self.LINK, url="https://tests-live.invalid/s", shelf="garage"), []),
+            ):
+                with self.assertRaises((psycopg.errors.RaiseException, psycopg.errors.CheckViolation), msg=thing):
+                    with conn.transaction():
+                        conn.execute("SELECT thing_save(%s::jsonb, %s::jsonb, '{\"step\": \"screenshot\"}')", (self.J(thing), self.J(imgs)))
+
+    def test_grants(self) -> None:
+        with _rolled_back() as conn:
+            def can(role, obj, p):
+                return conn.execute("SELECT has_table_privilege(%s, %s, %s)", (role, f"public.{obj}", p)).fetchone()[0]
+            for t in ("things", "thing_images", "thing_snapshots"):
+                self.assertFalse(can("anon", t, "SELECT"), t)
+                self.assertFalse(can("authenticated", t, "INSERT"), t)
+                self.assertFalse(can("authenticated", t, "DELETE"), t)
+                self.assertTrue(can("valemont_readonly", t, "SELECT"), t)
+            self.assertTrue(conn.execute("SELECT has_column_privilege('authenticated', 'public.things', 'shelf', 'UPDATE')").fetchone()[0])
+            self.assertFalse(conn.execute("SELECT has_column_privilege('authenticated', 'public.things', 'url', 'UPDATE')").fetchone()[0])
+            fn = "public.thing_save(jsonb, jsonb, jsonb, text)"
+            self.assertFalse(conn.execute("SELECT has_function_privilege('anon', %s, 'EXECUTE')", (fn,)).fetchone()[0])
+
+
 if __name__ == "__main__":
     unittest.main()
