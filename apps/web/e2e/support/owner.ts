@@ -1001,3 +1001,68 @@ export function chicagoDay(offsetDays = 0): string {
   const d = new Date(Date.now() + offsetDays * 86_400_000);
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
+
+// ------------------------------------------------------------------ fit lab
+// db/096. Test rows only, through the marker-gated helpers.
+
+/** A TEST Shortcut token (inbox_tokens.is_test): returns the plain token, never stored. */
+export async function addTestInboxToken(label = "e2e"): Promise<{ id: number; token: string }> {
+  const { randomBytes, createHash } = await import("node:crypto");
+  const token = randomBytes(32).toString("base64url");
+  const sha = createHash("sha256").update(token, "utf8").digest("hex");
+  return asOwner(async (supabase) => {
+    const { data, error } = await supabase.rpc("add_test_inbox_token", { p_marker: e2eMarker(), p_sha256: sha, p_label: label });
+    if (error) throw new Error(`test inbox token failed: ${error.message}`);
+    return { id: data as number, token };
+  });
+}
+
+/** Revoke a token through the owner's session (the database stamps now(), once). */
+export async function revokeInboxToken(id: number): Promise<void> {
+  await asOwner(async (supabase) => {
+    const { error } = await supabase.from("inbox_tokens").update({ revoked_at: new Date().toISOString() }).eq("id", id);
+    if (error) throw new Error(`revoke failed: ${error.message}`);
+  });
+}
+
+/** An inbox item's latest status (inbox_item_events). */
+export async function inboxItemStatus(itemId: number): Promise<{ status: string; reason: string | null; extraction_id: number | null } | null> {
+  return asOwner(async (supabase) => {
+    const { data, error } = await supabase
+      .from("inbox_item_events")
+      .select("status, reason, extraction_id")
+      .eq("item_id", itemId)
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(`inbox status failed: ${error.message}`);
+    return data;
+  });
+}
+
+/** A TEST local extraction with three items (a coat, a trouser, a lamp). */
+export async function addTestExtraction(): Promise<number> {
+  return asOwner(async (supabase) => {
+    const { data, error } = await supabase.rpc("add_test_extraction", { p_marker: e2eMarker() });
+    if (error) throw new Error(`test extraction failed: ${error.message}`);
+    return data as number;
+  });
+}
+
+/** The box edits on one item (test rows read back by id). */
+export async function boxEdits(itemId: number): Promise<number[][]> {
+  return asOwner(async (supabase) => {
+    const { data, error } = await supabase.from("extraction_box_edits").select("x0, y0, x1, y1").eq("item_id", itemId).order("id");
+    if (error) throw new Error(`box edits failed: ${error.message}`);
+    return (data ?? []).map((r) => [r.x0, r.y0, r.x1, r.y1]);
+  });
+}
+
+/** An extraction's item ids in order. */
+export async function extractionItemIds(extractionId: number): Promise<number[]> {
+  return asOwner(async (supabase) => {
+    const { data, error } = await supabase.from("extraction_items").select("id").eq("extraction_id", extractionId).order("idx");
+    if (error) throw new Error(`extraction items failed: ${error.message}`);
+    return (data ?? []).map((r) => r.id);
+  });
+}

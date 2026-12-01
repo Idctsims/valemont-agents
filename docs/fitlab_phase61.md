@@ -1,8 +1,59 @@
 # Fit Lab Phase 6.1: the vision service, the size profile and the inbox
 
-**Status: APPROVED by the owner 2026-11-30, with the answers in §2 and two
-fixes (the migration number, reserved; the bucket, made in the dashboard).
-The build has NOT started; it waits for the owner's go.**
+**Status: BUILT on `chat6-fitlab`, 2026-11-30 (owner's go, §0.19 of the
+plan); not merged.** The owner's steps remain: paste db/096, create
+`SUPABASE_INBOX_KEY`, build the Shortcuts. Then the live gate and the phone
+checks follow. H4 is skipped and detection uses Sonnet (owner, Nov 30). The
+bucket and its policy were made in the dashboard (owner, Nov 30).
+
+**What was built, and how it was checked (2026-11-30):**
+
+- **db/096**
+  - On a scratch PG 17 holding production's public schema (dumped as
+    `valemont_readonly`), with Supabase roles, `auth` and `storage`
+    stubbed, and the bucket and its policy as made in the dashboard:
+    - it passes as one transaction;
+    - it passes again on a re-paste;
+    - **24 file mutations and 4 environment cases are each red**, and a
+      control (another bucket's policy) stays green;
+    - 35 INSERT tuples checked mechanically, 0 mismatches.
+  - One mutation stayed green on the first run: the rate limit removed
+    from `inbox_receive` (a `NULL <> 'rate'` comparison). The self-test now
+    uses `IS DISTINCT FROM` throughout.
+- **Worker**
+  - `core/vision.py`, the shared service: scene_items and slip, Sonnet, one
+    retry, then it raises.
+  - `fitlab/slots.py` (§0.14a), `fitlab/sizes.py` (the H7 twin),
+    `fitlab/detect_job.py`, and `vision_detect` on the queue.
+  - `scripts/vision_try.py` for the slip check.
+  - `tests/` **1,758 OK** (25 new, `tests/test_fitlab.py`). The system-jobs
+    count is now 47.
+  - `tests_live/test_fitlab_sql.py`: **7/7 on the scratch copy**. Not yet
+    run on production: db/096 is unpasted.
+- **Web**
+  - `/api/inbox`.
+  - `check:secret-key`, now one key per route.
+  - `/settings/inbox`, `/lookbook/profile`, `/lookbook/inspo` and
+    `/lookbook/inspo/[id]`.
+  - Nav: under Settings; the Lookbook pillar stays unbuilt (Q3).
+  - CSP `img-src` gains the Supabase origin.
+  - `public/shortcut/capture.js` and `docs/fitlab_shortcut.md`.
+  - Checks:
+    - tsc clean;
+    - `pnpm lint` clean, 0 warnings;
+    - `pnpm test:unit` 336 passed (12 new: the size twin, the inbox's
+      refusals, the profile, and the capture script in Chromium on
+      synthetic SKIMS, DXL and RL pages);
+    - a local production build;
+    - the logged-out smoke spec, 33 passed (`/api/inbox` 401, not
+      login-redirected).
+- **Not run (pending):**
+  - the owner specs `e2e/fitlab-inbox.spec.ts` and
+    `e2e/screens-fitlab-61.spec.ts` (they need db/096 and
+    `SUPABASE_INBOX_KEY`);
+  - a real Claude call;
+  - the full metered `tests_live -v` on production;
+  - the Shortcuts on the iPhone.
 Written 2026-11-30 on branch `chat6-fitlab`. The parent plan is
 `docs/fitlab_plan.md`: its §0 holds the owner's binding answers, and its §6
 is the phase list this expands. The build waits for Chat 6's slot in the

@@ -96,6 +96,11 @@ export const SYSTEM_PAGES: NavPage[] = [
   { label: "System health", href: "/settings/health" },
   { label: "Sources", href: "/settings/sources" },
   { label: "Feed profile", href: "/settings/feed" },
+  // Fit Lab Phase 6.1 (db/096). The Lookbook pillar stays off the nav until
+  // 6.2 gives it a Rack (owner, Q3); its first pages are reached from here.
+  { label: "Shortcut inbox", href: "/settings/inbox" },
+  { label: "Size profile", href: "/lookbook/profile" },
+  { label: "Inspo", href: "/lookbook/inspo" },
   { label: "Phone setup", href: "/onboarding" },
   { label: "Design tokens", href: "/design" },
 ];

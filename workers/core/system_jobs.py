@@ -236,6 +236,7 @@ from screening import rec_jobs as screening_recs
 from sports import jobs as sports_jobs
 from sports import kalshi_board
 from consensus import board_snapshot
+from fitlab import detect_job as fitlab_detect
 from consensus import combo_job
 from consensus import payout_job
 from consensus import parlay_slot
@@ -541,6 +542,9 @@ QUEUE_HANDLERS: dict[str, QueueHandler] = {
     # db/094: one owner's "bet $X to win $Y", queued once by its insert trigger.
     ledger.BUILD_PAYOUT_KIND: lambda payload: run_tracked(
         replace(BUILD_PAYOUT, fn=lambda: payout_job.build_job(payload))),
+    # db/096: one image the Fit Lab Shortcut sent, queued once by inbox_receive().
+    ledger.VISION_DETECT_KIND: lambda payload: run_tracked(
+        replace(VISION_DETECT, fn=lambda: fitlab_detect.detect_job(payload))),
 }
 
 
@@ -713,6 +717,9 @@ PRICE_COMBO = SystemJob("price_combo", 366 * 24 * 60 * 60, IntervalTrigger(days=
 #: Run per owner payout request (db/094), never scheduled: requests are sporadic.
 BUILD_PAYOUT = SystemJob("build_payout", 366 * 24 * 60 * 60, IntervalTrigger(days=366),
                          lambda: None, scheduled=False)
+#: Run per image the Fit Lab Shortcut sends (db/096), never scheduled: sends are sporadic.
+VISION_DETECT = SystemJob("vision_detect", 366 * 24 * 60 * 60, IntervalTrigger(days=366),
+                          lambda: None, scheduled=False)
 
 
 def _chain(*jobs: SystemJob) -> None:
@@ -900,6 +907,8 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
         BUILD_PAYOUT,
         SystemJob("payout_prune", 24 * 60 * 60, CronTrigger(hour=3, minute=25, timezone=OWNER_TZ),
                   payout_job.prune_job, misfire_grace=3600, run_at_boot=False),
+        # Fit Lab's vision service (db/096): one job_health row for every inbox image.
+        VISION_DETECT,
         # M5's board snapshot (db/084): 10:30 and 16:30 Chicago, never at boot (a
         # redeploy must not take a slot early); a late fire within 30 min keeps its slot.
         SystemJob(board_snapshot.JOB, board_snapshot.INTERVAL_S,

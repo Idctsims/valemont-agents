@@ -8,8 +8,11 @@ export const LOGIN_PATH = "/login";
  * /api/watchdog has no session by nature (cron-job.org calls it) and is
  * protected by its own bearer token inside the route; it must not be
  * redirected to /login.
+ *
+ * /api/inbox is the same: the iOS Shortcut has no session, and the route
+ * checks its own hashed, revocable token (db/096) before anything else.
  */
-export const PUBLIC_PATHS = ["/privacy", "/offline", "/api/watchdog"] as const;
+export const PUBLIC_PATHS = ["/privacy", "/offline", "/api/watchdog", "/api/inbox"] as const;
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

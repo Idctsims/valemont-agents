@@ -109,6 +109,15 @@ pick.
     - `valemont_readonly` has no USAGE on the `storage` schema, so
       db_inspect cannot see the bucket. The check is db/096's assertion
       (run as `postgres`) plus a `tests_live` test (also `postgres`).
+19. **Build go (owner, 2026-11-30):**
+    - **The `fitlab` bucket and its `fitlab owner read` policy were
+      created by the owner in the dashboard on Nov 30.**
+    - **db/096's storage assertion counts only the policies that reference
+      bucket `fitlab`**, not every policy on `storage.objects`.
+    - **H4 is skipped:** detection uses **Sonnet** (`claude-sonnet-5-5`).
+      No Sonnet/Haiku comparison is run, and no `docs/fitlab_h4.md` is
+      written. The budget guard's 80% downgrade still applies (calls are
+      non-critical).
 
 Where it sits: both features fold into Chat 6 (the Lookbook and the vision
 service). The sequence stands (owner, Nov 2): 8 → 9 → 10–12 → 6 → 13. This

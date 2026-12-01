@@ -1,0 +1,172 @@
+"""db/096 against the real database: Fit Lab's size profile, Shortcut inbox
+and vision results (docs/fitlab_phase61.md).
+
+Every test runs inside ONE transaction that is always rolled back (the
+production job_queue poller never sees its rows), writes only TEST rows
+(a test token, so every item, event and extraction is is_test), and reads back
+only those rows by id. The vision_detect job runs with the transaction's
+connection and a fake analyzer: no Claude call. Skips when the database is
+unreachable or db/096 is unpasted.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+import unittest
+import uuid
+
+import psycopg
+
+from core import ledger, vision
+from fitlab import detect_job, slots
+from tests_live.test_feed_rank_sql import RankSqlCase, _rolled_back
+
+PROFILE = '{"height_in": 77, "tops": {"letter": "4XL", "tall": true}, "waist": 46, "inseam": 34, "shoe": {"size": 14}}'
+SIGNED = "https://tests-live.invalid/storage/v1/object/sign/fitlab/inbox/test/x.jpg?token=t"
+
+
+def _sha() -> str:
+    return hashlib.sha256(secrets.token_bytes(32)).hexdigest()
+
+
+def _path() -> str:
+    return f"inbox/test/{uuid.uuid4()}.jpg"
+
+
+class FitlabSqlCase(RankSqlCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        with _rolled_back() as conn:
+            if conn.execute("SELECT to_regclass('public.inbox_items')").fetchone()[0] is None:
+                raise unittest.SkipTest("db/096 not pasted")
+
+    def token(self, conn: psycopg.Connection) -> str:
+        sha = _sha()
+        conn.execute("INSERT INTO inbox_tokens (token_sha256, label, is_test) VALUES (%s, 'tests_live', true)", (sha,))
+        return sha
+
+    def receive(self, conn: psycopg.Connection, sha: str, kind: str, **kw) -> dict:
+        return conn.execute(
+            "SELECT inbox_receive(%s, %s, %s, %s::jsonb, %s, %s, %s, %s)",
+            (sha, kind, kw.get("url"), kw.get("page"), kw.get("path"), kw.get("w"), kw.get("h"), kw.get("signed"))
+        ).fetchone()[0]
+
+
+class Bucket(FitlabSqlCase):
+    """The dashboard-made bucket (owner, Nov 30), as db/096 asserts it: read over DATABASE_URL."""
+
+    def test_private_with_exactly_the_owner_read_policy(self) -> None:
+        with _rolled_back() as conn:
+            self.assertEqual(conn.execute("SELECT public FROM storage.buckets WHERE id = 'fitlab'").fetchone(), (False,))
+            rows = conn.execute("""
+                SELECT policyname, cmd, roles::text, qual FROM pg_policies
+                 WHERE schemaname = 'storage' AND tablename = 'objects'
+                   AND (coalesce(qual, '') || ' ' || coalesce(with_check, '')) LIKE '%''fitlab''%'""").fetchall()
+            self.assertEqual(len(rows), 1, rows)
+            name, cmd, roles, qual = rows[0]
+            self.assertEqual((name, cmd, roles), ("fitlab owner read", "SELECT", "{authenticated}"))
+            self.assertIn("is_owner()", qual)
+
+
+class Access(FitlabSqlCase):
+    TABLES = ("size_profiles", "inbox_tokens", "inbox_items", "inbox_item_events", "extractions",
+              "extraction_items", "extraction_box_edits")
+
+    def test_grants(self) -> None:
+        with _rolled_back() as conn:
+            def priv(role: str, table: str, p: str) -> bool:
+                return conn.execute("SELECT has_table_privilege(%s, %s, %s)", (role, f"public.{table}", p)).fetchone()[0]
+            for t in self.TABLES:
+                self.assertFalse(priv("anon", t, "SELECT"), t)
+                self.assertTrue(priv("authenticated", t, "SELECT"), t)
+                self.assertTrue(priv("valemont_readonly", t, "SELECT"), t)
+                self.assertFalse(priv("authenticated", t, "DELETE"), t)
+                self.assertEqual(priv("authenticated", t, "INSERT"),
+                                 t in ("size_profiles", "inbox_tokens", "extraction_box_edits"), t)
+            fn = "public.inbox_receive(text, text, text, jsonb, text, integer, integer, text)"
+            for role, can in (("anon", False), ("authenticated", False), ("valemont_readonly", False), ("service_role", True)):
+                self.assertEqual(conn.execute("SELECT has_function_privilege(%s, %s, 'EXECUTE')", (role, fn)).fetchone()[0],
+                                 can, role)
+                self.assertEqual(conn.execute("SELECT has_function_privilege(%s, 'public.inbox_token_check(text)', 'EXECUTE')",
+                                              (role,)).fetchone()[0], can, role)
+
+    def test_the_owner_writes_a_real_profile_but_never_a_test_one_and_never_edits(self) -> None:
+        with _rolled_back() as conn:
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+            conn.execute("SET LOCAL ROLE authenticated")
+            before = conn.execute("SELECT coalesce(max(version), 0) FROM size_profiles WHERE NOT is_test").fetchone()[0]
+            pid, v = conn.execute("INSERT INTO size_profiles (profile, version) VALUES (%s, 1) RETURNING id, version",
+                                  (PROFILE,)).fetchone()
+            self.assertEqual(v, before + 1)
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                with conn.transaction():
+                    conn.execute("UPDATE size_profiles SET profile = profile WHERE id = %s", (pid,))
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                with conn.transaction():
+                    conn.execute("INSERT INTO size_profiles (profile, version, is_test) VALUES (%s, 1, true)", (PROFILE,))
+
+
+class Inbox(FitlabSqlCase):
+    def test_an_image_queues_one_job_and_the_job_detects_it_once(self) -> None:
+        with _rolled_back() as conn:
+            sha = self.token(conn)
+            r = self.receive(conn, sha, "image", path=_path(), w=724, h=1568, signed=SIGNED)
+            self.assertEqual((r["ok"], r["status"]), (True, "queued"))
+            item_id = int(r["id"])
+            jobs = conn.execute("SELECT payload FROM job_queue WHERE kind = 'vision_detect' AND (payload->>'item_id')::bigint = %s",
+                                (item_id,)).fetchall()
+            self.assertEqual([j[0]["image_url"] for j in jobs], [SIGNED])
+
+            coat = {"kind": "clothing", "category": "chore coat", "slot": None, "attributes": {"color": "olive"},
+                    "brand_guess": None, "confidence": {"kind": 0.9}, "box": [145, 313, 579, 815]}
+            shoe = {**coat, "kind": "footwear", "category": "sneaker", "box": [200, 1400, 500, 1550]}
+            items, _ = vision.scene_items({"items": [coat, shoe]}, 724, 1568, slots.slot_for)
+            fake = lambda image, schema, purpose: vision.Analysis(schema, "claude-sonnet-5-5", {"items": []}, items, None)
+
+            run = detect_job.detect_job(jobs[0][0], analyze=fake, conn=conn)
+            self.assertEqual((run.outcome, run.items), ("detected", 2))
+            ext = conn.execute("SELECT is_test, width, height, item_count, storage_path FROM extractions WHERE id = %s",
+                               (run.extraction_id,)).fetchone()
+            self.assertEqual(ext[:4], (True, 724, 1568, 2))
+            got = conn.execute("SELECT kind, slot, x0, y0, x1, y1, is_test FROM extraction_items WHERE extraction_id = %s ORDER BY idx",
+                               (run.extraction_id,)).fetchall()
+            self.assertEqual(got, [("clothing", "outer", 200, 200, 800, 520, True), ("footwear", "shoes", 276, 893, 691, 989, True)])
+            self.assertEqual(conn.execute("SELECT status FROM inbox_item_events WHERE item_id = %s ORDER BY id DESC LIMIT 1",
+                                          (item_id,)).fetchone()[0], "detected")
+            again = detect_job.detect_job(jobs[0][0], analyze=fake, conn=conn)
+            self.assertEqual((again.outcome, again.extraction_id), ("already detected", run.extraction_id))
+
+    def test_a_failure_is_an_event_with_its_reason(self) -> None:
+        with _rolled_back() as conn:
+            sha = self.token(conn)
+            item_id = int(self.receive(conn, sha, "image", path=_path(), w=724, h=1568, signed=SIGNED)["id"])
+            with self.assertRaises(vision.VisionError):
+                detect_job.detect_job({"item_id": item_id, "image_url": SIGNED}, conn=conn,
+                                      analyze=lambda *a, **k: (_ for _ in ()).throw(vision.VisionError("no usable answer")))
+            status, reason = conn.execute("SELECT status, reason FROM inbox_item_events WHERE item_id = %s ORDER BY id DESC LIMIT 1",
+                                          (item_id,)).fetchone()
+            self.assertEqual(status, "failed")
+            self.assertIn("no usable answer", reason)
+
+    def test_links_and_pages_wait_for_ingest_and_refusals_say_why(self) -> None:
+        with _rolled_back() as conn:
+            sha = self.token(conn)
+            self.assertEqual(self.receive(conn, sha, "url", url="https://www.dxl.com/p/x")["status"], "waiting_ingest")
+            self.assertEqual(self.receive(conn, sha, "page", url="https://skims.com/products/x",
+                                          page='{"jsonld": []}')["status"], "waiting_ingest")
+            self.assertEqual(self.receive(conn, _sha(), "url", url="https://a.b/c")["reason"], "unknown")
+            conn.execute("UPDATE inbox_tokens SET revoked_at = now() WHERE token_sha256 = %s", (sha,))
+            self.assertEqual(self.receive(conn, sha, "url", url="https://a.b/c")["reason"], "revoked")
+            self.assertEqual(conn.execute("SELECT inbox_token_check(%s)", (sha,)).fetchone()[0]["reason"], "revoked")
+
+    def test_ctx_fitlab_answers_its_keys(self) -> None:
+        with _rolled_back() as conn:
+            ctx = conn.execute("SELECT ctx_fitlab()").fetchone()[0]
+            self.assertEqual(set(ctx), {"about", "size_profile", "recent_inspo"})
+            self.assertEqual(ledger.VISION_DETECT_KIND, "vision_detect")
+
+
+if __name__ == "__main__":
+    unittest.main()
