@@ -66,7 +66,10 @@ FLUSH_ROWS = 1500
 #: Series never read, by exact name (owner, Nov 7; docs/kalshi_board.md):
 #: KXNFLPASSYDSPRECISE is a per-yard duplicate of KXNFLPASSYDS, 1,204 markets a
 #: game (16,856 in 14 events, ~44 MB from Kalshi), and overflowed the page cap.
-EXCLUDED_SERIES: frozenset[str] = frozenset({"KXNFLPASSYDSPRECISE"})
+#: KXNBATOTALPRECISE, the same shape for NBA game totals (owner, Dec 1): it
+#: overflowed the page cap in 9 events and failed the 00:57 UTC Dec 1 pull;
+#: KXNBATOTAL itself is still read.
+EXCLUDED_SERIES: frozenset[str] = frozenset({"KXNFLPASSYDSPRECISE", "KXNBATOTALPRECISE"})
 #: The refresh's hard caps per run (owner, Nov 7). Past either it stops and
 #: logs what it skipped; the soonest-starting events are read first.
 REFRESH_MAX_CALLS = 300

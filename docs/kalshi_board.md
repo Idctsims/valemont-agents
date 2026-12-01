@@ -87,7 +87,10 @@ markets of any status.
 Yards Precise") is never read. It is a per-yard duplicate of `KXNFLPASSYDS`:
 1,204 open markets a game, one at every yard for each QB (16,856 in 14
 events, ~44 MB from Kalshi, read Nov 7). Its series query overflowed the
-60-page cap and failed the 20:08 UTC Nov 7 boot pull. The list is exact
+60-page cap and failed the 20:08 UTC Nov 7 boot pull. `KXNBATOTALPRECISE`
+(owner, Dec 1) is the same shape for NBA game totals: it overflowed the cap
+in 9 events and failed the 00:57 UTC Dec 1 full pull; `KXNBATOTAL` is still
+read. The list is exact
 names in `sports/kalshi_board.EXCLUDED_SERIES`, never a pattern; the note
 reads `excluded=<n> (<series> <events> events)`.
 

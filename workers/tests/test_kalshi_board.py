@@ -600,6 +600,8 @@ class FullJob(unittest.TestCase):
     def test_an_excluded_series_is_never_read_and_is_counted(self) -> None:
         self.assertIn("KXNFLPASSYDSPRECISE", job.EXCLUDED_SERIES)  # by name, owner Nov 7
         self.assertNotIn("KXNFLPASSYDS", job.EXCLUDED_SERIES)
+        self.assertIn("KXNBATOTALPRECISE", job.EXCLUDED_SERIES)  # by name, owner Dec 1
+        self.assertNotIn("KXNBATOTAL", job.EXCLUDED_SERIES)
         fake = FakeKalshi()
         with mock.patch.object(job, "EXCLUDED_SERIES", frozenset({"KXNBAREB"})):
             run, w, st = self.run_full(fake=fake)
