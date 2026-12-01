@@ -62,7 +62,9 @@ async function drawTable(layout: Placed[], pieces: BoardPiece[], background: Bac
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can't draw the image.");
-  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(`--vm-${background}`).trim() || "transparent";
+  // "Linen" (surface-2) draws the Lookbook's linen, as the page does (fit-table BG_CLASS).
+  const token = background === "surface-2" ? "linen" : background;
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(`--vm-${token}`).trim() || "transparent";
   ctx.fillRect(0, 0, W, H);
   const byId = new Map(pieces.map((p) => [p.id, p]));
   for (const p of [...layout].sort((a, b) => a.z - b.z)) {

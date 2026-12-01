@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { ProfileForm } from "@/components/fitlab/profile-form";
 import { Fold } from "@/components/ui/fold";
-import { PageHeader } from "@/components/ui/page-header";
+import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { profileVersions } from "@/lib/fitlab/data";
 import { showTests } from "@/lib/fitlab/marker";
@@ -24,8 +24,7 @@ export default async function SizeProfilePage() {
   const current = versions[0] ?? null;
   return (
     <>
-      <PageHeader
-        label="Fit Lab"
+      <LookbookHeader
         title="Size profile"
         summary={current
           ? `Version ${current.version}, saved ${when(current.created_at)}. Fit Lab only calls something "in your size" when it matches this.`

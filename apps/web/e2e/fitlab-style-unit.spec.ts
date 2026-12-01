@@ -52,7 +52,7 @@ test.describe("build from a reference", () => {
     const rows = validateBuild({ rows: [{ item_id: 1, piece_id: 20, alternates: [11, 20, 99], reason: "x".repeat(300) }] }, items, cands);
     expect(rows).toEqual([
       { itemId: 1, pieceId: null, alternates: [11], reason: "x".repeat(200) },
-      { itemId: 2, pieceId: null, alternates: [], reason: "Nothing in your Rack for this" },
+      { itemId: 2, pieceId: null, alternates: [], reason: "Nothing on your Rack for this" },
     ]);
   });
 
@@ -110,6 +110,13 @@ test.describe("the colour check", () => {
       { swapPieceId: 1, rackPieceId: null, lookFor: "cream tee", why: "w" },
       { swapPieceId: 2, rackPieceId: 30, lookFor: null, why: "w" },
     ]);
+  });
+
+  test("each piece's colour is kept only as #rrggbb (it lands in the strip's style)", () => {
+    const r = validateColour({ ...base, pieces: [{ piece_id: 1, role: "anchor", note: "n", hex: "#5B6B3A" },
+                                                 { piece_id: 2, role: "neutral", note: "n", hex: "javascript:x" }], fixes: [] },
+      [{ id: 1, slot: "top" }, { id: 2, slot: "shoes" }], cands);
+    expect(r.pieces.map((p) => p.hex)).toEqual(["#5b6b3a", null]);
   });
 
   test("works has no fixes", () => {

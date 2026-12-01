@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { RackPiece } from "./build";
+import { safeHex } from "./design";
 import type { StyleDna } from "./style-types";
 
 // Fit Lab 6.5, the colour check (docs/fitlab_phase65.md §5): the pure parts.
@@ -29,7 +30,8 @@ const PRINCIPLES = "fit first, structure over cling, long lines, scale, honest c
 export const colourSchema = z.object({
   verdict: z.enum(VERDICTS),
   summary: z.string(),
-  pieces: z.array(z.object({ piece_id: z.number().int(), role: z.enum(ROLES), note: z.string() })),
+  // hex (the redesign, Dec 1): the piece's main colour as the picture shows it, for the colour strip.
+  pieces: z.array(z.object({ piece_id: z.number().int(), role: z.enum(ROLES), note: z.string(), hex: z.string().nullable().optional() })),
   fixes: z.array(z.object({
     swap_piece_id: z.number().int(),
     rack_piece_id: z.number().int().nullable(),
@@ -41,7 +43,7 @@ export const colourSchema = z.object({
 export type ColourResult = {
   verdict: Verdict;
   summary: string;
-  pieces: { pieceId: number; role: Role; note: string }[];
+  pieces: { pieceId: number; role: Role; note: string; hex: string | null }[];
   fixes: { swapPieceId: number; rackPieceId: number | null; lookFor: string | null; why: string }[];
 };
 
@@ -68,7 +70,7 @@ export function validateColour(raw: unknown, onFit: OnFit[], cands: Map<string, 
   return {
     verdict: d.verdict,
     summary: cut(d.summary, 600),
-    pieces: d.pieces.filter((p) => slotOf.has(p.piece_id)).map((p) => ({ pieceId: p.piece_id, role: p.role, note: cut(p.note, 160) })),
+    pieces: d.pieces.filter((p) => slotOf.has(p.piece_id)).map((p) => ({ pieceId: p.piece_id, role: p.role, note: cut(p.note, 160), hex: safeHex(p.hex) })),
     fixes,
   };
 }
@@ -87,7 +89,7 @@ export function colourPrompt(pieces: (RackPiece & { slot: string })[], cands: Ma
     dna ? `The owner's Style DNA: ${dna.summary} Palette: ${dna.palette.map((c) => c.name).join(", ")}.` : "",
     "",
     "Give a verdict (works, close or clashes), two or three sentences as a stylist would say them (which colour anchors it, what supports it, what fights it and why),",
-    "each piece's role (anchor, support, accent, neutral) with a short note, and, unless it works, up to 3 fixes.",
+    "each piece's role (anchor, support, accent, neutral) with a short note and its main colour as a six-digit hex colour code, read from the picture, and, unless it works, up to 3 fixes.",
     "A fix names the piece to swap, and a rack piece in the same slot that fixes it if one does; otherwise null and the colour and kind to look for.",
     "",
     "The fit:",

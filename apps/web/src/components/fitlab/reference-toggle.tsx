@@ -38,7 +38,7 @@ export function ReferenceActions({ extractionId, inboxItemId, isRef, latestBuild
   }
 
   return (
-    <section data-testid="reference-actions" aria-busy={busy} className="mb-6 flex flex-col gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
+    <section data-testid="reference-actions" aria-busy={busy} className="mb-6 flex flex-col gap-3 rounded-inner border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         {buildable > 0 ? (
           latestBuild ? (

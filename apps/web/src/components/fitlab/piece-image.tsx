@@ -39,14 +39,14 @@ export function PieceImageView({ image, alt, className = "" }: { image: PieceIma
   );
 }
 
-const FIT_TEXT: Record<Fit, string> = { in: "In your size", out: "Not in your size", unknown: "Size unknown" };
-
+// The size tag (the redesign: a strip of tape measure). In your size: the
+// tape itself; not in your size: outlined in brick; unknown: dashed and quiet.
 export function FitBadge({ fit, size, compact = false }: { fit: Fit; size?: string | null; compact?: boolean }) {
-  const tone = fit === "in" ? "bg-hit-fill text-hit border-transparent" : fit === "out" ? "bg-dead-fill text-dead border-transparent" : "border-border text-text-muted";
-  const text = compact ? { in: "In size", out: "Not in size", unknown: "Size ?" }[fit] : FIT_TEXT[fit];
+  const tone = fit === "in" ? "border-tape bg-tape text-on-tape" : fit === "out" ? "border-danger text-danger" : "border-dashed border-border text-text-muted";
+  const text = fit === "in" ? (size ?? "In size") : fit === "out" ? (compact || !size ? "Not in size" : `Not in ${size}`) : "Size ?";
   return (
-    <span data-testid="fit-badge" data-fit={fit} className={`inline-flex items-center rounded-pill border px-2.5 py-0.5 text-xs whitespace-nowrap ${tone}`}>
-      {text}{!compact && size ? `: ${size}` : ""}
+    <span data-testid="fit-badge" data-fit={fit} className={`inline-flex items-center rounded-tag border px-2 py-0.5 font-mono text-xs whitespace-nowrap ${tone}`}>
+      {text}
     </span>
   );
 }

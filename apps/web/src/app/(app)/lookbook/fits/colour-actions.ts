@@ -20,6 +20,10 @@ import { createClient } from "@/lib/supabase/server";
 // unless asked again; an unsaved board is checked every time. It advises:
 // nothing here changes a fit.
 
+// The e2e mock's colours (olive, charcoal, ecru, tan, white), built from numbers: a colour is data here.
+const MOCK_HEX = [[91, 107, 58], [61, 63, 69], [239, 230, 210], [201, 164, 106], [246, 246, 242]]
+  .map((c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join(""));
+
 export async function checkColours(input: {
   pieceIds: number[]; fitId?: number | null; version?: number | null; image: string; again?: boolean;
 }): Promise<ActionResult<{ check: ColourResult; at: string; reused: boolean; names: Record<number, string> }>> {
@@ -64,7 +68,8 @@ export async function checkColours(input: {
         return {
           verdict: swap ? "close" : "works",
           summary: "The olive anchors it and the neutrals support it; the shoes pull the eye down (mock).",
-          pieces: onFit.map((p, i) => ({ piece_id: p.id, role: i === 0 ? "anchor" : "support", note: "Sits with the rest (mock)." })),
+          pieces: onFit.map((p, i) => ({ piece_id: p.id, role: i === 0 ? "anchor" : "support", note: "Sits with the rest (mock).",
+                                      hex: MOCK_HEX[i % MOCK_HEX.length] })),
           fixes: swap ? [{ swap_piece_id: swap.id, rack_piece_id: cands.get(swap.slot)![0].id, look_for: null, why: "Quieter, and echoes the top (mock)." }] : [],
         };
       },

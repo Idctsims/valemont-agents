@@ -140,6 +140,51 @@
   --vm-pick: #1c2f24;
 }
 
+/* The Lookbook's own palette (Fit Lab; owner, 2026-12-01: "approved, rebuild
+   the pages to match" apps/web/design-mocks/fitlab-mock.html): a tailor's
+   cutting table. White ground, deep indigo for actions, tape-measure yellow
+   for sizes and matches, brick only for a clash; night is the same at night.
+   Scoped like /betting's (:has(.fitlab-theme), set on the Lookbook layout).
+   check:contrast holds every pair below to AA, merged over its theme. */
+[data-theme="day"]:has(.fitlab-theme) {
+  --vm-bg: #ffffff;
+  --vm-surface: #f7f8fb;
+  --vm-surface-2: #eef0f7;
+  --vm-surface-3: #dadde8;
+  --vm-border: #dadde8;
+  --vm-text: #141729;
+  --vm-text-muted: #5b6078;
+  --vm-accent: #1f2a6b;
+  --vm-on-accent: #ffffff;
+  --vm-accent-ink: #1f2a6b;
+  --vm-band: #eef0f7;
+  --vm-pick: #e6e9f5;
+  --vm-danger: #b8442f;
+  --vm-danger-fill: #fbf1ee;
+  --vm-tape: #f2c230;
+  --vm-on-tape: #1d1a0c;
+  --vm-linen: #ece6da;
+}
+
+[data-theme="night"]:has(.fitlab-theme) {
+  --vm-bg: #0b0e1d;
+  --vm-surface: #151a35;
+  --vm-surface-2: #1b2142;
+  --vm-surface-3: #283055;
+  --vm-border: #283055;
+  --vm-text: #eceef8;
+  --vm-text-muted: #9aa1c4;
+  --vm-accent: #3a4aa8;
+  --vm-on-accent: #ffffff;
+  --vm-accent-ink: #a9b5ff;
+  --vm-band: #11152b;
+  --vm-pick: #1c2347;
+  --vm-danger: #ee8a74;
+  --vm-tape: #f2c230;
+  --vm-on-tape: #1d1a0c;
+  --vm-linen: #2a2722;
+}
+
 /* ------------------------------------------------------- tailwind theme */
 
 @theme inline {
@@ -180,6 +225,10 @@
   --color-live: var(--vm-live);
   --color-paper-fg: var(--vm-paper-fg);
   --color-paper-bg: var(--vm-paper-bg);
+  /* The Lookbook's tape measure and linen table (.fitlab-theme only). */
+  --color-tape: var(--vm-tape);
+  --color-on-tape: var(--vm-on-tape);
+  --color-linen: var(--vm-linen);
 
   /* Type. Families come from next/font (src/app/fonts.ts) as variables. */
   --font-display: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
@@ -216,6 +265,7 @@
   --radius-card: 1.75rem; /* 28px */
   --radius-inner: 1rem; /* 16px */
   --radius-tile: 0.5rem; /* 8px: a price tile on /betting (the approved mock) */
+  --radius-tag: 0.1875rem; /* 3px: the Lookbook's tape-measure size tag (the approved mock) */
   --radius-pill: 999px;
 
   /* 4-pt spacing: p-1 = 4px, p-4 = 16px. */
@@ -500,6 +550,35 @@
    and dark variants, the theme shows one. */
 @utility bg-team {
   background-color: var(--vm-team, var(--vm-surface-3));
+}
+/* The Lookbook's grids (the redesign): a numbered row (pin, content); a build
+   pair (theirs, arrow, yours); a band with its picture at the side. */
+@utility grid-cols-pin {
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+}
+@utility grid-cols-pair {
+  grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr);
+}
+/* A colour fix's swap (the mock's .swap): before, arrow, after, then the words. */
+@utility grid-cols-swap {
+  grid-template-columns: 4rem 1.75rem 4rem minmax(0, 1fr);
+}
+/* The linen table's fine weave (the mock's .table::before). */
+@utility linen-weave {
+  background-image: repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--vm-text) 4%, transparent) 3px 4px);
+}
+@utility grid-cols-band {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+/* The Style DNA page's tape measure: its tick marks along the top edge. */
+@utility tape-ticks {
+  background-image: repeating-linear-gradient(90deg, var(--vm-on-tape) 0 1px, transparent 1px 10px);
+  background-size: 100% 0.75rem;
+  background-repeat: no-repeat;
+}
+/* A piece laid on the Lookbook's table (the redesign): a short, soft shadow under it. */
+@utility drop-piece {
+  filter: drop-shadow(0 6px 6px rgb(20 23 41 / 0.18));
 }
 /* Fit Lab 6.5's Style DNA palette: each colour is data (the model's hex, checked
    by db/100), set per swatch as --vm-swatch, else a neutral step. */

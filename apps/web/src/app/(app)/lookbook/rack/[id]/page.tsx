@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { PieceEdit } from "@/components/fitlab/piece-edit";
 import { FitBadge, PieceImageView, money } from "@/components/fitlab/piece-image";
-import { PageHeader } from "@/components/ui/page-header";
+import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { showTests } from "@/lib/fitlab/marker";
 import { SLOT_LABEL } from "@/lib/fitlab/match";
@@ -43,10 +43,9 @@ export default async function PiecePage({ params }: PageProps<"/lookbook/rack/[i
 
   return (
     <>
-      <PageHeader
-        label={`Rack · ${SLOT_LABEL[p.slot as keyof typeof SLOT_LABEL] ?? p.slot}`}
+      <LookbookHeader
         title={p.title ?? p.category}
-        summary={[p.brand, price, p.color].filter(Boolean).join(", ") || p.category}
+        summary={[SLOT_LABEL[p.slot as keyof typeof SLOT_LABEL] ?? p.slot, p.brand, price, p.color].filter(Boolean).join(" · ")}
       />
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
@@ -66,7 +65,7 @@ export default async function PiecePage({ params }: PageProps<"/lookbook/rack/[i
           </div>
           {!profile && (
             <p className="text-sm text-text-muted">
-              Fill in your <Link href="/lookbook/profile" className="text-accent underline underline-offset-4">size profile</Link> to see what fits.
+              Fill in your <Link href="/lookbook/profile" className="text-accent-ink underline underline-offset-4">size profile</Link> to see what fits.
             </p>
           )}
           {p.sizes.length > 0 ? (
@@ -86,12 +85,12 @@ export default async function PiecePage({ params }: PageProps<"/lookbook/rack/[i
           )}
           {p.url && (
             <a href={p.url} target="_blank" rel="noopener noreferrer" data-testid="piece-link"
-               className="tap inline-flex items-center text-sm text-accent underline underline-offset-4">
+               className="tap inline-flex items-center text-sm text-accent-ink underline underline-offset-4">
               Open on {p.domain?.replace(/^www\./, "")}
             </a>
           )}
           <PieceEdit id={p.id} status={p.status} slot={p.slot} notes={p.notes} />
-          <Link href="/lookbook/rack" className="tap inline-flex items-center text-sm text-accent underline underline-offset-4">Back to the Rack</Link>
+          <Link href="/lookbook/rack" className="tap inline-flex items-center text-sm text-accent-ink underline underline-offset-4">Back to the Rack</Link>
         </div>
       </div>
     </>

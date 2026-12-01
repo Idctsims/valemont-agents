@@ -3,12 +3,12 @@ import Link from "next/link";
 
 import { FitBadge, PieceImageView, money } from "@/components/fitlab/piece-image";
 import { RackAddLink } from "@/components/fitlab/rack-add-link";
-import { StyleCard } from "@/components/fitlab/style-card";
+import { LookbookHeader } from "@/components/fitlab/lookbook-header";
+import { StyleStrip } from "@/components/fitlab/style-strip";
 import { buildReturn } from "@/lib/fitlab/build";
 import { buildItem } from "@/lib/fitlab/builds";
 import { currentStyleDna, styleReadiness } from "@/lib/fitlab/style";
-import { chip } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
+import { button, chip } from "@/components/ui/button";
 import { requireOwner } from "@/lib/auth";
 import { showTests } from "@/lib/fitlab/marker";
 import { SLOTS, SLOT_LABEL } from "@/lib/fitlab/match";
@@ -39,16 +39,24 @@ function href(cur: Search, patch: Partial<Search>): string {
   return q ? `/lookbook/rack?${q}` : "/lookbook/rack";
 }
 
+/** A piece on the rail (the redesign): its picture on the card ground, want or own, the name in the
+ *  display face, the brand, the price and the tape-measure size tag. */
 function Card({ p }: { p: PieceCard }) {
   const price = money(p.price, p.currency);
   return (
     <li className="min-w-0">
-      <Link href={`/lookbook/rack/${p.id}`} data-testid="rack-piece" className="flex flex-col gap-2">
-        <PieceImageView image={p.image} alt={p.title ?? p.category} className="aspect-square rounded-inner" />
-        <span className="truncate text-sm text-text">{p.title ?? p.category}</span>
+      <Link href={`/lookbook/rack/${p.id}`} data-testid="rack-piece" className="group flex flex-col gap-1.5">
+        <span className="relative block">
+          <PieceImageView image={p.image} alt={p.title ?? p.category} className="aspect-square rounded-tile bg-surface" />
+          <span className="absolute left-2 top-2 rounded-tag bg-bg px-1.5 py-0.5 font-mono text-xs text-text-muted">
+            {p.status === "owned" ? "Own" : p.status === "want" ? "Want" : "Archived"}
+          </span>
+        </span>
+        <span className="mt-1 line-clamp-2 font-display text-xl leading-tight text-text group-hover:underline">{p.title ?? p.category}</span>
+        {p.brand && <span className="truncate text-sm text-text-muted">{p.brand}</span>}
         <span className="flex items-center justify-between gap-2">
           <span className="font-mono text-xs tabular-nums text-text">{price ?? p.domain ?? SLOT_LABEL[p.slot as keyof typeof SLOT_LABEL]}</span>
-          <FitBadge fit={p.fit} compact />
+          <FitBadge fit={p.fit} size={p.fitSize} compact />
         </span>
       </Link>
     </li>
@@ -66,6 +74,11 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
   ]);
   const status = cur.status ?? "active";
   const shops = [...new Set(all.map((p) => p.domain).filter((d): d is string => !!d))].sort();
+  const active = all.filter((p) => p.status !== "archived");
+  const inSize = active.filter((p) => p.fit === "in").length;
+  const summary = active.length === 0
+    ? "Everything you want or own. Add a link, or save an item from a screenshot in Inspo."
+    : `${active.length === 1 ? "1 piece" : `${active.length} pieces`}, ${inSize} in your size. Add a link, or save one from a screenshot.`;
   const shown = all.filter((p) =>
     (status === "active" ? p.status !== "archived" : p.status === status)
     && (!cur.slot || p.slot === cur.slot)
@@ -74,14 +87,12 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
 
   return (
     <>
-      <PageHeader
-        label="Lookbook"
-        title="Rack"
-        summary="Everything you want or own. Add a link here, or save an item from a screenshot in Inspo."
-      />
-      {!forBuild && <StyleCard dna={dna} ready={ready} compact />}
-      <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} forBuild={forBuild} />
-      <nav aria-label="Filters" className="mb-6 flex flex-col gap-3">
+      <LookbookHeader title="Rack" summary={summary}>
+        {!forBuild && <Link href="/lookbook/rack?adding=1#add" data-testid="rack-add-open" className={button.primary}>Add a link</Link>}
+      </LookbookHeader>
+      {!forBuild && <StyleStrip dna={dna} ready={ready} />}
+      <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} forBuild={forBuild} open={(sp as { adding?: string }).adding === "1"} />
+      <nav aria-label="Filters" className="mb-6 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
         <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1">
           <Link href={href(cur, { slot: undefined })} className={chip(!cur.slot)}>All</Link>
           {SLOTS.map((s) => (
@@ -108,7 +119,7 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
           {all.length === 0 ? "Nothing on your Rack yet. Add a link above, or save an item from a screenshot in Inspo." : "Nothing matches these filters."}
         </p>
       ) : (
-        <ul data-testid="rack-grid" className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+        <ul data-testid="rack-grid" className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
           {shown.map((p) => <Card key={p.id} p={p} />)}
         </ul>
       )}

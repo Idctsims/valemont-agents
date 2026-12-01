@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { addTestExtraction, addTestStyleDna, hasOwner, setTheme, signIn, useE2eMarker } from "./support/owner";
 
-// Screenshot gate for Fit Lab 6.5 (docs/fitlab_phase65.md §9): the Build page,
-// a board with the colour panel, and Style DNA, in both themes. Phone 390 (top
+// Screenshot gate for Fit Lab 6.5 and the redesign (the approved mock,
+// design-mocks/fitlab-mock.html): the Rack, Inspo, the Build page, the Fits
+// gallery, a board with the colour panel, and Style DNA, in both themes. Phone 390 (top
 // of each page), desktop 1440 (full page). TEST rows only (the e2e marker), on
 // the mock model. Written to e2e/screenshots/fitlab-65/ (gitignored).
 //   pnpm test:e2e e2e/screens-fitlab-65.spec.ts --workers=1 --output=test-results/screens-fitlab-65
@@ -32,8 +33,13 @@ test("fit lab 6.5 screens", async ({ page }, testInfo) => {
   for (const theme of ["night", "day"] as const) {
     await setTheme(page, theme);
     await page.goto(build);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build a fit");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build this look");
     await shot(page, "build", phone, theme);
+    for (const [name, path] of [["rack", "/lookbook/rack"], ["inspo", "/lookbook/inspo"], ["fits", "/lookbook/fits"]] as const) {
+      await page.goto(path);
+      await expect(page.getByTestId("lookbook-nav")).toBeVisible();
+      await shot(page, name, phone, theme);
+    }
     await page.goto("/lookbook/style");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Style DNA");
     await shot(page, "style", phone, theme);
