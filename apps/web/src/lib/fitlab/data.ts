@@ -8,7 +8,11 @@ import type { ProfileVersion, SizeProfile } from "./profile";
 // is_owner()). A page reads only its own rows. Test rows show only to a
 // request carrying the verified e2e marker (`tests`).
 
-export type InboxStatus = "queued" | "waiting_ingest" | "detected" | "failed";
+export type InboxStatus = "queued" | "stuck" | "waiting_ingest" | "detected" | "failed";
+
+/** An image still `queued` after this long is shown as stuck: its job died before it ran
+ *  (e.g. "no handler", Dec 1), so it will never write an event of its own. */
+export const STUCK_AFTER_MS = 15 * 60 * 1000;
 
 export type TokenRow = { id: number; label: string; created_at: string; revoked_at: string | null; last_used_at: string | null };
 
@@ -92,9 +96,16 @@ export async function recentSends(tests: boolean, limit = 20): Promise<SendRow[]
   if (e2) throw new Error(`inbox events: ${e2.message}`);
   const latest = new Map<number, { status: InboxStatus; reason: string | null; extraction_id: number | null }>();
   for (const e of events ?? []) if (!latest.has(e.item_id)) latest.set(e.item_id, e);
+  const now = Date.now();
   return items.map((i) => {
     const e = latest.get(i.id);
-    return { ...i, status: e?.status ?? "queued", reason: e?.reason ?? null, extraction_id: e?.extraction_id ?? null };
+    let status: InboxStatus = e?.status ?? "queued";
+    let reason = e?.reason ?? null;
+    if (status === "queued" && now - Date.parse(i.received_at) > STUCK_AFTER_MS) {
+      status = "stuck";
+      reason = "Not read after 15 minutes. Send the image again.";
+    }
+    return { ...i, status, reason, extraction_id: e?.extraction_id ?? null };
   });
 }
 

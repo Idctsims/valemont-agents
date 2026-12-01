@@ -19,6 +19,10 @@ import {
 //   1. A test token posts a link (waiting for ingest) and a real JPEG; the
 //      production worker's vision_detect job detects the image (a real Sonnet
 //      call, ~$0.01); revoked, the same token is refused (401).
+//      ONLY once the Railway worker carries vision_detect, i.e. after the
+//      branch is merged and deployed: before that the worker fails the job at
+//      once ("no handler for kind 'vision_detect'", Dec 1) and this test waits
+//      out its 3 minutes.
 //   2. The Inspo page shows a test extraction's items; a box nudge is stored.
 //   3. The size profile saves a test version.
 //

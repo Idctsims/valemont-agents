@@ -20,7 +20,7 @@ export default async function InspoPage() {
   await requireOwner();
   const tests = await showTests();
   const [done, sends] = await Promise.all([recentExtractions(tests), recentSends(tests)]);
-  const pending = sends.filter((s) => s.kind === "image" && (s.status === "queued" || s.status === "failed"));
+  const pending = sends.filter((s) => s.kind === "image" && (s.status === "queued" || s.status === "stuck" || s.status === "failed"));
   return (
     <>
       <PageHeader
@@ -33,8 +33,8 @@ export default async function InspoPage() {
           {pending.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3">
               <span className="text-sm text-text">Image shared {when(s.received_at)}</span>
-              <span className={`text-sm ${s.status === "failed" ? "text-danger" : "text-text-muted"}`}>
-                {s.status === "failed" ? `Failed: ${s.reason ?? "unknown"}` : "Finding items"}
+              <span className={`text-sm ${s.status === "queued" ? "text-text-muted" : "text-danger"}`}>
+                {s.status === "queued" ? "Finding items" : `${s.status === "stuck" ? "Stuck" : "Failed"}: ${s.reason ?? "unknown"}`}
               </span>
             </li>
           ))}

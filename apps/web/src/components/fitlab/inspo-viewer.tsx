@@ -77,7 +77,12 @@ export function InspoViewer({ detail }: { detail: ExtractionDetail }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const item = detail.items.find((i) => i.id === selected) ?? null;
-  const aspect = { aspectRatio: `${detail.width} / ${detail.height}` };
+  // At most ~55% of the screen's height (a phone screenshot is tall), so the
+  // chips and the item's details show without scrolling past the image.
+  const aspect = {
+    aspectRatio: `${detail.width} / ${detail.height}`,
+    width: `min(100%, calc(55svh * ${detail.width} / ${detail.height}))`,
+  };
 
   function move(edge: number, delta: number) {
     if (!item) return;
@@ -98,7 +103,7 @@ export function InspoViewer({ detail }: { detail: ExtractionDetail }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2" aria-busy={busy}>
       <div className="mx-auto w-full max-w-md lg:max-w-none">
-        <div data-testid="inspo-image" className="relative overflow-hidden rounded-inner bg-surface-2" style={aspect}>
+        <div data-testid="inspo-image" className="relative mx-auto overflow-hidden rounded-inner bg-surface-2" style={aspect}>
           {detail.imageUrl ? (
             // A signed, private, 10-minute link from our own bucket: next/image can't optimize it.
             // eslint-disable-next-line @next/next/no-img-element
