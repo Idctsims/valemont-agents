@@ -1,7 +1,7 @@
 # Fit Lab Phase 6.5: build from a reference, the colour check, Style DNA
 
 **Status: BUILT on `fitlab-65` (owner-approved and "build it", 2026-12-01);
-not merged. db/100 written, NOT pasted.** Build record: §12. Plan:
+db/100 applied 18:57:04 UTC Dec 1 and verified; merge gate green.** Build record: §12. Plan:
 `docs/superpowers/plans/2026-12-01-fitlab-65.md`. Parent plan: `docs/fitlab_plan.md` (§0 holds the owner's binding
 answers; §6 the phase list). 6.1–6.4 are live; their owner checks are
 still open and come after Fit Lab is finished (owner, Dec 1).
@@ -378,3 +378,6 @@ times the volume.
   and Vercel deploys on merge. Between the paste and the worker's deploy, a
   queued `style_dna` job fails "no handler" on the old worker (logged,
   harmless; the next change queues a new one).
+- **After the paste (Dec 1):** db/100 applied 18:57:04 UTC and verified
+  (CLAUDE.md, Migrations); `tests_live.test_fitlab_sql` on production 23/23;
+  the metered merge gate 598 tests, 0 failures, 0 skipped, ~3.79 MB.

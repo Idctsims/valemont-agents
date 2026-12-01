@@ -177,7 +177,8 @@ class Inbox(FitlabSqlCase):
     def test_ctx_fitlab_answers_its_keys(self) -> None:
         with _rolled_back() as conn:
             ctx = conn.execute("SELECT ctx_fitlab()").fetchone()[0]
-            self.assertEqual(set(ctx), {"about", "size_profile", "recent_inspo"})
+            # db/096's keys stay; db/100 adds style_dna, rack and recent_fits (Style100 checks the full set).
+            self.assertLessEqual({"about", "size_profile", "recent_inspo"}, set(ctx))
             self.assertEqual(ledger.VISION_DETECT_KIND, "vision_detect")
 
 
