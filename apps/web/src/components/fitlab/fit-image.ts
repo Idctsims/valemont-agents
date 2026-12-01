@@ -1,0 +1,104 @@
+"use client";
+
+import { cutoutUsable, floodRemove } from "@/lib/fitlab/cutout";
+import type { Background, Placed } from "@/lib/fitlab/board";
+import type { BoardPiece } from "@/lib/fitlab/fits";
+
+// The browser's image work for Fits (6.3): the flood-fill cutout of one piece
+// and the export of a whole table to a PNG. Both read pixels from signed
+// private-bucket links, which needs the images loaded with CORS.
+
+const EXPORT_W = 1200;
+const EXPORT_H = 1500; // the table's 4:5
+const CUT_EDGE = 900;
+
+function load(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Couldn't load the image."));
+    img.src = url;
+  });
+}
+
+/** The part of the image a piece shows: its crop box, or all of it. */
+function region(img: HTMLImageElement, piece: BoardPiece) {
+  const c = piece.image?.crop;
+  if (!c) return { sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight };
+  const sx = (c[0] / 1000) * img.naturalWidth;
+  const sy = (c[1] / 1000) * img.naturalHeight;
+  return { sx, sy, sw: ((c[2] - c[0]) / 1000) * img.naturalWidth, sh: ((c[3] - c[1]) / 1000) * img.naturalHeight };
+}
+
+function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't make the image."))), "image/png"));
+}
+
+/** A PNG with the piece's plain ground cleared, or null when the ground isn't plain enough. */
+export async function makeCutout(piece: BoardPiece): Promise<Blob | null> {
+  if (!piece.image) return null;
+  const img = await load(piece.image.url);
+  const r = region(img, piece);
+  const scale = Math.min(1, CUT_EDGE / Math.max(r.sw, r.sh));
+  const w = Math.max(1, Math.round(r.sw * scale));
+  const h = Math.max(1, Math.round(r.sh * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h);
+  if (!cutoutUsable(floodRemove(data.data, w, h))) return null;
+  ctx.putImageData(data, 0, 0);
+  return toBlob(canvas);
+}
+
+/** The whole table as a PNG, drawn the way the page draws it. */
+export async function exportFit(layout: Placed[], pieces: BoardPiece[], background: Background): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = EXPORT_W;
+  canvas.height = EXPORT_H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser can't draw the image.");
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(`--vm-${background}`).trim() || "transparent";
+  ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
+  const byId = new Map(pieces.map((p) => [p.id, p]));
+  for (const p of [...layout].sort((a, b) => a.z - b.z)) {
+    const piece = byId.get(p.piece_id);
+    if (!piece) continue;
+    const useCut = p.cutout && !!piece.cutoutUrl;
+    const url = useCut ? piece.cutoutUrl! : piece.image?.url;
+    if (!url) continue;
+    const img = await load(url);
+    const r = useCut ? { sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight } : region(img, piece);
+    const w = (p.w / 1000) * EXPORT_W;
+    const h = w * (r.sh / r.sw);
+    ctx.save();
+    ctx.translate((p.x / 1000) * EXPORT_W, (p.y / 1000) * EXPORT_H);
+    ctx.rotate((p.rot * Math.PI) / 180);
+    ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+  return toBlob(canvas);
+}
+
+/** Hand the image to the phone's share sheet, else download it. */
+export async function shareOrDownload(blob: Blob, name: string): Promise<void> {
+  const file = new File([blob], `${name.replace(/[^\w-]+/g, "-").toLowerCase() || "fit"}.png`, { type: "image/png" });
+  if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: name });
+      return;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

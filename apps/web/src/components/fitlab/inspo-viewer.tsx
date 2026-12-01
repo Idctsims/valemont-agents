@@ -6,14 +6,15 @@ import { saveBox } from "@/app/(app)/lookbook/inspo/actions";
 import { button, chip } from "@/components/ui/button";
 import type { ExtractionDetail, ExtractionItem } from "@/lib/fitlab/data";
 
+import { FindIt } from "./find-it";
 import { money } from "./piece-image";
 import { SaveToRack } from "./save-to-rack";
 
 // One Inspo result (db/096): the image with a box and a chip per item found,
 // and the chosen item's attributes and confidence. A box can be nudged: each
-// save is a new row, the detection itself never changes. Search lanes arrive
-// in Phase 6.4 (docs/fitlab_plan.md §6). Save to Rack (6.2) makes a piece of
-// a worn item; on a product-page screenshot it carries the product's details.
+// save is a new row, the detection itself never changes. Save to Rack (6.2)
+// makes a piece of a worn item; on a product-page screenshot it carries the
+// product's details. Find it (6.4) searches the exact item and similar ones.
 
 type Box = [number, number, number, number];
 const STEP = 10;
@@ -147,6 +148,7 @@ export function InspoViewer({ detail }: { detail: ExtractionDetail }) {
           <SaveToRack key={item.id} item={item} page={detail.page}
                       onlyWorn={detail.items.filter((i) => ["clothing", "footwear", "accessory"].includes(i.kind)).length === 1} />
         )}
+        {item && <FindIt key={`find-${item.id}`} item={item} box={boxes[item.id]} imageUrl={detail.imageUrl} />}
         {item && !adjusting && (
           <div>
             <button type="button" data-testid="inspo-adjust" className={button.secondary} onClick={() => setAdjusting(true)}>

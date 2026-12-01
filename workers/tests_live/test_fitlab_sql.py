@@ -260,5 +260,52 @@ class Pieces(FitlabSqlCase):
                                  (psycopg.types.json.Json(dict(self.LINK, url="https://tests-live.invalid/x")),))
 
 
+class FitsAndFinder(FitlabSqlCase):
+    """db/099: fits saved as versions (with each piece's slot), cutouts, and the finder's records."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        with _rolled_back() as conn:
+            if conn.execute("SELECT to_regclass('public.fits')").fetchone()[0] is None:
+                raise unittest.SkipTest("db/099 not pasted")
+
+    def piece(self, conn, slot: str, price: float) -> int:
+        J = psycopg.types.json.Json
+        return conn.execute("SELECT piece_save(%s::jsonb, '[]', %s::jsonb)", (
+            J({"source": "link", "kind": "clothing", "slot": slot, "category": slot, "domain": "tests-live.invalid",
+               "url": f"https://tests-live.invalid/{uuid.uuid4()}"}),
+            J({"step": "jsonld", "price": price, "currency": "USD"}))).fetchone()[0]
+
+    def test_a_fit_and_its_versions(self) -> None:
+        J = psycopg.types.json.Json
+        with _rolled_back() as conn:
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+            a, b = self.piece(conn, "outer", 128), self.piece(conn, "shoes", 42)
+            lay = [{"piece_id": a, "x": 300, "y": 250, "w": 420}, {"piece_id": b, "x": 500, "y": 850, "w": 260, "rot": 10}]
+            r = conn.execute("SELECT fit_save(NULL, 'tests_live fit', ARRAY['weekend'], ARRAY['winter'], %s::jsonb, 'wood')",
+                             (J(lay),)).fetchone()[0]
+            fit = r["fit_id"]
+            self.assertEqual(r["version"], 1)
+            total, cur, layout = conn.execute("SELECT total, currency, layout FROM fit_versions WHERE fit_id = %s", (fit,)).fetchone()
+            self.assertEqual((float(total), cur, [e["slot"] for e in layout]), (170.0, "USD", ["outer", "shoes"]))
+            r2 = conn.execute("SELECT fit_save(%s, 'tests_live fit', '{}', '{}', %s::jsonb, 'bg')", (fit, J(lay[:1]))).fetchone()[0]
+            self.assertEqual(r2["version"], 2)
+            self.assertEqual(conn.execute("SELECT count(*) FROM fit_versions WHERE fit_id = %s", (fit,)).fetchone()[0], 2)
+
+    def test_grants(self) -> None:
+        with _rolled_back() as conn:
+            def can(role, obj, p):
+                return conn.execute("SELECT has_table_privilege(%s, %s, %s)", (role, f"public.{obj}", p)).fetchone()[0]
+            for t in ("fits", "fit_versions", "piece_cutouts", "serp_calls", "finder_searches"):
+                self.assertFalse(can("anon", t, "SELECT"), t)
+                self.assertTrue(can("valemont_readonly", t, "SELECT"), t)
+                self.assertFalse(can("authenticated", t, "DELETE"), t)
+            self.assertFalse(can("authenticated", "fits", "INSERT"))
+            self.assertFalse(can("authenticated", "fit_versions", "INSERT"))
+            self.assertTrue(can("authenticated", "serp_calls", "INSERT"))
+            self.assertFalse(can("authenticated", "serp_calls", "UPDATE"))
+
+
 if __name__ == "__main__":
     unittest.main()

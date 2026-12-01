@@ -15,6 +15,8 @@ export function buildCsp(nonce: string, opts: { dev: boolean; https: boolean }):
     // Fit Lab's images: signed, short-lived links from the private fitlab bucket (db/096).
     img.push(origin);
   }
+  // The finder's result thumbnails (Fit Lab 6.4): SerpApi's image cache and Google's.
+  img.push("https://serpapi.com", "https://*.gstatic.com");
   if (opts.dev) connect.push("ws:"); // dev-server hot reload
 
   const directives = [

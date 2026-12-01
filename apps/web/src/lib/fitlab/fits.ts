@@ -1,0 +1,115 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+
+import type { Background, Placed } from "./board";
+import { piecesByIds, rackPieces, type PieceImage } from "./rack";
+
+// Fits' reads (Fit Lab 6.3, db/099), through the owner's session (RLS). A
+// fit's look is its latest version unless a version is asked for; every
+// version keeps the slot each piece filled when it was saved (§0.14a).
+
+export type BoardPiece = {
+  id: number;
+  title: string | null;
+  category: string;
+  slot: string;
+  status: string;
+  price: number | null;
+  currency: string | null;
+  image: PieceImage | null;
+  cutoutUrl: string | null;
+};
+
+export type LayoutItem = Placed & { slot: string };
+
+export type FitVersion = {
+  version: number;
+  created_at: string;
+  layout: LayoutItem[];
+  background: Background;
+  total: number | null;
+  currency: string | null;
+};
+
+export type FitSummary = {
+  id: number;
+  name: string;
+  occasion: string[];
+  season: string[];
+  archived: boolean;
+  updated_at: string;
+  latest: FitVersion;
+};
+
+async function withCutouts(cards: Awaited<ReturnType<typeof rackPieces>>, tests: boolean): Promise<BoardPiece[]> {
+  if (cards.length === 0) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("piece_cutouts").select("piece_id, storage_path")
+    .in("piece_id", cards.map((c) => c.id)).eq("is_test", tests).order("id", { ascending: false });
+  if (error) throw new Error(`cutouts: ${error.message}`);
+  const latest = new Map<number, string>();
+  for (const c of data ?? []) if (!latest.has(c.piece_id)) latest.set(c.piece_id, c.storage_path);
+  const signed = new Map<string, string>();
+  if (latest.size) {
+    const { data: urls } = await supabase.storage.from("fitlab").createSignedUrls([...latest.values()], 10 * 60);
+    for (const s of urls ?? []) if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
+  }
+  return cards.map((c) => ({
+    id: c.id, title: c.title, category: c.category, slot: c.slot, status: c.status, price: c.price, currency: c.currency,
+    image: c.image, cutoutUrl: latest.has(c.id) ? signed.get(latest.get(c.id)!) ?? null : null,
+  }));
+}
+
+/** Every piece the board can use: the Rack, archived pieces left out. */
+export async function boardPalette(tests: boolean): Promise<BoardPiece[]> {
+  return withCutouts((await rackPieces(tests)).filter((p) => p.status !== "archived"), tests);
+}
+
+/** Pieces a layout names (archived ones too: a saved fit keeps showing them). */
+export async function layoutPieces(ids: number[], tests: boolean): Promise<BoardPiece[]> {
+  return withCutouts(await piecesByIds([...new Set(ids)], tests), tests);
+}
+
+type VersionRow = { fit_id: number; version: number; created_at: string; layout: LayoutItem[]; background: Background; total: string | number | null; currency: string | null };
+
+const version = (r: VersionRow): FitVersion => ({
+  version: r.version, created_at: r.created_at, layout: r.layout, background: r.background,
+  total: r.total === null ? null : Number(r.total), currency: r.currency,
+});
+
+export async function fitList(tests: boolean): Promise<{ fits: FitSummary[]; pieces: BoardPiece[] }> {
+  const supabase = await createClient();
+  const { data: fits, error } = await supabase.from("fits").select("id, name, occasion, season, archived, updated_at")
+    .eq("is_test", tests).order("updated_at", { ascending: false }).limit(200);
+  if (error) throw new Error(`fits: ${error.message}`);
+  if (!fits?.length) return { fits: [], pieces: [] };
+  const { data: versions, error: e2 } = await supabase.from("fit_versions")
+    .select("fit_id, version, created_at, layout, background, total, currency")
+    .in("fit_id", fits.map((f) => f.id)).order("version", { ascending: false });
+  if (e2) throw new Error(`fit versions: ${e2.message}`);
+  const latest = new Map<number, VersionRow>();
+  for (const v of (versions ?? []) as VersionRow[]) if (!latest.has(v.fit_id)) latest.set(v.fit_id, v);
+  const out = fits.filter((f) => latest.has(f.id)).map((f) => ({ ...f, latest: version(latest.get(f.id)!) }));
+  const pieces = await layoutPieces(out.flatMap((f) => f.latest.layout.map((l) => l.piece_id)), tests);
+  return { fits: out, pieces };
+}
+
+export async function fitDetail(id: number, tests: boolean, want?: number): Promise<{
+  fit: Omit<FitSummary, "latest">; shown: FitVersion; versions: FitVersion[]; pieces: BoardPiece[];
+} | null> {
+  const supabase = await createClient();
+  const { data: fit, error } = await supabase.from("fits").select("id, name, occasion, season, archived, updated_at, is_test")
+    .eq("id", id).maybeSingle();
+  if (error) throw new Error(`fit ${id}: ${error.message}`);
+  if (!fit || fit.is_test !== tests) return null;
+  const { data: rows, error: e2 } = await supabase.from("fit_versions")
+    .select("fit_id, version, created_at, layout, background, total, currency").eq("fit_id", id).order("version", { ascending: false });
+  if (e2) throw new Error(`fit ${id} versions: ${e2.message}`);
+  const versions = ((rows ?? []) as VersionRow[]).map(version);
+  if (versions.length === 0) return null;
+  const shown = versions.find((v) => v.version === want) ?? versions[0];
+  const { is_test: _t, ...rest } = fit;
+  void _t;
+  return { fit: rest, shown, versions, pieces: await layoutPieces(shown.layout.map((l) => l.piece_id), tests) };
+}

@@ -105,6 +105,15 @@ export async function rackPieces(tests: boolean): Promise<PieceCard[]> {
   return decorate((data ?? []) as Row[], tests);
 }
 
+/** Named pieces, real or test as the request is (the Fits board and gallery). */
+export async function piecesByIds(ids: number[], tests: boolean): Promise<PieceCard[]> {
+  if (ids.length === 0) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("pieces").select(PIECE_COLS).eq("is_test", tests).in("id", ids);
+  if (error) throw new Error(`pieces: ${error.message}`);
+  return decorate((data ?? []) as Row[], tests);
+}
+
 export async function pieceDetail(id: number, tests: boolean): Promise<(PieceCard & { images: PieceImage[] }) | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("pieces").select(`${PIECE_COLS}, is_test`).eq("id", id).maybeSingle();
