@@ -442,6 +442,33 @@ class Style100(FitlabSqlCase):
                         conn.execute("INSERT INTO colour_checks (piece_ids, result, model, fit_id, fit_version) VALUES (%s, %s, 'x', %s, %s)",
                                      (ids, self.J(result), fit, version))
 
+    def test_the_job_reads_and_writes_on_its_own_rows(self) -> None:
+        """The worker's SQL end to end, with a fake model: 3 real references and 3 Rack pieces
+        made inside the rolled-back transaction, read back by style_dna_inputs, written once."""
+        from types import SimpleNamespace
+        import json as _json
+        from fitlab import style_dna
+        answer = {"summary": "tests_live style.", "palette": [{"name": "olive", "hex": "#5b6b3a"}],
+                  "silhouettes": ["boxy"], "staples": ["tee"]}
+
+        def fake(**kw):
+            kw["on_recorded"](None, "claude-sonnet-5-5", 0)
+            return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=_json.dumps(answer))])
+        with _rolled_back() as conn:
+            if conn.execute("SELECT style_dna_today()").fetchone()[0] >= 4:
+                self.skipTest("4 real rebuilds already today")
+            self.owner_session(conn)
+            for _ in range(3):
+                item, _, _ = self.reference(conn, ("outer",))
+                conn.execute("INSERT INTO style_ref_marks (inbox_item_id, is_on) VALUES (%s, true)", (item,))
+                self.piece(conn, "top")
+            inputs = ledger.style_dna_inputs(conn=conn)
+            self.assertGreaterEqual(len(inputs.refs), 3)
+            self.assertGreaterEqual(len(inputs.pieces), 3)
+            run = style_dna.build_job({}, complete=fake, conn=conn)
+            self.assertEqual(run.outcome, "written")
+            self.assertEqual(conn.execute("SELECT ctx_fitlab() -> 'style_dna' ->> 'summary'").fetchone()[0], "tests_live style.")
+
     def test_ctx_fitlab_keys_and_time(self) -> None:
         with _rolled_back() as conn:
             for _ in range(3):

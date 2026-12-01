@@ -6496,3 +6496,99 @@ def inbox_item_failed(item_id: int, reason: str, *, conn: psycopg.Connection | N
         c.execute(INBOX_EVENT_INSERT_SQL, {"item_id": item_id, "status": "failed",
                                            "reason": (" ".join(reason.split()) or "unknown")[:500],
                                            "extraction_id": None})
+
+
+# Fit Lab 6.5 (db/100; docs/fitlab_phase65.md §6). The database queues ONE
+# `style_dna` job 20 minutes after the last real change (a reference marked,
+# a piece saved or moved, a fit saved); past the day's 4th rebuild it waits
+# for 00:20 Chicago. The worker reads what Style DNA is built from (text
+# only, real rows only) and writes a new version; the table refuses a 5th
+# real rebuild in one Chicago day.
+
+STYLE_DNA_KIND: Final = "style_dna"
+
+STYLE_DNA_TODAY_SQL: Final = "SELECT style_dna_today()"
+STYLE_DNA_REQUEUE_SQL: Final = """
+    INSERT INTO job_queue (kind, payload, run_after)
+    SELECT 'style_dna', '{}'::jsonb, style_dna_next_run()
+     WHERE NOT EXISTS (SELECT 1 FROM job_queue WHERE kind = 'style_dna' AND status = 'queued')
+"""
+STYLE_REFS_SQL: Final = """
+    SELECT jsonb_agg(jsonb_build_object('category', i.category, 'slot', i.slot, 'attributes', i.attributes)
+                     ORDER BY i.idx)
+      FROM v_style_refs r JOIN extraction_items i ON i.extraction_id = r.extraction_id
+     WHERE NOT r.is_test AND i.kind IN ('clothing', 'footwear', 'accessory')
+     GROUP BY r.extraction_id
+     ORDER BY max(r.marked_at) DESC
+     LIMIT 20
+"""
+STYLE_PIECES_SQL: Final = """
+    SELECT slot, category, title, brand, color, status FROM pieces
+     WHERE NOT is_test AND status IN ('owned', 'want')
+     ORDER BY created_at DESC LIMIT 150
+"""
+STYLE_FITS_SQL: Final = """
+    SELECT (SELECT jsonb_agg(jsonb_build_object('slot', el ->> 'slot', 'color', p.color))
+              FROM jsonb_array_elements(v.layout) el LEFT JOIN pieces p ON p.id = (el ->> 'piece_id')::bigint)
+      FROM fits f
+      JOIN LATERAL (SELECT fv.layout FROM fit_versions fv WHERE fv.fit_id = f.id ORDER BY fv.version DESC LIMIT 1) v ON true
+     WHERE NOT f.is_test AND NOT f.archived
+     ORDER BY f.updated_at DESC LIMIT 30
+"""
+STYLE_INSPO_SQL: Final = """
+    SELECT i.category, i.slot, i.attributes
+      FROM extraction_items i JOIN extractions e ON e.id = i.extraction_id
+     WHERE NOT e.is_test AND e.schema = 'scene_items' AND e.created_at > now() - interval '30 days'
+       AND i.kind IN ('clothing', 'footwear', 'accessory')
+       AND NOT EXISTS (SELECT 1 FROM v_style_refs r WHERE r.extraction_id = e.id)
+     ORDER BY e.created_at DESC, i.idx LIMIT 120
+"""
+STYLE_DNA_INSERT_SQL: Final = """
+    INSERT INTO style_dna (summary, palette, silhouettes, staples, sources, model, ai_usage_id)
+    VALUES (%(summary)s, %(palette)s, %(silhouettes)s, %(staples)s, %(sources)s, %(model)s, %(ai_usage_id)s)
+    RETURNING version
+"""
+
+
+@dataclass(frozen=True)
+class StyleInputs:
+    """What Style DNA reads: each reference image's worn items, the Rack (owned and
+    want), saved fits (their pieces' slots and colours) and the last 30 days' Inspo."""
+    refs: list[list[dict[str, Any]]]
+    pieces: list[dict[str, Any]]
+    fits: list[list[dict[str, Any]]]
+    inspo: list[dict[str, Any]]
+
+
+def style_dna_today(*, conn: psycopg.Connection | None = None) -> int:
+    with _brief_conn(conn) as c:
+        return int(c.execute(STYLE_DNA_TODAY_SQL).fetchone()[0])
+
+
+def style_dna_requeue_tomorrow(*, conn: psycopg.Connection | None = None) -> None:
+    """Past the day's cap: one queued job at the next allowed time (00:20 Chicago tomorrow)."""
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(STYLE_DNA_REQUEUE_SQL)
+
+
+def style_dna_inputs(*, conn: psycopg.Connection | None = None) -> StyleInputs:
+    with _brief_conn(conn) as c:
+        refs = [r[0] for r in c.execute(STYLE_REFS_SQL).fetchall()]
+        cols = ("slot", "category", "title", "brand", "color", "status")
+        pieces = [dict(zip(cols, r)) for r in c.execute(STYLE_PIECES_SQL).fetchall()]
+        fits = [r[0] or [] for r in c.execute(STYLE_FITS_SQL).fetchall()]
+        inspo = [{"category": r[0], "slot": r[1], "attributes": r[2] or {}}
+                 for r in c.execute(STYLE_INSPO_SQL).fetchall()]
+    return StyleInputs(refs, pieces, fits, inspo)
+
+
+def style_dna_write(*, summary: str, palette: Sequence[Mapping[str, str]], silhouettes: Sequence[str],
+                    staples: Sequence[str], sources: Mapping[str, int], model: str, ai_usage_id: int | None,
+                    conn: psycopg.Connection | None = None) -> int:
+    """A new Style DNA version (append-only); returns its version number."""
+    with _brief_conn(conn) as c, c.transaction():
+        row = c.execute(STYLE_DNA_INSERT_SQL, {
+            "summary": summary, "palette": Jsonb(list(palette)), "silhouettes": list(silhouettes),
+            "staples": list(staples), "sources": Jsonb(dict(sources)), "model": model,
+            "ai_usage_id": ai_usage_id}).fetchone()
+    return int(row[0])
