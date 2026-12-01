@@ -424,3 +424,55 @@ E1's source (jsteng19/kalshi-combos-research) publishes no data, no result
 tables and no licence (checked 2026-11-14: code, notebooks and chart
 images only; its pipeline needs Kalshi credentials). Its April-June 2026
 numbers stay cited, unreproduced, and cannot be reused as data.
+
+---
+
+## 10. Disclosed early use of M5's snapshots (recorded 2026-11-30)
+
+**M5's board snapshots were read and a draft rule set was run against them
+before the 14 days ended.** The owner's rule was that nothing runs against
+M5 data until the last snapshot is taken (Dec 3, 10:30 Chicago). This
+section records what happened, in the shape of the Nov 12 reserve touch
+(CLAUDE.md §8).
+
+- **When and where:** Thu Nov 26, 09:35 to 10:04 UTC, in a Claude Code
+  session (`1db886c2`). The owner asked it to research how the parlays are
+  built and how to improve them. The work ran in the main checkout and in
+  the `valemont-agents-p3` worktree (branch `parlay-p3-draft`).
+- **What was read** (through `db_inspect`, as `valemont_readonly`):
+  - the column lists of the three `research_board_snapshot*` tables;
+  - the snapshot list: the **13 real snapshots then taken**, ids 12, 13,
+    20, 21, 22, 27, 28, 29, 30, 31, 36, 39 and 48 (Nov 19 pm to Nov 25 pm,
+    every slot);
+  - per snapshot, the count of all legs, of "banded" legs (YES ask - YES
+    bid <= 3c and one side's ask between 75c and 95c), and of books-tier
+    and espn-tier legs.
+- **What was dumped:** every banded leg of those 13 snapshots, with its
+  event (ticker, game, series, sport, league, minutes to start, combo cap,
+  YES-only, exclusive) and its prices (bid, ask, both fees, fair p, tier),
+  to a local file (`legs.tsv`, 9,458,646 bytes) in that session's
+  scratchpad. Nothing was written to the database.
+- **What was run:** a draft rule set ("P3", `consensus/parlay_p3.py`,
+  `scripts/parlay_p3_dryrun.py`; uncommitted) on one snapshot (31), then on
+  all 13, writing `one.json` and `all.json` to the same scratchpad. Its
+  summaries (tickets drawn per tier, fallback prices, Football games per
+  snapshot) were shown in that session. A draft text,
+  `docs/drafts/preregistration_parlays_v3.md` (untracked in that worktree),
+  was written from them.
+- **What was not read:** no outcome. M5's tables hold prices only; no
+  settlement, resolution or result was read for any snapshot leg.
+- **Nothing was stamped or committed:** no `preregistrations` row since
+  db/090 (20:15:20 UTC Nov 24) and no migration since db/095 (21:06:10 UTC
+  Nov 25), read via db_inspect on Nov 30. The draft is on no branch and in
+  no PR. The worker never ran it.
+
+**Owner decisions, 2026-11-30:**
+
+- The draft P3, its dry-run outputs and the dumped legs are **discarded as
+  inputs**: not merged, not reused, not cited. The `valemont-agents-p3`
+  worktree is left untouched, as the record of what was done.
+- **P3 is written after Dec 3 only from the frozen §7 analysis of
+  `docs/preregistration_parlays.md`, run once** on the 28 snapshots.
+- **"Never empty" is not a rule.** An empty slot stays recorded with its
+  binding rule, as stamped §2 says. The Nov 26 session had taken the
+  owner's "I don't want empty tickets" as a standing rule; it is not one.

@@ -612,9 +612,10 @@ def search(tier: str, cands: Sequence[Cand], t: cr.RhoTable, *, sport: str | Non
     if not cands:
         # "No candidates" only when nothing passed rules 1-4 (owner, Nov 20).
         return Result(tier, scope, sport, 0, None, NO_CANDIDATES, tried, timing, time.perf_counter() - t0)
-    if len(cands) < lo:
-        return Result(tier, scope, sport, len(cands), None, f"rules 1-4: {len(cands)} candidates < {lo}", tried,
-                      timing, time.perf_counter() - t0)
+    # Fewer candidates than the tier's fewest legs is §3's "too few candidates":
+    # the fewest count that reaches the window is never below the tier's minimum,
+    # so it binds `window` with the counts, or `window` with no count reaching it
+    # (owner, Nov 24, item 5: the label only; the slot was empty either way).
     ask_lo, ask_hi = min(c.ask for c in cands), max(c.ask for c in cands)
     fewest = next((n for n in range(lo, hi + 1) if reachable(Decimal(1), n, window, ask_lo, ask_hi)), None)
     if fewest is not None and len(cands) < fewest:

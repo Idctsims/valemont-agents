@@ -35,7 +35,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from consensus import parlay_legs as pl
-from core import ledger
+from core import ledger, push
 from core.jobs import JobSkipped
 from venues.kalshi import board as kb
 
@@ -52,12 +52,88 @@ MISFIRE_GRACE_S = 300
 #: Twice a day; the longest gap is 16:33 -> 10:33 (18 h). The monitor calls it stale after 2x.
 INTERVAL_S = 18 * 60 * 60
 AGENTS = ("parlay_safer", "parlay_mid", "parlay_lotto")
+#: A re-quote still running at this minute logs at ERROR (owner, Nov 30).
+LATE_WARN_MINUTE = 43
+#: The lost-slot push (owner, Nov 30: never again a lost slot recorded as success).
+LOST_KIND = "parlay_slot_lost"
+HEALTH_PAGE = "/settings/health"
 
 
 def slot_key(at: datetime) -> tuple[date, str]:
     """(the Chicago date, 'am' | 'pm') of the slot `at` belongs to."""
     local = at.astimezone(OWNER_TZ)
     return local.date(), ("am" if local.hour < 13 else "pm")
+
+
+def slot_label(key: tuple[date, str]) -> str:
+    return f"{key[0].isoformat()} {key[1]}"
+
+
+def _at_minute(key: tuple[date, str], minute: int) -> datetime:
+    hour = SLOT_HOURS[0] if key[1] == "am" else SLOT_HOURS[1]
+    return datetime(key[0].year, key[0].month, key[0].day, hour, minute, tzinfo=OWNER_TZ).astimezone(timezone.utc)
+
+
+def commit_at(key: tuple[date, str]) -> datetime:
+    """The slot's stamped commit time (:45 Chicago), in UTC."""
+    return _at_minute(key, COMMIT_MINUTE)
+
+
+def warn_at(key: tuple[date, str]) -> datetime:
+    return _at_minute(key, LATE_WARN_MINUTE)
+
+
+class SlotLost(Exception):
+    """The re-quote finished after its slot's commit: the tiers found no quotes
+    and recorded the slot empty on `fresh`. Raised by the job after the push, so
+    job_health records a failure, never a success (owner, Nov 30)."""
+
+
+#: Re-quotes in progress (slot key -> start) and the slots already alerted, in worker memory.
+_RUNNING: dict[tuple[date, str], datetime] = {}
+_ALERTED: set[tuple[date, str]] = set()
+_LOCK = threading.Lock()
+
+
+def running_since(key: tuple[date, str]) -> datetime | None:
+    with _LOCK:
+        return _RUNNING.get(key)
+
+
+def lost_message(key: tuple[date, str], why: str) -> push.Message:
+    return push.Message(kind=LOST_KIND, title=f"Parlay slot lost: {slot_label(key)}", body=why,
+                        deep_link=HEALTH_PAGE, tag=f"parlay-slot-lost-{key[0].isoformat()}-{key[1]}")
+
+
+def alert_lost(key: tuple[date, str], why: str, *, send: Callable[[push.Message], Any] | None = None) -> bool:
+    """One push per lost slot, whoever finds it first (the re-quote finishing late,
+    or the first tier at :45 when no re-quote ran). Logged at ERROR either way.
+    False when this slot was already alerted."""
+    with _LOCK:
+        if key in _ALERTED:
+            return False
+        _ALERTED.add(key)
+        for k in sorted(_ALERTED)[:-4]:
+            _ALERTED.discard(k)
+    log.error("PARLAY SLOT LOST %s: %s", slot_label(key), why)
+    (send or push.send)(lost_message(key, why))
+    return True
+
+
+def no_quotes_at_commit(key: tuple[date, str], at: datetime, *,
+                        send: Callable[[push.Message], Any] | None = None) -> str:
+    """What a tier records when it finds no quotes for its slot. Pushes only when
+    no re-quote is running: a running one pushes when it finishes, with its wall
+    time (one push per slot)."""
+    since = running_since(key)
+    if since is not None:
+        why = (f"re-quote still running at the commit ({(at - since).total_seconds():.0f} s since "
+               f"{since.astimezone(OWNER_TZ):%H:%M:%S} Chicago)")
+        log.error("PARLAY SLOT %s: %s; every tier is empty on `fresh`", slot_label(key), why)
+        return why
+    why = "no re-quote for this slot (it did not start, or it failed: see parlay_requote in job_health)"
+    alert_lost(key, f"Every tier is empty on `fresh`: {why}.", send=send)
+    return why
 
 
 @dataclass
@@ -81,6 +157,8 @@ class SlotQuotes:
                 "events_asked": rq.events_asked, "events_skipped": rq.events_skipped, "cap": rq.cap,
                 "calls": rq.calls, "limited_429": rq.limited, "share_429": round(rq.share_429, 4),
                 "seconds": round(rq.seconds, 1), "bytes": rq.bytes, "pace_end": round(rq.pace, 2),
+                "series_reads": rq.series_reads, "event_reads": rq.event_reads, "markets_read": rq.markets_read,
+                "answer_ms": rq.answer_ms(),
                 "read_seconds": round(self.read_seconds, 1), "started_at": self.started_at.isoformat(),
                 "finished_at": self.finished_at.isoformat()}
 
@@ -120,9 +198,24 @@ def gate_open(environ: dict[str, str] | None = None,
 
 def requote_slot(*, now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
                  read: Callable[[], tuple[list[dict[str, Any]], dict[str, int]]] = ledger.parlay_candidates,
-                 requote: Callable[..., pl.Requote] = pl.requote) -> SlotQuotes:
-    """The re-quote itself, with the refresh held off for its whole length."""
+                 requote: Callable[..., pl.Requote] = pl.requote,
+                 timer: Callable[[float, Callable[[], None]], Any] = threading.Timer) -> SlotQuotes:
+    """The re-quote itself, with the refresh held off for its whole length. A
+    timer logs at ERROR if it is still running at :43 (owner, Nov 30)."""
     started = now()
+    key = slot_key(started)
+    delay = (warn_at(key) - started).total_seconds()
+
+    def still_running() -> None:
+        log.error("PARLAY RE-QUOTE %s STILL RUNNING at :%02d, %.0f s in; the :%02d commit is at risk",
+                  slot_label(key), LATE_WARN_MINUTE, (now() - started).total_seconds(), COMMIT_MINUTE)
+
+    warn = timer(delay, still_running) if delay > 0 else None  # a run begun after :43 (by hand) has no warning
+    if warn is not None:
+        warn.daemon = True
+        warn.start()
+    with _LOCK:
+        _RUNNING[key] = started
     kb.SLOT_REQUOTE.set()
     try:
         t0 = time.monotonic()
@@ -136,6 +229,10 @@ def requote_slot(*, now: Callable[[], datetime] = lambda: datetime.now(timezone.
                           normalized=pl.normalized_events(fresh, rq.quotes))
     finally:
         kb.SLOT_REQUOTE.clear()
+        if warn is not None:
+            warn.cancel()
+        with _LOCK:
+            _RUNNING.pop(key, None)
     put(data)
     return data
 
@@ -148,6 +245,15 @@ def requote_job() -> RequoteResult:
     data = requote_slot()
     s = data.summary()
     log.info("parlay re-quote %s: %s", s["slot"], s)
+    wall = (data.finished_at - data.started_at).total_seconds()
+    if data.finished_at > commit_at(data.key):
+        why = (f"The re-quote ran {wall:.0f} s ({s['calls']} calls, 429s {s['share_429']:.2%}, pace at the end "
+               f"{s['pace_end']} s) and finished {data.finished_at.astimezone(OWNER_TZ):%H:%M:%S} Chicago, after "
+               f"the :{COMMIT_MINUTE:02d} commit. Every tier is empty on `fresh`.")
+        alert_lost(data.key, why)
+        raise SlotLost(f"{s['slot']}: {why}")
     return RequoteResult(
-        f"{s['slot']}: {s['candidate_markets']} markets, {s['events_asked']} events, {s['calls']} calls, "
-        f"429s {s['limited_429']} ({s['share_429']:.2%}), {s['seconds']} s")
+        f"{s['slot']}: {s['candidate_markets']} markets, {s['events_asked']} events, {s['calls']} calls "
+        f"({s['series_reads']} series, {s['event_reads']} event reads), "
+        f"429s {s['limited_429']} ({s['share_429']:.2%}), {s['seconds']} s; answer p50 "
+        f"{s['answer_ms'].get('p50')} p90 {s['answer_ms'].get('p90')} max {s['answer_ms'].get('max')} ms")
