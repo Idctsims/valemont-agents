@@ -440,7 +440,7 @@ In short: 7 → 8 → 9 → 10–12 → 6 (Lookbook) → 13.
 3. Uploads from the share sheet and camera roll, custom categories, auto-tagging.
    - [ ] A screenshot or a shared image lands in the Lookbook. (Changed 2026-11-30, owner: Instagram shares a post link, not an image, and the installed PWA cannot be a share target on iOS; WebKit bug 194593. The path is the iOS Shortcut; `docs/fitlab_plan.md` H1.)
 4. Discovery feed (Unsplash and Pexels) with learning; Style DNA with fit and IG suggestions.
-   - [ ] Style DNA summary updates after new saves
+   - [ ] Style DNA summary updates after new saves (Fit Lab 6.5, db/100: built Dec 1, `docs/fitlab_phase65.md`; pending the owner's check)
 
 ### Chat 7 — Sports data layer and Game Day ✓ (closed Nov 6, 2026; carried items below)
 

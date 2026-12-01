@@ -1,7 +1,8 @@
 # Fit Lab Phase 6.5: build from a reference, the colour check, Style DNA
 
-**Status: DESIGN, waiting for the owner's approval (2026-12-01).** Nothing
-is built. Parent plan: `docs/fitlab_plan.md` (§0 holds the owner's binding
+**Status: BUILT on `fitlab-65` (owner-approved and "build it", 2026-12-01);
+not merged. db/100 written, NOT pasted.** Build record: §12. Plan:
+`docs/superpowers/plans/2026-12-01-fitlab-65.md`. Parent plan: `docs/fitlab_plan.md` (§0 holds the owner's binding
 answers; §6 the phase list). 6.1–6.4 are live; their owner checks are
 still open and come after Fit Lab is finished (owner, Dec 1).
 
@@ -334,3 +335,32 @@ times the volume.
   dropped, a fix's slot enforced); an owner e2e spec on the mock model.
 - The e2e mock for the two web calls (the `WAGS_MOCK` pattern: only when
   `VERCEL` is unset).
+
+---
+
+## 12. Built and checked (2026-12-01)
+
+- **db/100** (`db/100_fitlab_style.sql`), on a scratch PG 17 holding
+  production's public schema (dumped as `valemont_readonly`), roles, `auth`
+  and storage stubbed with the three dashboard policies:
+  - passes as one transaction, and on a re-paste;
+  - **29 mutations, 29 red** (each guard, CHECK, grant, policy, the cap, the
+    debounce and the test-row rule removed one at a time);
+  - 38 INSERT tuples checked against their column lists;
+  - `ctx_fitlab` on production's Fit Lab rows, JIT off, three runs: db/096's
+    6.35 / 0.42 / 0.52 ms, db/100's 4.44 / 1.07 / 1.03 ms;
+  - `tests_live.test_fitlab_sql.Style100` **8/8 there** (the cap, the
+    debounce, the slot rule, the check's shape, ctx_fitlab, and the worker
+    job end to end on its own rolled-back rows).
+- **Worker:** `tests/` 1,776 OK (`test_fitlab_style_dna` 6 new).
+- **Web:** tsc, lint (tokens, contrast, the key checks) and `pnpm build`
+  clean; `test:unit` **379 passed** (`fitlab-style-unit` 18 new); logged-out
+  `pnpm test:e2e` 115 passed, 367 skipped (owner-only).
+- **Not run (pending):**
+  - the paste, then `tests_live` on production (`Style100` and the full
+    metered gate);
+  - `e2e/fitlab-style.spec.ts` (owner; run `fitlab-rack.spec.ts` first for
+    test pieces) and `e2e/screens-fitlab-65.spec.ts` (the screenshot gate);
+  - a real build, colour check and Style DNA rebuild (they need real
+    references and Rack pieces; production has none yet);
+  - §9's ticks.
