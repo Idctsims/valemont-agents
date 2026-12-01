@@ -190,7 +190,10 @@ test.describe("navigation registry", () => {
       },
       // Chat 5 Phase 1 (The Arsenal); Chat 4 Phase 3 (Screening Room).
       { key: "culture", name: "Culture", pages: [{ label: "The Arsenal", href: "/arsenal" },
-                                                 { label: "Screening Room", href: "/screening" }] },
+                                                 { label: "Screening Room", href: "/screening" },
+                                                 // Fit Lab 6.1 (db/096), on the nav by the owner's call, Dec 1.
+                                                 { label: "The Lookbook", href: "/lookbook/inspo" },
+                                                 { label: "Size profile", href: "/lookbook/profile" }] },
       // Chat 4 Phase 1.
       { key: "tech", name: "Tech", pages: [{ label: "Tech Hub", href: "/tech" }] },
       // Chat 3 Phase 3 (Sports News); Chat 7 Phase 3 (Game Day); Chat 8 Phase 1 (Betting).
@@ -201,7 +204,11 @@ test.describe("navigation registry", () => {
     const unbuilt = NAV.flatMap((g) => g.pillars.filter((p) => !p.built).map((p) => p.href));
     const shown = builtGroups().flatMap((g) => g.pages.map((p) => p.href));
     expect(unbuilt.filter((h) => shown.includes(h))).toEqual([]);
-    expect(SYSTEM_PAGES.map((p) => p.href)).toEqual(["/settings/health", "/settings/sources", "/settings/feed", "/onboarding", "/design"]);
+    expect(SYSTEM_PAGES.map((p) => p.href)).toEqual([
+      "/settings/health", "/settings/sources", "/settings/feed",
+      "/settings/inbox", // Fit Lab 6.1 (db/096): the Shortcut's tokens; the Lookbook itself is a pillar (Dec 1)
+      "/onboarding", "/design",
+    ]);
   });
 
   test("/ is active only on itself", () => {

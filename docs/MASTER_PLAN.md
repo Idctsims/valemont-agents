@@ -438,7 +438,7 @@ In short: 7 → 8 → 9 → 10–12 → 6 (Lookbook) → 13.
 2. Pinterest: OAuth sync if approved, public board RSS fallback otherwise.
    - [ ] Your boards appear organized by board within one sync
 3. Uploads from the share sheet and camera roll, custom categories, auto-tagging.
-   - [ ] A photo shared from Instagram lands in the Lookbook tagged and categorized
+   - [ ] A screenshot or a shared image lands in the Lookbook. (Changed 2026-11-30, owner: Instagram shares a post link, not an image, and the installed PWA cannot be a share target on iOS; WebKit bug 194593. The path is the iOS Shortcut; `docs/fitlab_plan.md` H1.)
 4. Discovery feed (Unsplash and Pexels) with learning; Style DNA with fit and IG suggestions.
    - [ ] Style DNA summary updates after new saves
 

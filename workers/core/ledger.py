@@ -6404,3 +6404,95 @@ def parlay_hit_pushed(commitment_id: int, notification_id: int | None, *,
     """Records that a ticket's hit was pushed (append-only; once per ticket)."""
     with _brief_conn(conn) as c, c.transaction():
         c.execute(PARLAY_HIT_PUSHED_SQL, (commitment_id, notification_id))
+
+# ----------------------------------------------------------------- fit lab
+# Fit Lab Phase 6.1 (db/096; docs/fitlab_phase61.md). /api/inbox writes an
+# inbox_items row through inbox_receive() and, for an image, ONE job_queue row
+# `vision_detect` {item_id, image_url (a 1-hour signed Storage URL)}. The
+# worker reads the item, runs core/vision.py, and writes the extraction, its
+# items and the 'detected' event in ONE transaction. A failure writes a
+# 'failed' event with its reason and raises (the queue retries).
+
+VISION_DETECT_KIND: Final = "vision_detect"
+
+INBOX_ITEM_SQL: Final = """
+    SELECT id, kind, width, height, storage_path, is_test FROM inbox_items WHERE id = %(id)s
+"""
+EXTRACTION_FOR_ITEM_SQL: Final = "SELECT id FROM extractions WHERE inbox_item_id = %(id)s"
+EXTRACTION_INSERT_SQL: Final = """
+    INSERT INTO extractions (source, inbox_item_id, storage_path, label, width, height, schema, model,
+                             ai_usage_id, result, item_count)
+    VALUES (%(source)s, %(inbox_item_id)s, %(storage_path)s, %(label)s, %(width)s, %(height)s, %(schema)s,
+            %(model)s, %(ai_usage_id)s, %(result)s, %(item_count)s)
+    RETURNING id
+"""
+EXTRACTION_ITEM_INSERT_SQL: Final = """
+    INSERT INTO extraction_items (extraction_id, idx, kind, category, slot, slot_flagged, attributes,
+                                  brand_guess, confidence, x0, y0, x1, y1)
+    VALUES (%(extraction_id)s, %(idx)s, %(kind)s, %(category)s, %(slot)s, %(slot_flagged)s, %(attributes)s,
+            %(brand_guess)s, %(confidence)s, %(x0)s, %(y0)s, %(x1)s, %(y1)s)
+"""
+INBOX_EVENT_INSERT_SQL: Final = """
+    INSERT INTO inbox_item_events (item_id, status, reason, extraction_id)
+    VALUES (%(item_id)s, %(status)s, %(reason)s, %(extraction_id)s)
+"""
+
+
+@dataclass(frozen=True)
+class InboxItem:
+    id: int
+    kind: str
+    width: int | None
+    height: int | None
+    storage_path: str | None
+    is_test: bool
+
+
+def inbox_item(item_id: int, *, conn: psycopg.Connection | None = None) -> InboxItem | None:
+    with _brief_conn(conn) as c:
+        row = c.execute(INBOX_ITEM_SQL, {"id": item_id}).fetchone()
+    return None if row is None else InboxItem(int(row[0]), row[1], row[2], row[3], row[4], bool(row[5]))
+
+
+def extraction_for_item(item_id: int, *, conn: psycopg.Connection | None = None) -> int | None:
+    """The extraction already written for an inbox item (a retry after the write), else None."""
+    with _brief_conn(conn) as c:
+        row = c.execute(EXTRACTION_FOR_ITEM_SQL, {"id": item_id}).fetchone()
+    return None if row is None else int(row[0])
+
+
+def _item_row(extraction_id: int, item: Any) -> dict[str, Any]:
+    x0, y0, x1, y1 = item.box
+    return {"extraction_id": extraction_id, "idx": item.idx, "kind": item.kind, "category": item.category,
+            "slot": item.slot, "slot_flagged": item.slot_flagged, "attributes": Jsonb(item.attributes),
+            "brand_guess": item.brand_guess, "confidence": Jsonb(item.confidence),
+            "x0": x0, "y0": y0, "x1": x1, "y1": y1}
+
+
+def extraction_write(*, source: str, schema: str, model: str, result: Mapping[str, Any], items: Sequence[Any],
+                     width: int, height: int, ai_usage_id: int | None, inbox_item_id: int | None = None,
+                     storage_path: str | None = None, label: str | None = None,
+                     conn: psycopg.Connection | None = None) -> int:
+    """One vision result: the extraction, its items and, for an inbox item, the
+    'detected' event. One transaction; db/096 refuses a second extraction for an
+    item (UNIQUE) and forces path, size and is_test from it."""
+    with _brief_conn(conn) as c, c.transaction():
+        ext_id = int(c.execute(EXTRACTION_INSERT_SQL, {
+            "source": source, "inbox_item_id": inbox_item_id, "storage_path": storage_path, "label": label,
+            "width": width, "height": height, "schema": schema, "model": model, "ai_usage_id": ai_usage_id,
+            "result": Jsonb(dict(result)), "item_count": len(items)}).fetchone()[0])
+        if items:
+            with c.cursor() as cur:
+                cur.executemany(EXTRACTION_ITEM_INSERT_SQL, [_item_row(ext_id, i) for i in items])
+        if inbox_item_id is not None:
+            c.execute(INBOX_EVENT_INSERT_SQL, {"item_id": inbox_item_id, "status": "detected",
+                                               "reason": None, "extraction_id": ext_id})
+    return ext_id
+
+
+def inbox_item_failed(item_id: int, reason: str, *, conn: psycopg.Connection | None = None) -> None:
+    """A 'failed' event with its reason (append-only; a later success adds 'detected')."""
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(INBOX_EVENT_INSERT_SQL, {"item_id": item_id, "status": "failed",
+                                           "reason": (" ".join(reason.split()) or "unknown")[:500],
+                                           "extraction_id": None})

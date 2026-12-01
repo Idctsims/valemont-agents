@@ -147,6 +147,16 @@ test.describe("headers and crawlers", () => {
     }
   });
 
+  test("/api/inbox is token-gated, not login-redirected, and says nothing (db/096)", async ({ request }) => {
+    const attempts: Record<string, string>[] = [{}, { Authorization: "Bearer short" }, { Authorization: "wrong" }];
+    for (const headers of attempts) {
+      const res = await request.post("/api/inbox", { headers, data: { kind: "url", url: "https://example.com" }, maxRedirects: 0 });
+      expect(res.status()).toBe(401);
+      expect(await res.json()).toEqual({ error: "unauthorized" });
+      expect(res.headers()["cache-control"]).toBe("no-store");
+    }
+  });
+
   test("robots.txt allows only /privacy", async ({ request }) => {
     const body = await (await request.get("/robots.txt")).text();
     expect(body).toContain("Allow: /privacy");

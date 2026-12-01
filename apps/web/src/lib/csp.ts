@@ -8,9 +8,12 @@
 export function buildCsp(nonce: string, opts: { dev: boolean; https: boolean }): string {
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const connect = ["'self'"];
+  const img = ["'self'", "data:", "blob:", "https://image.tmdb.org", "https://a.espncdn.com"];
   if (supabase) {
     const origin = new URL(supabase).origin;
     connect.push(origin, origin.replace(/^http/, "ws"));
+    // Fit Lab's images: signed, short-lived links from the private fitlab bucket (db/096).
+    img.push(origin);
   }
   if (opts.dev) connect.push("ws:"); // dev-server hot reload
 
@@ -20,7 +23,7 @@ export function buildCsp(nonce: string, opts: { dev: boolean; https: boolean }):
     "style-src 'self' 'unsafe-inline'",
     // TMDB posters and provider logos (Screening Room, db/051), loaded direct;
     // ESPN team logos on /betting (owner, Nov 15: like the mock), loaded direct.
-    "img-src 'self' data: blob: https://image.tmdb.org https://a.espncdn.com",
+    `img-src ${img.join(" ")}`,
     "font-src 'self'",
     // The trailer embed on a title page, privacy-enhanced YouTube only.
     "frame-src https://www.youtube-nocookie.com",
