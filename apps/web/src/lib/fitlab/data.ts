@@ -19,6 +19,8 @@ export type TokenRow = { id: number; label: string; created_at: string; revoked_
 export type SendRow = {
   id: number;
   kind: "image" | "url" | "page";
+  /** Where it came from (db/097): the app's upload or the optional Shortcut. */
+  source: "app" | "shortcut";
   url: string | null;
   received_at: string;
   status: InboxStatus;
@@ -82,7 +84,7 @@ export async function recentSends(tests: boolean, limit = 20): Promise<SendRow[]
   const supabase = await createClient();
   const { data: items, error } = await supabase
     .from("inbox_items")
-    .select("id, kind, url, received_at")
+    .select("id, kind, source, url, received_at")
     .eq("is_test", tests)
     .order("received_at", { ascending: false })
     .limit(limit);

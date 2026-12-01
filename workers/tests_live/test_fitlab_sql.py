@@ -57,18 +57,23 @@ class FitlabSqlCase(RankSqlCase):
 class Bucket(FitlabSqlCase):
     """The dashboard-made bucket (owner, Nov 30), as db/096 asserts it: read over DATABASE_URL."""
 
-    def test_private_with_exactly_the_owner_read_policy(self) -> None:
+    def test_private_with_exactly_the_owner_policies(self) -> None:
+        """db/096: the owner read alone; from db/097, the owner read and the owner upload (uploads/ only)."""
         with _rolled_back() as conn:
             self.assertEqual(conn.execute("SELECT public FROM storage.buckets WHERE id = 'fitlab'").fetchone(), (False,))
             rows = conn.execute("""
-                SELECT policyname, cmd, roles::text, qual FROM pg_policies
+                SELECT policyname, cmd, roles::text, coalesce(qual, with_check) FROM pg_policies
                  WHERE schemaname = 'storage' AND tablename = 'objects'
-                   AND (coalesce(qual, '') || ' ' || coalesce(with_check, '')) LIKE '%''fitlab''%'""").fetchall()
-            self.assertEqual(len(rows), 1, rows)
-            name, cmd, roles, qual = rows[0]
-            self.assertTrue(name.startswith("fitlab owner read"), name)  # the dashboard appends a suffix
-            self.assertEqual((cmd, roles), ("SELECT", "{authenticated}"))
-            self.assertIn("is_owner()", qual)
+                   AND (coalesce(qual, '') || ' ' || coalesce(with_check, '')) LIKE '%''fitlab''%'
+                 ORDER BY cmd""").fetchall()
+            upload = conn.execute("SELECT to_regprocedure('public.inbox_upload(text, integer, integer, text, text)')").fetchone()[0]
+            self.assertEqual([r[1] for r in rows], ["INSERT", "SELECT"] if upload else ["SELECT"], rows)
+            for name, cmd, roles, cond in rows:  # the dashboard appends a suffix to each name
+                self.assertTrue(name.startswith("fitlab owner upload" if cmd == "INSERT" else "fitlab owner read"), name)
+                self.assertEqual(roles, "{authenticated}")
+                self.assertIn("is_owner()", cond)
+                if cmd == "INSERT":
+                    self.assertIn("'uploads/%'", cond)
 
 
 class Access(FitlabSqlCase):
@@ -167,6 +172,41 @@ class Inbox(FitlabSqlCase):
             ctx = conn.execute("SELECT ctx_fitlab()").fetchone()[0]
             self.assertEqual(set(ctx), {"about", "size_profile", "recent_inspo"})
             self.assertEqual(ledger.VISION_DETECT_KIND, "vision_detect")
+
+
+
+
+class AppUpload(FitlabSqlCase):
+    """db/097: the owner's in-app upload (6.1b)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        with _rolled_back() as conn:
+            if conn.execute("SELECT to_regprocedure('public.inbox_upload(text, integer, integer, text, text)')").fetchone()[0] is None:
+                raise unittest.SkipTest("db/097 not pasted")
+
+    def test_the_owner_uploads_and_one_job_is_queued(self) -> None:
+        with _rolled_back() as conn:
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+            path = f"uploads/{uuid.uuid4()}.jpg"
+            item_id = conn.execute("SELECT inbox_upload(%s, 724, 1568, %s)", (path, SIGNED)).fetchone()[0]
+            row = conn.execute("SELECT source, kind, token_id, is_test, storage_path FROM inbox_items WHERE id = %s",
+                               (item_id,)).fetchone()
+            self.assertEqual(row, ("app", "image", None, False, path))
+            jobs = conn.execute("SELECT payload FROM job_queue WHERE kind = 'vision_detect' AND (payload->>'item_id')::bigint = %s",
+                                (item_id,)).fetchall()
+            self.assertEqual([j[0]["image_url"] for j in jobs], [SIGNED])
+
+    def test_only_the_owner_and_never_anon(self) -> None:
+        with _rolled_back() as conn:
+            fn = "public.inbox_upload(text, integer, integer, text, text)"
+            self.assertFalse(conn.execute("SELECT has_function_privilege('anon', %s, 'EXECUTE')", (fn,)).fetchone()[0])
+            self.assertFalse(conn.execute("SELECT has_table_privilege('authenticated', 'public.inbox_items', 'INSERT')").fetchone()[0])
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(uuid.uuid4()),))
+            with self.assertRaises(psycopg.errors.RaiseException):
+                with conn.transaction():
+                    conn.execute("SELECT inbox_upload(%s, 10, 10, %s)", (f"uploads/{uuid.uuid4()}.jpg", SIGNED))
 
 
 if __name__ == "__main__":

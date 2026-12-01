@@ -6,6 +6,7 @@ import {
   boxEdits,
   extractionItemIds,
   hasOwner,
+  appUploadStatuses,
   inboxItemStatus,
   revokeInboxToken,
   signIn,
@@ -25,6 +26,10 @@ import {
 //      out its 3 minutes.
 //   2. The Inspo page shows a test extraction's items; a box nudge is stored.
 //   3. The size profile saves a test version.
+//   4. (6.1b, db/097) Add screenshots on the Inspo page: a real JPEG through the
+//      camera-roll input, resized and uploaded by the browser under
+//      uploads/test/, recorded, and detected by the worker (~$0.013). Needs the
+//      dashboard policy "fitlab owner upload" and db/097.
 //
 // Needs SUPABASE_INBOX_KEY in apps/web/.env.local (the route's own key), the
 // e2e marker, and the owner's credentials (Read-Host form, CLAUDE.md §6):
@@ -104,4 +109,27 @@ test("the size profile saves a new (test) version", async ({ page }, testInfo) =
   await page.getByTestId("profile-ft").fill("3");
   await page.getByTestId("profile-save").click();
   await expect(page.getByTestId("profile-error")).toContainText("height");
+});
+
+test("6.1b: a screenshot added on the Inspo page is uploaded, recorded and read", async ({ page, browser }, testInfo) => {
+  test.setTimeout(240_000);
+  const shot = await browser.newPage({ viewport: { width: 362, height: 784 } });
+  await shot.setContent(`<body style="margin:0;background:#d9d4c7;display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px">
+    <div style="width:90px;height:40px;background:#1b1b1b;border-radius:45px 45px 4px 4px"></div>
+    <div style="width:220px;height:260px;background:#6b5a3a;border-radius:12px"></div>
+    <div style="width:160px;height:260px;background:#33302c"></div>
+    <div style="width:200px;height:60px;background:#f2f0ea;border-radius:30px 30px 6px 6px"></div></body>`);
+  const jpeg = await shot.screenshot({ type: "jpeg", quality: 85 });
+  await shot.close();
+
+  await useE2eMarker(page.context(), testInfo.project.use.baseURL!);
+  await signIn(page, "/lookbook/inspo");
+  await page.goto("/lookbook/inspo");
+  const since = new Date().toISOString();
+  await page.getByTestId("upload-input").setInputFiles({ name: "outfit.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  await expect(page.getByTestId("upload-row")).toHaveAttribute("data-state", "queued", { timeout: 60_000 });
+
+  // This upload's own row (a test app upload after `since`), read by the worker.
+  await expect.poll(async () => (await appUploadStatuses(since)).join(","), { timeout: 180_000, intervals: [5_000] })
+    .toBe("detected");
 });

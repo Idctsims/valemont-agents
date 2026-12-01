@@ -123,6 +123,18 @@ pick.
       No Sonnet/Haiku comparison is run, and no `docs/fitlab_h4.md` is
       written. The budget guard's 80% downgrade still applies (calls are
       non-critical).
+21. **Screenshots in the app are the main way in (owner, 2026-12-01).**
+    - The owner works from screenshots (Pinterest ones included) and doesn't
+      share through the share sheet. Phase 6.1b adds "Add screenshots" on
+      Inspo (`docs/fitlab_phase61.md` §9; db/097, reserved on main
+      `2e8dd74`).
+    - The Shortcut stays as an optional extra: kept, never required.
+    - Links come in Phase 6.2. A blocked site (SSENSE, Farfetch, Depop,
+      Grailed, ASOS) can't be read from the server, and nothing can run
+      Safari's capture on the owner's behalf.
+    - So 6.2 also reads a product-page screenshot (image, name, price,
+      size), which works on every site.
+    - Pinterest board sync stays in the Chat 6 plan for later, unchanged.
 
 Where it sits: both features fold into Chat 6 (the Lookbook and the vision
 service). The sequence stands (owner, Nov 2): 8 → 9 → 10–12 → 6 → 13. This
