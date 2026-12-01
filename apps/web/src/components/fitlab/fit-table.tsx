@@ -7,7 +7,8 @@ import type { BoardPiece } from "@/lib/fitlab/fits";
 // wraps it with the interaction, the gallery shows it as it is.
 
 export const BG_CLASS: Record<Background, string> = {
-  "surface-2": "bg-surface-2",
+  // The redesign: "Linen" is the mock's linen table (--vm-linen; the stored key stays surface-2).
+  "surface-2": "bg-linen",
   surface: "bg-surface",
   "surface-3": "bg-surface-3",
   bg: "bg-bg",
@@ -64,9 +65,9 @@ export function FitTable({ layout, pieces, background, className = "" }: {
 }) {
   const byId = new Map(pieces.map((p) => [p.id, p]));
   return (
-    <div data-testid="fit-table" className={`relative aspect-4/5 w-full overflow-hidden rounded-card ${BG_CLASS[background]} ${className}`}>
+    <div data-testid="fit-table" className={`relative aspect-4/5 w-full overflow-hidden rounded-inner ${BG_CLASS[background]} ${className}`}>
       {layout.map((p, i) => (
-        <div key={`${p.piece_id}-${i}`} className="absolute" style={placedStyle(p)}>
+        <div key={`${p.piece_id}-${i}`} className="drop-piece absolute" style={placedStyle(p)}>
           <PieceArt piece={byId.get(p.piece_id)} cutout={p.cutout} />
         </div>
       ))}

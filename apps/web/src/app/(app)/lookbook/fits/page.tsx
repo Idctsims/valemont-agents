@@ -4,9 +4,10 @@ import Link from "next/link";
 import { FitTable } from "@/components/fitlab/fit-table";
 import { money } from "@/components/fitlab/piece-image";
 import { button, chip } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
+import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { SEASONS } from "@/lib/fitlab/board";
+import { latestVerdicts } from "@/lib/fitlab/colour-checks";
 import { fitList } from "@/lib/fitlab/fits";
 import { showTests } from "@/lib/fitlab/marker";
 
@@ -17,6 +18,10 @@ export const metadata: Metadata = { title: "Fits" };
 
 type Search = { tag?: string; season?: string; archived?: string };
 
+// The colour check's verdict on each card (the redesign), as the colour panel shows it.
+const VERDICT_TEXT = { works: "Works", close: "Close", clashes: "Clashes" } as const;
+const VERDICT_TONE = { works: "bg-accent text-on-accent", close: "bg-tape text-on-tape", clashes: "bg-danger text-bg" } as const;
+
 function href(cur: Search, patch: Partial<Search>): string {
   const q = new URLSearchParams(Object.entries({ ...cur, ...patch }).filter(([, v]) => v) as [string, string][]).toString();
   return q ? `/lookbook/fits?${q}` : "/lookbook/fits";
@@ -26,7 +31,9 @@ export default async function FitsPage({ searchParams }: PageProps<"/lookbook/fi
   await requireOwner();
   const sp = (await searchParams) as Search;
   const cur: Search = { tag: sp.tag, season: sp.season, archived: sp.archived };
-  const { fits, pieces } = await fitList(await showTests());
+  const tests = await showTests();
+  const { fits, pieces } = await fitList(tests);
+  const verdicts = await latestVerdicts(fits.map((f) => ({ id: f.id, version: f.latest.version })), tests);
   const tags = [...new Set(fits.flatMap((f) => f.occasion))].sort();
   const shown = fits.filter((f) => (cur.archived === "1" ? f.archived : !f.archived)
     && (!cur.tag || f.occasion.includes(cur.tag))
@@ -34,11 +41,9 @@ export default async function FitsPage({ searchParams }: PageProps<"/lookbook/fi
 
   return (
     <>
-      <PageHeader label="Lookbook" title="Fits" summary="Outfits laid out from your Rack. Every save keeps the last version.">
-        <div className="mt-6">
-          <Link href="/lookbook/fits/new" data-testid="fit-new" className={button.primary}>New fit</Link>
-        </div>
-      </PageHeader>
+      <LookbookHeader title="Fits" summary="Outfits laid out from your Rack. Every save keeps the last version.">
+        <Link href="/lookbook/fits/new" data-testid="fit-new" className={button.primary}>New fit</Link>
+      </LookbookHeader>
       {fits.length > 0 && (
         <nav aria-label="Filters" className="mb-6 flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
@@ -66,10 +71,15 @@ export default async function FitsPage({ searchParams }: PageProps<"/lookbook/fi
             <li key={f.id} className="min-w-0">
               <Link href={`/lookbook/fits/${f.id}`} data-testid="fit-card" className="flex flex-col gap-2">
                 <FitTable layout={f.latest.layout} pieces={pieces} background={f.latest.background} />
-                <span className="truncate text-sm text-text">{f.name}</span>
+                <span className="mt-1 truncate font-display text-xl leading-tight text-text">{f.name}</span>
                 <span className="truncate font-mono text-xs tabular-nums text-text-muted">
                   {[money(f.latest.total, f.latest.currency), f.occasion.join(", ")].filter(Boolean).join("  ") || `Version ${f.latest.version}`}
                 </span>
+                {verdicts.has(f.id) && (
+                  <span data-testid="fit-verdict" className={`self-start rounded-pill px-2.5 py-0.5 font-mono text-xs ${VERDICT_TONE[verdicts.get(f.id)!]}`}>
+                    {VERDICT_TEXT[verdicts.get(f.id)!]}
+                  </span>
+                )}
               </Link>
             </li>
           ))}

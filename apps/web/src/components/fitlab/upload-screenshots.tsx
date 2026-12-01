@@ -118,7 +118,7 @@ export function UploadScreenshots() {
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); upload(Array.from(e.dataTransfer.files)); }}
-      className={`mb-8 rounded-card border bg-surface p-5 sm:p-6 ${over ? "border-accent" : "border-border"}`}
+      className={`mb-8 rounded-inner border-2 border-dashed p-5 sm:p-6 ${over ? "border-accent-ink bg-surface" : "border-border"}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -127,7 +127,7 @@ export function UploadScreenshots() {
           <label className="tap mt-2 inline-flex items-center gap-2 text-sm text-text">
             <input type="checkbox" data-testid="upload-as-reference" checked={asReference}
                    onChange={(e) => setAsReference(e.target.checked)} className="size-5 accent-accent" />
-            These are style references (looks I want to wear)
+            These are looks I want to wear (style references)
           </label>
         </div>
         <button type="button" data-testid="upload-pick" className={button.primary} disabled={busy} onClick={() => input.current?.click()}>

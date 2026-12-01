@@ -75,10 +75,23 @@ const bettingPairs = [
   ["text-muted", "pick", 4.5],
 ];
 
+// The Lookbook's palette (.fitlab-theme), merged over its theme: betting's set
+// (the accent is a fill there too), plus the tape measure's label on its yellow.
+function fitlabBlock(theme) {
+  const re = new RegExp(`\\[data-theme="${theme}"\\]:has\\(\\.fitlab-theme\\)\\s*\\{([^}]*)\\}`);
+  const m = css.match(re);
+  if (!m) throw new Error(`no [data-theme="${theme}"]:has(.fitlab-theme) block in tokens.css`);
+  const vars = { ...block(theme) };
+  for (const [, name, hex] of m[1].matchAll(/--vm-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) vars[name] = hex;
+  return vars;
+}
+const fitlabPairs = [...bettingPairs, ["on-tape", "tape", 4.5], ["text", "linen", 4.5], ["text-muted", "linen", 4.5]];
+
 let failed = 0;
 const themes = [
   ...["night", "day"].map((t) => ({ theme: t.toUpperCase(), v: block(t), set: pairs })),
   ...["night", "day"].map((t) => ({ theme: `BETTING ${t.toUpperCase()}`, v: bettingBlock(t), set: bettingPairs })),
+  ...["night", "day"].map((t) => ({ theme: `FITLAB ${t.toUpperCase()}`, v: fitlabBlock(t), set: fitlabPairs })),
 ];
 for (const { theme, v, set } of themes) {
   console.log(`\n${theme}`);
@@ -93,16 +106,16 @@ for (const { theme, v, set } of themes) {
   }
 }
 
-// No betting file uses the fill accent as text (text-accent, not text-accent-ink).
+// No betting or Lookbook file uses the fill accent as text (text-accent, not text-accent-ink).
 {
   const { readdirSync, statSync } = await import("node:fs");
   const { join } = await import("node:path");
-  const roots = ["../src/components/betting", "../src/app/(app)/betting"].map((r) => fileURLToPath(new URL(r, import.meta.url)));
+  const roots = ["../src/components/betting", "../src/app/(app)/betting", "../src/components/fitlab", "../src/app/(app)/lookbook"].map((r) => fileURLToPath(new URL(r, import.meta.url)));
   const files = [];
   const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(n)) files.push(p); } };
   for (const r of roots) walk(r);
   const bad = files.filter((f) => /\btext-accent(?![-\w])/.test(readFileSync(f, "utf8")));
-  console.log(`\nBETTING FILES: ${bad.length === 0 ? "no text-accent" : "text-accent in " + bad.join(", ")}`);
+  console.log(`\nBETTING AND LOOKBOOK FILES: ${bad.length === 0 ? "no text-accent" : "text-accent in " + bad.join(", ")}`);
   if (bad.length) failed += bad.length;
 }
 

@@ -7,7 +7,7 @@ import { addTestExtraction, addTestStyleDna, hasOwner, signIn, useE2eMarker } fr
 // TEST rows only (the e2e marker). The reference is add_test_extraction's
 // outfit: a chore coat (outer), a pleated trouser (bottom) and a floor lamp.
 // Test Rack pieces come from e2e/fitlab-rack.spec.ts; with none, every row
-// says "Nothing in your Rack for this".
+// says "Nothing on your Rack for this".
 //   pnpm test:e2e e2e/fitlab-style.spec.ts --project=phone --output=test-results/fitlab-style
 
 test.skip(!hasOwner, "set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD to run");
@@ -30,7 +30,7 @@ test("build a fit from a reference: worn items only, Rack first, rows editable, 
   for (const i of [0, 1]) {
     const row = rows.nth(i);
     if ((await row.getAttribute("data-piece")) === "") {
-      await expect(row.getByText("Nothing in your Rack for this")).toBeVisible();
+      await expect(row.getByText("Nothing on your Rack for this")).toBeVisible();
     } else {
       // Leave it out, then put it back: each edit is saved and survives a reload.
       await row.getByTestId("build-exclude").click();
@@ -117,7 +117,7 @@ test("Style DNA shows its summary and palette, and Ask Wags opens on Fit Lab", a
   await expect(page.getByTestId("style-summary")).toContainText("earth tones");
   await expect(page.getByTestId("style-palette").locator("li")).toHaveCount(3);
   await page.goto("/lookbook/rack");
-  await expect(page.getByTestId("style-card")).toBeVisible();
+  await expect(page.getByTestId("style-strip")).toBeVisible();
 
   await page.goto("/lookbook/style");
   await page.getByTestId("fitlab-ask-wags").click();

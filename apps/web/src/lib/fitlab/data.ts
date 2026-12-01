@@ -28,7 +28,11 @@ export type SendRow = {
   extraction_id: number | null;
 };
 
-export type ExtractionSummary = { id: number; created_at: string; item_count: number; categories: string[]; source: string };
+export type ExtractionSummary = {
+  id: number; created_at: string; item_count: number; categories: string[]; source: string;
+  /** The redesign's thumbnail: a 10-minute signed link, or null (a local or unstored image). */
+  imageUrl: string | null; width: number; height: number;
+};
 
 export type ExtractionItem = {
   id: number;
@@ -128,18 +132,27 @@ export async function recentExtractions(tests: boolean, limit = 30): Promise<Ext
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("extractions")
-    .select("id, created_at, item_count, source, extraction_items(category)")
+    .select("id, created_at, item_count, source, storage_path, width, height, extraction_items(category)")
     .eq("is_test", tests)
     .eq("schema", "scene_items")
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`extractions: ${error.message}`);
+  const paths = [...new Set((data ?? []).map((r) => r.storage_path).filter((x): x is string => !!x))];
+  const signed = new Map<string, string>();
+  if (paths.length) {
+    const { data: urls } = await supabase.storage.from("fitlab").createSignedUrls(paths, 10 * 60);
+    for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
+  }
   return (data ?? []).map((r) => ({
     id: r.id,
     created_at: r.created_at,
     item_count: r.item_count,
     source: r.source,
     categories: [...new Set((r.extraction_items ?? []).map((i: { category: string }) => i.category))],
+    imageUrl: r.storage_path ? signed.get(r.storage_path) ?? null : null,
+    width: r.width,
+    height: r.height,
   }));
 }
 

@@ -155,7 +155,7 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
       <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
         <div ref={table} data-testid="fit-board" onPointerMove={move} onPointerUp={() => (drag.current = null)}
              onPointerCancel={() => (drag.current = null)}
-             className={`relative mx-auto aspect-4/5 w-full max-w-xl touch-none overflow-hidden rounded-card ${BG_CLASS[background]}`}
+             className={`relative mx-auto aspect-4/5 w-full max-w-xl touch-none overflow-hidden rounded-inner ${BG_CLASS[background]}`}
              style={{ maxWidth: "min(36rem, calc(62svh * 4 / 5))" }}>
           {layout.length === 0 && (
             <p className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm text-text-muted">
@@ -168,7 +168,7 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
               <button key={`${p.piece_id}-${i}`} type="button" data-testid="fit-piece" aria-pressed={sel === i}
                       aria-label={`${piece?.title ?? piece?.category ?? "Piece"}: drag to move, arrow keys to nudge`}
                       onPointerDown={(e) => down(e, i)} onKeyDown={(e) => key(e, i)} onFocus={() => setSel(i)}
-                      className={`absolute cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-accent ${sel === i ? "outline-2 outline-accent outline-dashed" : ""}`}
+                      className={`drop-piece absolute cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-accent ${sel === i ? "outline-2 outline-accent outline-dashed" : ""}`}
                       style={placedStyle(p)}>
                 <PieceArt piece={piece} cutout={p.cutout} />
               </button>

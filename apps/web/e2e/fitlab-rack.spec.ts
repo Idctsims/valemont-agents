@@ -18,6 +18,7 @@ test("a DXL link is read, saved as a piece, and its page shows its sizes", async
   await useE2eMarker(page.context(), testInfo.project.use.baseURL!);
   await signIn(page, "/lookbook/rack");
   await page.goto("/lookbook/rack");
+  if (await page.getByTestId("rack-add-open").count()) await page.getByTestId("rack-add-open").click();
   await page.getByTestId("rack-url").fill(DXL);
   await page.getByTestId("rack-read").click();
   const preview = page.getByTestId("rack-preview");

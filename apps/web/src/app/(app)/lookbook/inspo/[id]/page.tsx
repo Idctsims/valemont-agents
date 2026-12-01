@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { InspoViewer } from "@/components/fitlab/inspo-viewer";
 import { ReferenceActions } from "@/components/fitlab/reference-toggle";
-import { PageHeader } from "@/components/ui/page-header";
+import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { buildableItems } from "@/lib/fitlab/build";
 import { referenceState } from "@/lib/fitlab/builds";
@@ -28,8 +28,7 @@ export default async function InspoDetailPage({ params }: PageProps<"/lookbook/i
   });
   return (
     <>
-      <PageHeader
-        label="Inspo"
+      <LookbookHeader
         title={detail.items.length === 1 ? "1 item found" : `${detail.items.length} items found`}
         summary={`Shared ${when}. Tap a box or a chip to see what was read from it.`}
       />
@@ -37,7 +36,7 @@ export default async function InspoDetailPage({ params }: PageProps<"/lookbook/i
                         buildable={buildableItems(detail.items).length} />
       <InspoViewer detail={detail} />
       <p className="mt-10">
-        <Link href="/lookbook/inspo" className="tap inline-flex items-center text-sm text-accent underline underline-offset-4">
+        <Link href="/lookbook/inspo" className="tap inline-flex items-center text-sm text-accent-ink underline underline-offset-4">
           All Inspo
         </Link>
       </p>

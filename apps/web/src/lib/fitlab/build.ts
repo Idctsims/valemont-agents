@@ -26,7 +26,7 @@ export type BuildRow = { itemId: number; pieceId: number | null; alternates: num
 export type Choice = { id: number; item_id: number; piece_id: number | null; excluded: boolean };
 export type Effective = { itemId: number; pieceId: number | null; excluded: boolean };
 
-export const NOTHING = "Nothing in your Rack for this";
+export const NOTHING = "Nothing on your Rack for this";
 const REASON_MAX = 200;
 
 /** The worn items with a slot, in slot order (head to accessories), then as detected. */

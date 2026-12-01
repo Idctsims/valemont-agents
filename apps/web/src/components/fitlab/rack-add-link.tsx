@@ -38,6 +38,8 @@ export function RackAddLink({ initialUrl = "", forBuild = null }: { initialUrl?:
   const [kind, setKind] = useState<Kind>(forBuild?.kind ?? "clothing");
   const [category, setCategory] = useState(forBuild?.category ?? "");
   const [status, setStatus] = useState<"want" | "owned">("want");
+  // The redesign: the form opens on a tap, or already open with a link handed over.
+  const [open, setOpen] = useState(!!initialUrl || !!forBuild);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
@@ -71,14 +73,22 @@ export function RackAddLink({ initialUrl = "", forBuild = null }: { initialUrl?:
   }
 
   const p = preview?.kind === "product" ? preview : null;
+  if (!open) {
+    return (
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <button type="button" data-testid="rack-add-open" className={button.primary} onClick={() => setOpen(true)}>Add a link</button>
+        <span className="text-sm text-text-muted">A product page or a Pinterest pin.</span>
+      </div>
+    );
+  }
   return (
-    <section data-testid="rack-add-link" aria-busy={busy} className="mb-8 rounded-card border border-border bg-surface p-5 sm:p-6">
+    <section data-testid="rack-add-link" aria-busy={busy} className="mb-8 rounded-inner border border-border bg-surface p-5 sm:p-6">
       <h2 className="font-display text-2xl text-text">Add a link</h2>
       <p className="mt-1 text-sm text-text-muted">A product page, or a Pinterest pin. For a site that blocks this, add a screenshot in Inspo instead.</p>
       {forBuild && (
         <p data-testid="rack-for-build" className="mt-2 text-sm text-text">
           This goes back to your build as the {forBuild.category} ({SLOT_LABEL[forBuild.slot]}).{" "}
-          <Link href={`/lookbook/build/${forBuild.build}`} className="text-accent underline underline-offset-4">Back to the build</Link>
+          <Link href={`/lookbook/build/${forBuild.build}`} className="text-accent-ink underline underline-offset-4">Back to the build</Link>
         </p>
       )}
       <form onSubmit={read} className="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -95,7 +105,7 @@ export function RackAddLink({ initialUrl = "", forBuild = null }: { initialUrl?:
       {preview?.kind === "inspo" && (
         <p data-testid="rack-pin-added" className="mt-4 text-sm text-text">
           Added the pin to Inspo; its items show there within a minute.{" "}
-          <Link href="/lookbook/inspo" className="text-accent underline underline-offset-4">Open Inspo</Link>
+          <Link href="/lookbook/inspo" className="text-accent-ink underline underline-offset-4">Open Inspo</Link>
         </p>
       )}
 

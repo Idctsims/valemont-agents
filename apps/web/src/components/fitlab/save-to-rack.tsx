@@ -50,7 +50,7 @@ export function SaveToRack({ item, page, onlyWorn }: { item: ExtractionItem; pag
   if (saved) {
     return (
       <p data-testid="rack-saved" className="text-sm text-text">
-        On your Rack. <Link href={`/lookbook/rack/${saved}`} className="text-accent underline underline-offset-4">Open it</Link>
+        On your Rack. <Link href={`/lookbook/rack/${saved}`} className="text-accent-ink underline underline-offset-4">Open it</Link>
       </p>
     );
   }

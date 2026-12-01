@@ -8,7 +8,7 @@ import { FitControls } from "@/components/fitlab/fit-controls";
 import { FitTable } from "@/components/fitlab/fit-table";
 import { money } from "@/components/fitlab/piece-image";
 import { button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
+import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { latestColourCheck } from "@/lib/fitlab/colour-checks";
 import { fitDetail } from "@/lib/fitlab/fits";
@@ -39,20 +39,20 @@ export default async function FitPage({ params, searchParams }: PageProps<"/look
 
   return (
     <>
-      <PageHeader label="Fits" title={d.fit.name}
-                  summary={[d.fit.occasion.join(", "), d.fit.season.join(", "), d.fit.archived ? "archived" : null].filter(Boolean).join(". ") || undefined}>
-        <div className="mt-6 flex flex-wrap items-start gap-2">
+      <LookbookHeader title={d.fit.name}
+                  summary={[d.fit.occasion.join(", "), d.fit.season.join(", "), `version ${d.shown.version} of ${d.versions[0].version}`, d.fit.archived ? "archived" : null].filter(Boolean).join(" · ")}>
+        <div className="flex flex-wrap items-center gap-2">
           {latest && <Link href={`/lookbook/fits/${id}/edit`} data-testid="fit-edit" className={button.primary}>Edit</Link>}
           <AskWagsFit label={d.fit.name} slug={String(id)} />
           <FitControls fitId={id} name={d.fit.name} archived={d.fit.archived} layout={d.shown.layout} pieces={d.pieces} background={d.shown.background} />
         </div>
-      </PageHeader>
+      </LookbookHeader>
 
       <div className="flex flex-col gap-8 lg:flex-row">
         <div className="w-full lg:max-w-xl lg:shrink-0">
           {!latest && (
             <p className="mb-3 text-sm text-text-muted">
-              Version {d.shown.version} of {d.versions[0].version}. <Link href={`/lookbook/fits/${id}`} className="text-accent underline">See the latest</Link>
+              Version {d.shown.version} of {d.versions[0].version}. <Link href={`/lookbook/fits/${id}`} className="text-accent-ink underline">See the latest</Link>
             </p>
           )}
           <FitTable layout={d.shown.layout} pieces={d.pieces} background={d.shown.background} />
@@ -88,7 +88,7 @@ export default async function FitPage({ params, searchParams }: PageProps<"/look
                   <Link href={x.version === d.versions[0].version ? `/lookbook/fits/${id}` : `/lookbook/fits/${id}?v=${x.version}`}
                         aria-current={x.version === d.shown.version ? "page" : undefined}
                         className="flex justify-between gap-3 py-3 text-sm">
-                    <span className={x.version === d.shown.version ? "text-accent" : "text-text"}>Version {x.version}</span>
+                    <span className={x.version === d.shown.version ? "text-accent-ink" : "text-text"}>Version {x.version}</span>
                     <span className="font-mono text-xs text-text-muted">{when(x.created_at)}</span>
                   </Link>
                 </li>

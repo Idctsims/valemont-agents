@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { FitBoard } from "@/components/fitlab/fit-board";
-import { PageHeader } from "@/components/ui/page-header";
+import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { boardStartFromBuild } from "@/lib/fitlab/builds";
 import { boardPalette } from "@/lib/fitlab/fits";
@@ -21,7 +21,7 @@ export default async function NewFitPage({ searchParams }: PageProps<"/lookbook/
   ]);
   return (
     <>
-      <PageHeader label="Fits" title="New fit" summary="Lay pieces from your Rack on the table, then save." />
+      <LookbookHeader title="New fit" summary="Lay pieces from your Rack on the table, then save." />
       <FitBoard palette={palette} start={start} />
     </>
   );
