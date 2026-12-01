@@ -47,12 +47,19 @@ bucket and its policy were made in the dashboard (owner, Nov 30).
     - a local production build;
     - the logged-out smoke spec, 33 passed (`/api/inbox` 401, not
       login-redirected).
+- **db/096 applied 2026-12-01 01:13:21 UTC** (the second paste; the first
+  refused cleanly because the storage policy was not yet saved).
+  - Verified via db_inspect; recorded in CLAUDE.md on main.
+  - `tests_live.test_fitlab_sql` on production: **7/7**.
+  - The metered gate (main merged in, `ecabe81`): **576 tests, 4 failures,
+    0 errors, 0 skipped; ~3.78 MB; 1,727 s.**
+  - All 4 failures are the quarantine guard's whole-table count racing the
+    production parlay agents (the flake open PR #160 fixes): none is a Fit
+    Lab test, and the 4 by name pass 4/4.
 - **Not run (pending):**
   - the owner specs `e2e/fitlab-inbox.spec.ts` and
-    `e2e/screens-fitlab-61.spec.ts` (they need db/096 and
-    `SUPABASE_INBOX_KEY`);
+    `e2e/screens-fitlab-61.spec.ts` (they need `SUPABASE_INBOX_KEY`);
   - a real Claude call;
-  - the full metered `tests_live -v` on production;
   - the Shortcuts on the iPhone.
 Written 2026-11-30 on branch `chat6-fitlab`. The parent plan is
 `docs/fitlab_plan.md`: its §0 holds the owner's binding answers, and its §6
