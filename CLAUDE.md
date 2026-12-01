@@ -1598,8 +1598,29 @@ absent row as "I never looked."
   - **`db/098_fitlab_pieces.sql` applied 2026-12-01 06:54:37 UTC** (`migration_log`; the first paste, by the owner; the log row exists only if the self-test passed). Fit Lab 6.2, pieces and the Rack (`docs/fitlab_phase62.md`), branch `fitlab-62`: `pieces` (slot NOT NULL; only status, slot, category, title, brand, color, notes change; never deleted), `piece_images` and `piece_snapshots` (append-only), `piece_save()` (SECURITY DEFINER, the signed-in owner only, never anon; one transaction). Storage only read: before the paste the owner saved `fitlab owner pieces 1dyg7h8_0` (INSERT, authenticated, `bucket_id = 'fitlab' AND is_owner() AND name LIKE 'pieces/%'`). Before handover: scratch PG 17 at db/097 with the three policies stubbed: passes, and on a re-paste; 25/25 cases as expected; 7 INSERT tuples; `tests_live.test_fitlab_sql` 11/11. **Verified via db_inspect the same session (~07:00 UTC):** (a) the log row; (b) exactly three storage policies reference `fitlab`, as written; (c) the three tables RLS on, policies 2/1/1, anon no SELECT, authenticated no INSERT, readonly SELECT, triggers 2/3/3; (d) authenticated may UPDATE only brand, category, color, notes, slot, status, title on `pieces`; (e) `piece_save`, `pieces_guard`, `piece_children_stamp` bodies identical (md5) to the scratch copy's; `piece_save` definer, anon no, authenticated yes; (f) 0 rows. **`tests_live.test_fitlab_sql` on production 11/11** (rolled back; 0 pieces after).
   - **Was reserved for this (owner, 2026-12-01).** Checked before reserving: no open PR, remote branch or worktree held a `db/` file past `db/097`. The M5 Dec 3 drop (`docs/research/m5_dec3_plan.md`) is not written; it takes the next free number when written: `db/099` as of this reservation.
     - Next new file: `db/099` (superseded below).
-  - **`db/099` RESERVED for Fit Lab 6.3 and 6.4, the board, Fits and the finder (owner, 2026-12-01).** Checked before reserving: no open PR, remote branch or worktree held a `db/` file past `db/098`. The M5 Dec 3 drop is not written; it takes the next free number when written: `db/100` as of this reservation.
-    - Next new file: `db/100`.
+  - **`db/099_fitlab_fits_finder.sql` applied 2026-12-01 07:22:20 UTC** (`migration_log`; the first paste, by the owner; the log row exists only if the self-test passed). Fit Lab 6.3 and 6.4 (owner, Dec 1: "go ahead and knock out 6.3 and 6.4"; `docs/fitlab_phase63_64.md`), branch `fitlab-63-64` (PR #167), not merged.
+    - **What it adds:**
+      - `fits`: name, occasion and season tags; archived, never deleted.
+      - `fit_versions` (append-only, numbered by trigger): the layout, with each piece's slot taken from the piece (§0.14a), the total when every piece has a price in one currency, and the size profile in force.
+      - `piece_cutouts` (append-only, under `pieces/`).
+      - `serp_calls` (append-only, TRUNCATE-guarded): the SerpApi guard's record.
+      - `finder_searches` (append-only, the 30-day cache).
+      - `fit_save()`: SECURITY DEFINER, the signed-in owner only, never anon.
+    - **Storage:** read only. Section 0 asserts the same three dashboard policies as db/098; no new one.
+    - **Before handover:** on a scratch PG 17 at db/098 with the three policies stubbed, it passes, and on a re-paste; 23/23 cases as expected; 13 INSERT tuples checked; `tests_live.test_fitlab_sql` 13/13.
+
+    **Verified via db_inspect the same session (~07:30 UTC):**
+    - (a) The log row.
+    - (b) The 5 tables:
+      - RLS on; policies 2/1/2/2/2 (fits, fit_versions, piece_cutouts, serp_calls, finder_searches);
+      - enabled triggers 2/3/3/3/3;
+      - anon no SELECT; readonly SELECT; DELETE for nobody;
+      - authenticated INSERT only on piece_cutouts, serp_calls and finder_searches, and UPDATE only name, occasion, season and archived on `fits`.
+    - (c) The four function bodies identical (md5 of `prosrc`, CRs removed) to the file's (`fit_save` `eb7f0ea5…`, `fits_guard` `76d7a169…`, `fit_versions_stamp` `8e7293d4…`, `fitlab_child_stamp` `6c9b8d8f…`).
+    - (d) `fit_save`: definer; anon no, authenticated yes.
+    - (e) Exactly 3 storage policies reference `fitlab`; 0 rows in all five tables.
+    - **`tests_live.test_fitlab_sql` on production: 13/13, 0 skipped** (rolled back; 0 rows in all five tables after).
+    - Next new file: `db/100` (M5's Dec 3 drop takes it when written, unless another lands first).
   - **Rule (owner, 2026-10-12): the migration record updates in the same session a migration is verified, never deferred to a merge.** Record `applied_at` from `migration_log` and the verification, and move "Next new file" here and in MASTER_PLAN §"Migration numbering", in their own commit.
 - **Known intermittent `tests_live` skip (identified 2026-10-12):** `test_system_jobs_sql.SystemJobsSql.test_claim_retry_and_finish` skips with "another poller claimed the test job first" when the production worker's 10 s `job_queue` poller claims the test's `noop` job first (observed 2 of 60 isolated runs). By design (skip, not fail); not a broken invariant. Two sibling tests in the same file skip the same way ("another poller claimed/failed the test job first"). Since 2026-10-13 `tests_live` runs with `-v`, so a skip is named, not assumed.
   - **2026-10-13, cleared (owner):** a quiet Phase 3 run reported "314 tests, OK (skipped=1)" with no name. The full verbose rerun had **0 skips** (314 OK, 593 s). The owner's judgment: the plausible cause is this documented poller race, since every migration-gated skip cannot fire (all applied). One alternative was not ruled out: a class whose own `setUpClass` hits a transient "database unreachable" is also reported as one skip.
