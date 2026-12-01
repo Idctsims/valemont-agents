@@ -155,6 +155,22 @@ pick.
       can't be read.
     - Lens gets the item's crop only, on a 5-minute signed link.
     - `docs/fitlab_phase63_64.md` holds the build record.
+    - Merged and deployed Dec 1 (PR #167, merge `25cfa07`, 07:27:25 UTC;
+      db/099 applied). Open until the owner ticks that file's §6.
+24. **Phase 6.5 reshaped and approved (owner, 2026-12-01; "build it").**
+    - The designer becomes: build a fit from a reference image (Rack pieces
+      in the same slot first, owned before want; the finder on a tap), a
+      stylist's colour check on any fit, and Style DNA. Follow-up questions
+      go to the existing Wags (approach C; no Fit Lab chat).
+    - **§0.14b is retired:** no required proportion-and-length critique.
+      Height stays in the size profile.
+    - References are uploaded in the app; the `
+efs` folder (§0.2) is
+      retired.
+    - The colour check reads the board's image from the web (the one
+      exception to §0.16 Q2), sent inline and never stored.
+    - Style DNA rebuilds 20 minutes after a change, at most 4 a Chicago day.
+    - db/100; `docs/fitlab_phase65.md` holds the design and build record.
 
 Where it sits: both features fold into Chat 6 (the Lookbook and the vision
 service). The sequence stands (owner, Nov 2): 8 → 9 → 10–12 → 6 → 13. This
@@ -629,14 +645,9 @@ Keys: a SerpApi account and key, with a walkthrough.
 - [ ] The SERP guard refuses at the floor (tested) and reads the
       provider's own count
 
-**6.5 Style DNA and the designer.**
-- [ ] Style DNA is seeded from the reference images and updates after new
-      saves (Chat 6 item 4)
-- [ ] The designer builds a fit around one piece from pieces in size only,
-      and critiques a fit honestly
-- [ ] Every critique has its proportion-and-length section, read against
-      the size profile's frame (§0.14b); one missing it is refused (tested)
-- [ ] A month's projection from real `ai_usage` is inside budget
+**6.5 Build from a reference, the colour check, Style DNA** (reshaped by
+the owner, Dec 1: §0 item 24). Its done-when is `docs/fitlab_phase65.md` §9,
+which replaces the designer and critique lines that stood here.
 
 **6.6 Lookbook proper, and Watch.**
 Keys: Pinterest (if approved), Unsplash, Pexels.

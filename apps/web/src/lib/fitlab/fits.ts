@@ -15,6 +15,9 @@ export type BoardPiece = {
   category: string;
   slot: string;
   status: string;
+  /** 6.5: the colour check and the build read these. */
+  color: string | null;
+  brand: string | null;
   price: number | null;
   currency: string | null;
   image: PieceImage | null;
@@ -56,7 +59,8 @@ async function withCutouts(cards: Awaited<ReturnType<typeof rackPieces>>, tests:
     for (const s of urls ?? []) if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
   }
   return cards.map((c) => ({
-    id: c.id, title: c.title, category: c.category, slot: c.slot, status: c.status, price: c.price, currency: c.currency,
+    id: c.id, title: c.title, category: c.category, slot: c.slot, status: c.status, color: c.color, brand: c.brand,
+    price: c.price, currency: c.currency,
     image: c.image, cutoutUrl: latest.has(c.id) ? signed.get(latest.get(c.id)!) ?? null : null,
   }));
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { chooseRow } from "@/app/(app)/lookbook/build/actions";
 import { readLink, saveLink, type LinkPreview } from "@/app/(app)/lookbook/rack/actions";
 import { button } from "@/components/ui/button";
 import { SLOTS, SLOT_LABEL, type Slot } from "@/lib/fitlab/match";
@@ -26,13 +27,16 @@ const STEP: Record<string, string> = {
   blocked: "Blocked",
 };
 
-export function RackAddLink({ initialUrl = "" }: { initialUrl?: string }) {
+/** 6.5: a finder result saved from a Build row goes back to that row as its choice. */
+export type ForBuild = { build: number; item: number; slot: Slot; kind: Kind; category: string };
+
+export function RackAddLink({ initialUrl = "", forBuild = null }: { initialUrl?: string; forBuild?: ForBuild | null }) {
   const router = useRouter();
   const [url, setUrl] = useState(initialUrl);
   const [preview, setPreview] = useState<LinkPreview | null>(null);
-  const [slot, setSlot] = useState<Slot>("top");
-  const [kind, setKind] = useState<Kind>("clothing");
-  const [category, setCategory] = useState("");
+  const [slot, setSlot] = useState<Slot>(forBuild?.slot ?? "top");
+  const [kind, setKind] = useState<Kind>(forBuild?.kind ?? "clothing");
+  const [category, setCategory] = useState(forBuild?.category ?? "");
   const [status, setStatus] = useState<"want" | "owned">("want");
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -44,7 +48,7 @@ export function RackAddLink({ initialUrl = "" }: { initialUrl?: string }) {
       const res = await readLink({ url });
       if (!res.ok) return setError(res.error);
       setPreview(res.preview);
-      if (res.preview.kind === "product" && res.preview.guess) {
+      if (res.preview.kind === "product" && res.preview.guess && !forBuild) {
         setSlot(res.preview.guess.slot);
         setKind(res.preview.guess.kind);
         setCategory(res.preview.guess.category);
@@ -55,8 +59,13 @@ export function RackAddLink({ initialUrl = "" }: { initialUrl?: string }) {
   function save() {
     if (!preview || preview.kind !== "product") return;
     start(async () => {
-      const res = await saveLink({ url: preview.url, read: preview.read, slot, kind, category: category || "piece", status });
+      const res = await saveLink({ url: preview.url, read: preview.read, slot, kind, category: category || "piece", status, reuse: !!forBuild });
       if (!res.ok) return setError(res.error);
+      if (forBuild) {
+        const chose = await chooseRow({ buildId: forBuild.build, itemId: forBuild.item, pieceId: res.id, excluded: false });
+        if (!chose.ok) return setError(`${res.reused ? "It was already on your Rack" : "Saved to your Rack"}, but not to the build: ${chose.error}`);
+        return router.push(`/lookbook/build/${forBuild.build}`);
+      }
       router.push(`/lookbook/rack/${res.id}`);
     });
   }
@@ -66,6 +75,12 @@ export function RackAddLink({ initialUrl = "" }: { initialUrl?: string }) {
     <section data-testid="rack-add-link" aria-busy={busy} className="mb-8 rounded-card border border-border bg-surface p-5 sm:p-6">
       <h2 className="font-display text-2xl text-text">Add a link</h2>
       <p className="mt-1 text-sm text-text-muted">A product page, or a Pinterest pin. For a site that blocks this, add a screenshot in Inspo instead.</p>
+      {forBuild && (
+        <p data-testid="rack-for-build" className="mt-2 text-sm text-text">
+          This goes back to your build as the {forBuild.category} ({SLOT_LABEL[forBuild.slot]}).{" "}
+          <Link href={`/lookbook/build/${forBuild.build}`} className="text-accent underline underline-offset-4">Back to the build</Link>
+        </p>
+      )}
       <form onSubmit={read} className="mt-4 flex flex-col gap-3 sm:flex-row">
         <label className="flex-1">
           <span className="sr-only">Link</span>
@@ -104,7 +119,7 @@ export function RackAddLink({ initialUrl = "" }: { initialUrl?: string }) {
           </div>
           <div className="grid gap-3 sm:grid-cols-4">
             <label className="flex flex-col gap-1.5"><span className="text-sm text-text">Slot</span>
-              <select data-testid="rack-slot" className={field} value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
+              <select data-testid="rack-slot" className={field} value={slot} disabled={!!forBuild} onChange={(e) => setSlot(e.target.value as Slot)}>
                 {SLOTS.map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
               </select>
             </label>
@@ -124,7 +139,7 @@ export function RackAddLink({ initialUrl = "" }: { initialUrl?: string }) {
           </div>
           <div>
             <button type="button" data-testid="rack-save" className={button.primary} disabled={busy} onClick={save}>
-              {busy ? "Saving" : "Save to Rack"}
+              {busy ? "Saving" : forBuild ? "Save to Rack and the build" : "Save to Rack"}
             </button>
           </div>
         </div>

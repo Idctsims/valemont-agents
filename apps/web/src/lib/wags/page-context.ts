@@ -3,7 +3,7 @@
 // used to pull that page's slice out of the context snapshot. Shared by the
 // client (which builds it) and the route (which validates it).
 
-export const PILLARS = ["goals", "ventures", "capital", "brief", "tech", "screening", "combos", "parlays"] as const;
+export const PILLARS = ["goals", "ventures", "capital", "brief", "tech", "screening", "combos", "parlays", "fitlab"] as const;
 export type Pillar = (typeof PILLARS)[number];
 
 export type PageContext = {
@@ -42,6 +42,13 @@ export function pageSlice(payload: Record<string, unknown>, page: PageContext): 
     const one = recent.find((c) => String(c.id) === page.slug);
     return one ? { about: (pillar as { about?: string }).about, quote: one }
                : { id: page.slug, note: "Not in the last 7 days' combo prices (pruned, or a test request)." };
+  }
+  // A fit's page (db/100 ctx_fitlab.recent_fits): that fit, with Style DNA beside it.
+  if (page.pillar === "fitlab" && page.slug && pillar && typeof pillar === "object") {
+    const p = pillar as { about?: string; style_dna?: unknown; recent_fits?: { id?: number }[] };
+    const fit = (p.recent_fits ?? []).find((f) => String(f.id) === page.slug);
+    return fit ? { about: p.about, style_dna: p.style_dna ?? null, fit }
+               : { id: page.slug, style_dna: p.style_dna ?? null, note: "This fit is not in the recent fits (archived, or older than the 10 latest)." };
   }
   return pillar ?? null;
 }

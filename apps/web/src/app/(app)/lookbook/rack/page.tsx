@@ -3,6 +3,10 @@ import Link from "next/link";
 
 import { FitBadge, PieceImageView, money } from "@/components/fitlab/piece-image";
 import { RackAddLink } from "@/components/fitlab/rack-add-link";
+import { StyleCard } from "@/components/fitlab/style-card";
+import { buildReturn } from "@/lib/fitlab/build";
+import { buildItem } from "@/lib/fitlab/builds";
+import { currentStyleDna, styleReadiness } from "@/lib/fitlab/style";
 import { chip } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireOwner } from "@/lib/auth";
@@ -55,7 +59,11 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
   await requireOwner();
   const sp = (await searchParams) as Search;
   const cur: Search = { slot: sp.slot, status: sp.status, fit: sp.fit, shop: sp.shop };
-  const all = await rackPieces(await showTests());
+  const tests = await showTests();
+  const ret = buildReturn((sp as { build?: string }).build, (sp as { item?: string }).item);
+  const [all, forBuild, dna, ready] = await Promise.all([
+    rackPieces(tests), ret ? buildItem(ret.build, ret.item, tests) : Promise.resolve(null), currentStyleDna(tests), styleReadiness(tests),
+  ]);
   const status = cur.status ?? "active";
   const shops = [...new Set(all.map((p) => p.domain).filter((d): d is string => !!d))].sort();
   const shown = all.filter((p) =>
@@ -71,7 +79,8 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
         title="Rack"
         summary="Everything you want or own. Add a link here, or save an item from a screenshot in Inspo."
       />
-      <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} />
+      {!forBuild && <StyleCard dna={dna} ready={ready} compact />}
+      <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} forBuild={forBuild} />
       <nav aria-label="Filters" className="mb-6 flex flex-col gap-3">
         <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1">
           <Link href={href(cur, { slot: undefined })} className={chip(!cur.slot)}>All</Link>

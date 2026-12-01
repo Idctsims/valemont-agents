@@ -3,8 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { InspoViewer } from "@/components/fitlab/inspo-viewer";
+import { ReferenceActions } from "@/components/fitlab/reference-toggle";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireOwner } from "@/lib/auth";
+import { buildableItems } from "@/lib/fitlab/build";
+import { referenceState } from "@/lib/fitlab/builds";
 import { extractionDetail } from "@/lib/fitlab/data";
 import { showTests } from "@/lib/fitlab/marker";
 
@@ -16,8 +19,10 @@ export default async function InspoDetailPage({ params }: PageProps<"/lookbook/i
   await requireOwner();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id < 1) notFound();
-  const detail = await extractionDetail(id, await showTests());
+  const tests = await showTests();
+  const detail = await extractionDetail(id, tests);
   if (!detail) notFound();
+  const ref = await referenceState(id, tests);
   const when = new Date(detail.created_at).toLocaleString("en-US", {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago",
   });
@@ -28,6 +33,8 @@ export default async function InspoDetailPage({ params }: PageProps<"/lookbook/i
         title={detail.items.length === 1 ? "1 item found" : `${detail.items.length} items found`}
         summary={`Shared ${when}. Tap a box or a chip to see what was read from it.`}
       />
+      <ReferenceActions extractionId={id} inboxItemId={ref.inboxItemId} isRef={ref.isRef} latestBuild={ref.latestBuild}
+                        buildable={buildableItems(detail.items).length} />
       <InspoViewer detail={detail} />
       <p className="mt-10">
         <Link href="/lookbook/inspo" className="tap inline-flex items-center text-sm text-accent underline underline-offset-4">

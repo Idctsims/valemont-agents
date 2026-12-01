@@ -10,6 +10,7 @@ import type { BoardPiece } from "@/lib/fitlab/fits";
 import { SLOTS, SLOT_LABEL, type Slot } from "@/lib/fitlab/match";
 import { createClient } from "@/lib/supabase/client";
 
+import { ColourPanel } from "./colour-panel";
 import { exportFit, makeCutout, shareOrDownload } from "./fit-image";
 import { BG_CLASS, BG_LABEL, PieceArt, placedStyle } from "./fit-table";
 
@@ -23,7 +24,8 @@ const field =
   "tap w-full rounded-inner border border-border bg-surface-2 px-3 text-base text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-accent";
 
 export type BoardStart = {
-  fitId: number;
+  /** null: a new fit laid out in advance (6.5, from a build). */
+  fitId: number | null;
   name: string;
   occasion: string[];
   season: string[];
@@ -58,6 +60,12 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
     setError(null);
     setLayout((prev) => [...prev, nextSpot(prev, id)]);
     setSel(layout.length);
+  }
+
+  /** 6.5: a colour fix's Rack piece, swapped in where the old one lay (the owner's tap). */
+  function swap(from: number, to: number) {
+    if (!byId.has(to)) return setError("That piece isn't on your Rack any more.");
+    setLayout((prev) => prev.map((p) => (p.piece_id === from ? { ...p, piece_id: to, cutout: false } : p)));
   }
 
   function remove(i: number) {
@@ -212,6 +220,8 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
           )}
         </section>
 
+        <ColourPanel layout={layout} pieces={pieces} background={background} onSwap={swap} />
+
         <section aria-labelledby="save-h" className="flex flex-col gap-3">
           <h2 id="save-h" className="font-display text-2xl text-text">Save</h2>
           <label className="flex flex-col gap-1 text-sm text-text-muted">
@@ -241,7 +251,7 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
           </fieldset>
           <div className="flex flex-wrap gap-2">
             <button type="button" data-testid="fit-save" className={button.primary} disabled={busy || layout.length === 0} onClick={save}>
-              {start ? "Save a new version" : "Save the fit"}
+              {start?.fitId ? "Save a new version" : "Save the fit"}
             </button>
             <button type="button" data-testid="fit-export" className={button.secondary} disabled={busy || layout.length === 0} onClick={exportImage}>
               Export image

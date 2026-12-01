@@ -55,15 +55,15 @@ export async function makeCutout(piece: BoardPiece): Promise<Blob | null> {
   return toBlob(canvas);
 }
 
-/** The whole table as a PNG, drawn the way the page draws it. */
-export async function exportFit(layout: Placed[], pieces: BoardPiece[], background: Background): Promise<Blob> {
+/** The table drawn the way the page draws it, at W x H (4:5). */
+async function drawTable(layout: Placed[], pieces: BoardPiece[], background: Background, W: number, H: number): Promise<HTMLCanvasElement> {
   const canvas = document.createElement("canvas");
-  canvas.width = EXPORT_W;
-  canvas.height = EXPORT_H;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can't draw the image.");
   ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(`--vm-${background}`).trim() || "transparent";
-  ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
+  ctx.fillRect(0, 0, W, H);
   const byId = new Map(pieces.map((p) => [p.id, p]));
   for (const p of [...layout].sort((a, b) => a.z - b.z)) {
     const piece = byId.get(p.piece_id);
@@ -73,15 +73,26 @@ export async function exportFit(layout: Placed[], pieces: BoardPiece[], backgrou
     if (!url) continue;
     const img = await load(url);
     const r = useCut ? { sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight } : region(img, piece);
-    const w = (p.w / 1000) * EXPORT_W;
+    const w = (p.w / 1000) * W;
     const h = w * (r.sh / r.sw);
     ctx.save();
-    ctx.translate((p.x / 1000) * EXPORT_W, (p.y / 1000) * EXPORT_H);
+    ctx.translate((p.x / 1000) * W, (p.y / 1000) * H);
     ctx.rotate((p.rot * Math.PI) / 180);
     ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
-  return toBlob(canvas);
+  return canvas;
+}
+
+/** The whole table as a PNG, drawn the way the page draws it. */
+export async function exportFit(layout: Placed[], pieces: BoardPiece[], background: Background): Promise<Blob> {
+  return toBlob(await drawTable(layout, pieces, background, EXPORT_W, EXPORT_H));
+}
+
+/** 6.5: the table as a small JPEG for the colour check, base64 without the data-URL prefix. Never stored. */
+export async function boardJpeg(layout: Placed[], pieces: BoardPiece[], background: Background, width = 800): Promise<string> {
+  const canvas = await drawTable(layout, pieces, background, width, Math.round(width * (EXPORT_H / EXPORT_W)));
+  return canvas.toDataURL("image/jpeg", 0.8).replace(/^data:image\/jpeg;base64,/, "");
 }
 
 /** Hand the image to the phone's share sheet, else download it. */
