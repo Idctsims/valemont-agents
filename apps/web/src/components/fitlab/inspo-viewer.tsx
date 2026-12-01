@@ -5,9 +5,11 @@ import { useState, useTransition } from "react";
 import { saveBox } from "@/app/(app)/lookbook/inspo/actions";
 import { button, chip } from "@/components/ui/button";
 import type { ExtractionDetail, ExtractionItem } from "@/lib/fitlab/data";
+import { isThingKind } from "@/lib/fitlab/things-kinds";
 
 import { FindIt } from "./find-it";
 import { money } from "./piece-image";
+import { SaveToThings } from "./save-to-things";
 import { SaveToRack } from "./save-to-rack";
 
 // One Inspo result (db/096): the image with a box and a chip per item found,
@@ -144,11 +146,16 @@ export function InspoViewer({ detail }: { detail: ExtractionDetail }) {
           </div>
         )}
         {item ? <Details item={item} /> : <p className="text-sm text-text-muted">Nothing was found in this image.</p>}
-        {item && (
+        {item && (isThingKind(item.kind) ? (
+          <SaveToThings key={item.id} item={item} />
+        ) : (
           <SaveToRack key={item.id} item={item} page={detail.page}
                       onlyWorn={detail.items.filter((i) => ["clothing", "footwear", "accessory"].includes(i.kind)).length === 1} />
+        ))}
+        {item && (
+          <FindIt key={`find-${item.id}`} item={item} box={boxes[item.id]} imageUrl={detail.imageUrl}
+                  saveHref={isThingKind(item.kind) ? (link) => `/lookbook/things?add=${encodeURIComponent(link)}&kind=${item.kind}#link-form` : undefined} />
         )}
-        {item && <FindIt key={`find-${item.id}`} item={item} box={boxes[item.id]} imageUrl={detail.imageUrl} />}
         {item && !adjusting && (
           <div>
             <button type="button" data-testid="inspo-adjust" className={button.secondary} onClick={() => setAdjusting(true)}>

@@ -74,7 +74,7 @@ export function RackAddLink({ initialUrl = "", forBuild = null, open = false }: 
   // The redesign: the form shows when the header's Add a link opened it (?adding=1), or a link was handed over.
   if (!open && !initialUrl && !forBuild) return null;
   return (
-    <section id="add" data-testid="rack-add-link" aria-busy={busy} className="mb-8 rounded-inner border border-border bg-surface p-5 sm:p-6">
+    <section id="link-form" data-testid="rack-add-link" aria-busy={busy} className="mb-8 rounded-inner border border-border bg-surface p-5 sm:p-6">
       <h2 className="font-display text-2xl text-text">Add a link</h2>
       <p className="mt-1 text-sm text-text-muted">A product page, or a Pinterest pin. For a site that blocks this, add a screenshot in Inspo instead.</p>
       {forBuild && (
