@@ -1,7 +1,8 @@
 # Fit Lab Phase 6.5: build from a reference, the colour check, Style DNA
 
 **Status: BUILT on `fitlab-65` (owner-approved and "build it", 2026-12-01);
-db/100 applied 18:57:04 UTC Dec 1 and verified; merge gate green.** Build record: §12. Plan:
+db/100 applied 18:57:04 UTC Dec 1 and verified; merged 2026-12-01, PR #170,
+merge `c00673d`, 22:16:56 UTC; Railway and Vercel production `success`.** Build record: §12. Plan:
 `docs/superpowers/plans/2026-12-01-fitlab-65.md`. Parent plan: `docs/fitlab_plan.md` (§0 holds the owner's binding
 answers; §6 the phase list). 6.1–6.4 are live; their owner checks are
 still open and come after Fit Lab is finished (owner, Dec 1).
