@@ -155,6 +155,8 @@ pick.
       can't be read.
     - Lens gets the item's crop only, on a 5-minute signed link.
     - `docs/fitlab_phase63_64.md` holds the build record.
+    - Merged and deployed Dec 1 (PR #167, merge `25cfa07`, 07:27:25 UTC;
+      db/099 applied). Open until the owner ticks that file's §6.
 
 Where it sits: both features fold into Chat 6 (the Lookbook and the vision
 service). The sequence stands (owner, Nov 2): 8 → 9 → 10–12 → 6 → 13. This

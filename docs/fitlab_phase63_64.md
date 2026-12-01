@@ -1,8 +1,9 @@
 # Fit Lab Phases 6.3 and 6.4: the board, Fits, and the finder
 
-**Status: BUILT on `fitlab-63-64` (owner, 2026-12-01: "go ahead and knock
-out 6.3 and 6.4"); not merged.** db/099 is reserved on main (`e11aa88`),
-written, and not pasted. Parent plan: `docs/fitlab_plan.md` (§0 holds the
+**Status: MERGED and deployed 2026-12-01 (owner's go that day: "go ahead
+and knock out 6.3 and 6.4"); not closed until the owner ticks §6.** PR #167,
+merge `25cfa07`, 07:27:25 UTC. db/099 applied 07:22:20 UTC and verified
+(CLAUDE.md, Migrations). Parent plan: `docs/fitlab_plan.md` (§0 holds the
 owner's decisions; §0.14 picked B, the table / flat lay; §0.23 records this
 build). 6.1, 6.1b and 6.2 are live.
 
@@ -113,11 +114,21 @@ build). 6.1, 6.1b and 6.2 are live.
   - `test:unit` **363 passed** (12 new in `e2e/fitlab-fits-unit.spec.ts`:
     the cutout, the board's clamps, the finder's normalizers, the query,
     the cache keys and the quota rule).
+- **Production (Dec 1):**
+  - db/099 pasted 07:22:20 UTC; `tests_live.test_fitlab_sql` 13/13 there.
+  - Deployed: GitHub deployment statuses `success` for Vercel Production
+    (07:28:34 UTC) and Railway (07:27:49 UTC). The worker's boot runs were
+    at 07:27:57 UTC, and every `job_health` row read ok with 0 failures at
+    17:33 UTC.
+  - `SERPAPI_KEY` is on Vercel Production (read by name only). It was
+    created at 07:25:31 UTC, before the 07:27:30 UTC production build, so
+    that build carries it.
+  - 0 rows in `fits`, `piece_cutouts`, `serp_calls` and `finder_searches`
+    as of 17:33 UTC: nothing has been used yet.
 - **Not run (pending):**
-  - the paste and the live suite on production;
   - `e2e/fitlab-fits.spec.ts` (owner; it needs a test piece, so run
     `fitlab-rack.spec.ts` first);
-  - a real SerpApi search (it needs the key);
+  - a real SerpApi search (the key is set);
   - the cutout and the export on the phone. The storage host answers
     `access-control-allow-origin: *` (checked Dec 1 on a signed path's
     400), so canvas reads should work; not seen on a real image yet;
