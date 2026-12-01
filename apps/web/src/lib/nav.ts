@@ -58,7 +58,15 @@ export const NAV: NavGroup[] = [
       { n: 5, name: "The Arsenal", built: true, href: "/arsenal" },
       // Built in Chat 4 Phase 3 (db/051); the owner named the route /screening.
       { n: 6, name: "Screening Room", built: true, href: "/screening" },
-      { n: 7, name: "The Lookbook", built: false, href: "/lookbook" },
+      // Fit Lab Phase 6.1 (db/096). On the nav by the owner's call, Dec 1 (reversing
+      // Q3): the pillar opens Inspo; its first other page is the size profile.
+      {
+        n: 7,
+        name: "The Lookbook",
+        built: true,
+        href: "/lookbook/inspo",
+        pages: [{ label: "Size profile", href: "/lookbook/profile" }],
+      },
     ],
   },
   {
@@ -96,11 +104,8 @@ export const SYSTEM_PAGES: NavPage[] = [
   { label: "System health", href: "/settings/health" },
   { label: "Sources", href: "/settings/sources" },
   { label: "Feed profile", href: "/settings/feed" },
-  // Fit Lab Phase 6.1 (db/096). The Lookbook pillar stays off the nav until
-  // 6.2 gives it a Rack (owner, Q3); its first pages are reached from here.
+  // Fit Lab Phase 6.1 (db/096): the iPhone Shortcut's tokens and sends.
   { label: "Shortcut inbox", href: "/settings/inbox" },
-  { label: "Size profile", href: "/lookbook/profile" },
-  { label: "Inspo", href: "/lookbook/inspo" },
   { label: "Phone setup", href: "/onboarding" },
   { label: "Design tokens", href: "/design" },
 ];

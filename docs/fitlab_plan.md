@@ -115,6 +115,11 @@ pick.
     - **db/096's storage assertion counts only the policies that reference
       bucket `fitlab`**, not every policy on `storage.objects`.
     - **H4 is skipped:** detection uses **Sonnet** (`claude-sonnet-5-5`).
+20. **The Lookbook is on the nav now (owner, 2026-12-01; reverses Q3).**
+    - It is a built pillar in Culture that opens Inspo (`/lookbook/inspo`),
+      with Size profile (`/lookbook/profile`) beside it.
+    - Shortcut inbox stays under Settings.
+    - Merge to main approved the same day.
       No Sonnet/Haiku comparison is run, and no `docs/fitlab_h4.md` is
       written. The budget guard's 80% downgrade still applies (calls are
       non-critical).
