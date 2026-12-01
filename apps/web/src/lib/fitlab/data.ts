@@ -31,7 +31,7 @@ export type SendRow = {
 export type ExtractionSummary = {
   id: number; created_at: string; item_count: number; categories: string[]; source: string;
   /** The redesign's thumbnail: a 10-minute signed link, or null (a local or unstored image). */
-  imageUrl: string | null; width: number; height: number;
+  imageUrl: string | null;
 };
 
 export type ExtractionItem = {
@@ -132,7 +132,7 @@ export async function recentExtractions(tests: boolean, limit = 30): Promise<Ext
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("extractions")
-    .select("id, created_at, item_count, source, storage_path, width, height, extraction_items(category)")
+    .select("id, created_at, item_count, source, storage_path, extraction_items(category)")
     .eq("is_test", tests)
     .eq("schema", "scene_items")
     .order("created_at", { ascending: false })
@@ -141,7 +141,8 @@ export async function recentExtractions(tests: boolean, limit = 30): Promise<Ext
   const paths = [...new Set((data ?? []).map((r) => r.storage_path).filter((x): x is string => !!x))];
   const signed = new Map<string, string>();
   if (paths.length) {
-    const { data: urls } = await supabase.storage.from("fitlab").createSignedUrls(paths, 10 * 60);
+    const { data: urls, error: e2 } = await supabase.storage.from("fitlab").createSignedUrls(paths, 10 * 60);
+    if (e2) console.error("inspo thumbnails: couldn't sign", paths.length, "images:", e2.message);
     for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
   }
   return (data ?? []).map((r) => ({
@@ -151,8 +152,6 @@ export async function recentExtractions(tests: boolean, limit = 30): Promise<Ext
     source: r.source,
     categories: [...new Set((r.extraction_items ?? []).map((i: { category: string }) => i.category))],
     imageUrl: r.storage_path ? signed.get(r.storage_path) ?? null : null,
-    width: r.width,
-    height: r.height,
   }));
 }
 

@@ -559,6 +559,14 @@
 @utility grid-cols-pair {
   grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr);
 }
+/* A colour fix's swap (the mock's .swap): before, arrow, after, then the words. */
+@utility grid-cols-swap {
+  grid-template-columns: 4rem 1.75rem 4rem minmax(0, 1fr);
+}
+/* The linen table's fine weave (the mock's .table::before). */
+@utility linen-weave {
+  background-image: repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--vm-text) 4%, transparent) 3px 4px);
+}
 @utility grid-cols-band {
   grid-template-columns: minmax(0, 1fr) auto;
 }

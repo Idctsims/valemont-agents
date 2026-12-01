@@ -51,3 +51,8 @@ test("sizeCells: the tape band's cells from the size profile, optional ones only
   expect(sizeCells({ height_in: 70.5, tops: { letter: "XL", tall: false }, waist: 38, inseam: 32, shoe: { size: 11.5 } }).map((c) => c.value))
     .toEqual(["5′10.5″", "XL", "38×32", "11.5"]);
 });
+
+test("sizeCells: a height that rounds up to the next foot reads 6′0″, never 5′12″", () => {
+  expect(sizeCells({ height_in: 71.96, tops: { letter: "XL", tall: false }, waist: 38, inseam: 32, shoe: { size: 11 } })[0].value)
+    .toBe("6′0″");
+});

@@ -23,9 +23,9 @@ export function StyleStrip({ dna, ready }: { dna: StyleDna | null; ready: StyleR
         <span className="mt-1 block font-display text-xl text-pretty">{line}</span>
       </span>
       {dna && dna.palette.length > 0 && (
-        <span className="flex pl-2 max-sm:order-first" aria-label="Your palette">
-          {dna.palette.slice(0, 7).map((c) => (
-            <span key={`${c.name}-${c.hex}`} title={c.name} aria-hidden
+        <span className="flex pl-2 max-sm:order-first">
+          {dna.palette.slice(0, 7).map((c, i) => (
+            <span key={`${i}-${c.hex}`} title={c.name} aria-hidden
                   className="bg-swatch -ml-2 h-11 w-8 rounded-tag border-2 border-accent"
                   style={{ "--vm-swatch": c.hex } as React.CSSProperties} />
           ))}

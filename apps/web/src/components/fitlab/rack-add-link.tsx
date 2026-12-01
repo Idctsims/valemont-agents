@@ -30,7 +30,7 @@ const STEP: Record<string, string> = {
 /** 6.5: a finder result saved from a Build row goes back to that row as its choice. */
 export type ForBuild = { build: number; item: number; slot: Slot; kind: Kind; category: string };
 
-export function RackAddLink({ initialUrl = "", forBuild = null }: { initialUrl?: string; forBuild?: ForBuild | null }) {
+export function RackAddLink({ initialUrl = "", forBuild = null, open = false }: { initialUrl?: string; forBuild?: ForBuild | null; open?: boolean }) {
   const router = useRouter();
   const [url, setUrl] = useState(initialUrl);
   const [preview, setPreview] = useState<LinkPreview | null>(null);
@@ -38,8 +38,6 @@ export function RackAddLink({ initialUrl = "", forBuild = null }: { initialUrl?:
   const [kind, setKind] = useState<Kind>(forBuild?.kind ?? "clothing");
   const [category, setCategory] = useState(forBuild?.category ?? "");
   const [status, setStatus] = useState<"want" | "owned">("want");
-  // The redesign: the form opens on a tap, or already open with a link handed over.
-  const [open, setOpen] = useState(!!initialUrl || !!forBuild);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
@@ -73,16 +71,10 @@ export function RackAddLink({ initialUrl = "", forBuild = null }: { initialUrl?:
   }
 
   const p = preview?.kind === "product" ? preview : null;
-  if (!open) {
-    return (
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <button type="button" data-testid="rack-add-open" className={button.primary} onClick={() => setOpen(true)}>Add a link</button>
-        <span className="text-sm text-text-muted">A product page or a Pinterest pin.</span>
-      </div>
-    );
-  }
+  // The redesign: the form shows when the header's Add a link opened it (?adding=1), or a link was handed over.
+  if (!open && !initialUrl && !forBuild) return null;
   return (
-    <section data-testid="rack-add-link" aria-busy={busy} className="mb-8 rounded-inner border border-border bg-surface p-5 sm:p-6">
+    <section id="add" data-testid="rack-add-link" aria-busy={busy} className="mb-8 rounded-inner border border-border bg-surface p-5 sm:p-6">
       <h2 className="font-display text-2xl text-text">Add a link</h2>
       <p className="mt-1 text-sm text-text-muted">A product page, or a Pinterest pin. For a site that blocks this, add a screenshot in Inspo instead.</p>
       {forBuild && (

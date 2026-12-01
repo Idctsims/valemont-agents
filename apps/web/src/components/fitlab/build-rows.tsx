@@ -63,7 +63,7 @@ export function BuildRows({ view }: { view: BuildView }) {
               // A signed, private, 10-minute link from our own bucket: next/image can't optimize it.
               // eslint-disable-next-line @next/next/no-img-element
               <img src={view.detail.imageUrl} alt="The reference" className="absolute inset-0 size-full object-cover" />
-            ) : <span className="imagery-sample absolute inset-0" />}
+            ) : <span className="bg-surface-2 absolute inset-0" />}
             {pins.map((p) => (
               <span key={p.id} className="absolute -translate-x-1/2 -translate-y-1/2 rounded-pill ring-4 ring-bg" style={{ left: `${p.left}%`, top: `${p.top}%` }}>
                 <Pin n={p.n} />
@@ -148,21 +148,22 @@ export function BuildRows({ view }: { view: BuildView }) {
               </li>
             );
           })}
-          {error && <li role="alert" data-testid="build-error" className="text-sm text-danger">{error}</li>}
-          <li className="h-20 lg:hidden" aria-hidden />
         </ol>
       </div>
+      {error && <p role="alert" data-testid="build-error" className="mt-4 text-sm text-danger">{error}</p>}
+      {/* Room under the last row for the bar, which is fixed on phones (two lines there). */}
+      <div className="h-32 lg:hidden" aria-hidden />
 
       <div data-testid="build-bar"
            className="fixed inset-x-0 bottom-dock z-30 border-t border-border bg-bg lg:sticky lg:bottom-4 lg:mt-8 lg:rounded-inner lg:border">
-        <div className="mx-auto flex max-w-shell flex-wrap items-center justify-between gap-3 px-safe py-3 lg:px-5">
+        <div className="mx-auto flex max-w-shell flex-col gap-2 px-safe py-3 sm:flex-row sm:items-center sm:justify-between lg:px-5">
           <span className="text-sm text-text">
             <span className="font-semibold">{sum.count === 1 ? "1 piece" : `${sum.count} pieces`}</span>
             <span className="text-text-muted">
               {total ? ` · ${total}` : ""}{sum.toBuy ? ` · ${sum.toBuy === 1 ? "one" : sum.toBuy} you'd buy` : ""}
             </span>
           </span>
-          <span className="flex gap-2">
+          <span className="flex items-center justify-end gap-2">
             <button type="button" data-testid="build-again" className={button.ghost} disabled={busy} onClick={rebuild}>Match again</button>
             {sum.count > 0 ? (
               <Link href={`/lookbook/fits/new?build=${view.id}`} data-testid="build-open-table" className={button.primary}>Open on the table</Link>

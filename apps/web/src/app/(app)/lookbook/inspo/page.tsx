@@ -38,7 +38,7 @@ export default async function InspoPage() {
         <ul data-testid="inspo-list" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {pending.map((s) => (
             <li key={`p${s.id}`} data-testid="inspo-pending" className="flex min-w-0 flex-col gap-1.5">
-              <span className="imagery-sample relative flex aspect-9/14 items-end rounded-inner p-2">
+              <span className="bg-surface-2 relative flex aspect-9/14 items-end rounded-inner p-2">
                 <span className={`w-full rounded-tile bg-bg px-2 py-2 text-center font-mono text-xs ${s.status === "queued" ? "text-text" : "text-danger"}`}>
                   {s.status === "queued" ? "Finding items" : s.status === "stuck" ? "Stuck" : "Failed"}
                 </span>
@@ -55,7 +55,7 @@ export default async function InspoPage() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={e.imageUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
                   ) : (
-                    <span className="imagery-sample absolute inset-0" />
+                    <span className="bg-surface-2 absolute inset-0" />
                   )}
                   {refs.has(e.id) && (
                     <span data-testid="inspo-ref" className="absolute left-2 top-2 rounded-tag bg-accent px-1.5 py-0.5 font-mono text-xs text-on-accent">Reference</span>

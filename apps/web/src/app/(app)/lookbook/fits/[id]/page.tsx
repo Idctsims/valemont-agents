@@ -52,7 +52,7 @@ export default async function FitPage({ params, searchParams }: PageProps<"/look
         <div className="w-full lg:max-w-xl lg:shrink-0">
           {!latest && (
             <p className="mb-3 text-sm text-text-muted">
-              Version {d.shown.version} of {d.versions[0].version}. <Link href={`/lookbook/fits/${id}`} className="text-accent-ink underline">See the latest</Link>
+              An earlier version. <Link href={`/lookbook/fits/${id}`} className="text-accent-ink underline">See the latest</Link>
             </p>
           )}
           <FitTable layout={d.shown.layout} pieces={d.pieces} background={d.shown.background} />

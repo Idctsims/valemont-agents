@@ -8,7 +8,7 @@ import { StyleStrip } from "@/components/fitlab/style-strip";
 import { buildReturn } from "@/lib/fitlab/build";
 import { buildItem } from "@/lib/fitlab/builds";
 import { currentStyleDna, styleReadiness } from "@/lib/fitlab/style";
-import { chip } from "@/components/ui/button";
+import { button, chip } from "@/components/ui/button";
 import { requireOwner } from "@/lib/auth";
 import { showTests } from "@/lib/fitlab/marker";
 import { SLOTS, SLOT_LABEL } from "@/lib/fitlab/match";
@@ -87,9 +87,11 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
 
   return (
     <>
-      <LookbookHeader title="Rack" summary={summary} />
+      <LookbookHeader title="Rack" summary={summary}>
+        {!forBuild && <Link href="/lookbook/rack?adding=1#add" data-testid="rack-add-open" className={button.primary}>Add a link</Link>}
+      </LookbookHeader>
       {!forBuild && <StyleStrip dna={dna} ready={ready} />}
-      <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} forBuild={forBuild} />
+      <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} forBuild={forBuild} open={(sp as { adding?: string }).adding === "1"} />
       <nav aria-label="Filters" className="mb-6 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
         <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1">
           <Link href={href(cur, { slot: undefined })} className={chip(!cur.slot)}>All</Link>

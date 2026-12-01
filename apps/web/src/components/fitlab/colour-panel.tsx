@@ -125,19 +125,20 @@ export function ColourPanel({ layout, pieces, background, fitId = null, version 
                 return (
                   <div key={i} data-testid="colour-fix" className="rounded-inner bg-band p-4">
                     <h3 className="font-display text-xl text-text">{c.fixes.length === 1 ? "One swap fixes it" : `Fix ${i + 1}`}</h3>
-                    <div className="mt-3 grid grid-cols-pair items-center gap-2">
+                    <div className="mt-3 grid grid-cols-swap items-center gap-2">
                       <span className="flex aspect-square items-center justify-center overflow-hidden rounded-tile bg-surface p-1">
                         {from ? <PieceArt piece={from} cutout={!!from.cutoutUrl} /> : <Swatch hex={hexOf.get(f.swapPieceId) ?? null} className="size-full" />}
                       </span>
-                      <span aria-hidden className="text-center font-display text-2xl text-text-muted">&rarr;</span>
-                      <span className="flex aspect-square items-center justify-center overflow-hidden rounded-tile bg-surface p-1 text-center text-sm text-text-muted">
-                        {to ? <PieceArt piece={to} cutout={!!to.cutoutUrl} /> : f.lookFor ? `Look for: ${f.lookFor}` : "A Rack piece"}
+                      <span aria-hidden className="text-center font-display text-xl text-text-muted">&rarr;</span>
+                      <span className="flex aspect-square items-center justify-center overflow-hidden rounded-tile bg-surface p-1 text-center text-xs text-text-muted">
+                        {to ? <PieceArt piece={to} cutout={!!to.cutoutUrl} /> : "?"}
+                      </span>
+                      <span className="min-w-0 text-sm text-text">
+                        {names[f.swapPieceId] ?? "A piece"}
+                        {f.rackPieceId ? <> for your <span className="font-semibold">{names[f.rackPieceId] ?? "Rack piece"}</span></> : f.lookFor ? <>: look for <span className="font-semibold">{f.lookFor}</span></> : ""}
+                        <span className="mt-0.5 block font-mono text-xs text-text-muted">{f.rackPieceId ? "On your Rack" : "To find"}</span>
                       </span>
                     </div>
-                    <p className="mt-3 text-sm text-text">
-                      Swap {names[f.swapPieceId] ?? "a piece"}
-                      {f.rackPieceId ? <> for your <span className="font-semibold">{names[f.rackPieceId] ?? "Rack piece"}</span></> : f.lookFor ? `: look for ${f.lookFor}` : ""}.
-                    </p>
                     <p className="mt-1 text-sm text-text-muted">{f.why}</p>
                     {f.rackPieceId && onSwap && onBoard.has(f.swapPieceId) && (
                       <button type="button" data-testid="colour-swap" className={`${button.primary} mt-3`}

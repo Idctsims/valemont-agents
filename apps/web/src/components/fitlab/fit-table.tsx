@@ -8,7 +8,7 @@ import type { BoardPiece } from "@/lib/fitlab/fits";
 
 export const BG_CLASS: Record<Background, string> = {
   // The redesign: "Linen" is the mock's linen table (--vm-linen; the stored key stays surface-2).
-  "surface-2": "bg-linen",
+  "surface-2": "bg-linen linen-weave",
   surface: "bg-surface",
   "surface-3": "bg-surface-3",
   bg: "bg-bg",

@@ -33,7 +33,7 @@ test("fit lab 6.5 screens", async ({ page }, testInfo) => {
   for (const theme of ["night", "day"] as const) {
     await setTheme(page, theme);
     await page.goto(build);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build a fit");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build this look");
     await shot(page, "build", phone, theme);
     for (const [name, path] of [["rack", "/lookbook/rack"], ["inspo", "/lookbook/inspo"], ["fits", "/lookbook/fits"]] as const) {
       await page.goto(path);

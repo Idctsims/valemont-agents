@@ -53,8 +53,10 @@ export function sizeCells(p: {
   height_in: number; tops: { letter: string; tall: boolean }; waist: number; inseam: number;
   shoe: { size: number; width?: string }; hat?: string; trouser_break?: string;
 }): { value: string; label: string }[] {
-  const ft = Math.floor(p.height_in / 12);
-  const inch = Math.round((p.height_in - ft * 12) * 10) / 10;
+  // Round first, then split: 71.96 in is 6'0", never 5'12".
+  const tenths = Math.round(p.height_in * 10);
+  const ft = Math.floor(tenths / 120);
+  const inch = (tenths - ft * 120) / 10;
   const cells = [
     { value: `${ft}′${inch}″`, label: "Height" },
     { value: `${p.tops.letter}${p.tops.tall ? "T" : ""}`, label: "Tops" },
