@@ -1,0 +1,109 @@
+import { expect, test } from "@playwright/test";
+
+import {
+  buildCandidates,
+  buildableItems,
+  effectiveChoices,
+  needsModel,
+  validateBuild,
+  type RackPiece,
+} from "../src/lib/fitlab/build";
+import { STYLIST_RULES, validateColour } from "../src/lib/fitlab/colour";
+import type { ExtractionItem } from "../src/lib/fitlab/data";
+
+// Fit Lab 6.5 (docs/fitlab_phase65.md): the pure parts of build-from-a-reference
+// and the colour check. A model's ids are never trusted.
+
+function item(id: number, kind: string, slot: string | null, idx = id): ExtractionItem {
+  return { id, idx, kind, category: `${kind}-${id}`, slot, slot_flagged: false, attributes: { color: "olive" },
+           brand_guess: null, confidence: {}, box: [0, 0, 10, 10], edited: false };
+}
+
+function piece(id: number, slot: string, status: RackPiece["status"] = "want"): RackPiece {
+  return { id, slot, status, category: slot, title: `p${id}`, brand: null, color: "olive" };
+}
+
+test.describe("build from a reference", () => {
+  test("buildable items skip furniture and slotless items, ordered head to accessories", () => {
+    const items = [item(1, "clothing", "bottom"), item(2, "furniture", null), item(3, "footwear", "shoes"),
+                   item(4, "clothing", "head"), item(5, "clothing", null), item(6, "accessory", "accessories")];
+    expect(buildableItems(items).map((i) => i.id)).toEqual([4, 1, 3, 6]);
+  });
+
+  test("candidates are same-slot, owned before want, never archived", () => {
+    const cands = buildCandidates([item(1, "clothing", "top")],
+      [piece(10, "top"), piece(11, "top", "owned"), piece(12, "top", "archived"), piece(13, "bottom", "owned")]);
+    expect(cands.get(1)!.map((p) => p.id)).toEqual([11, 10]);
+  });
+
+  test("an empty Rack needs no model", () => {
+    const cands = buildCandidates([item(1, "clothing", "top"), item(2, "footwear", "shoes")], []);
+    expect(needsModel(cands)).toBe(false);
+    expect(needsModel(buildCandidates([item(1, "clothing", "top")], [piece(10, "top")]))).toBe(true);
+  });
+
+  test("validateBuild drops a piece from another slot and fills skipped rows", () => {
+    const items = [item(1, "clothing", "top"), item(2, "footwear", "shoes")];
+    const cands = buildCandidates(items, [piece(10, "top"), piece(11, "top"), piece(20, "shoes")]);
+    const rows = validateBuild({ rows: [{ item_id: 1, piece_id: 20, alternates: [11, 20, 99], reason: "x".repeat(300) }] }, items, cands);
+    expect(rows).toEqual([
+      { itemId: 1, pieceId: null, alternates: [11], reason: "x".repeat(200) },
+      { itemId: 2, pieceId: null, alternates: [], reason: "Nothing in your Rack for this" },
+    ]);
+  });
+
+  test("effectiveChoices: the newest choice wins, excluded rows stay excluded", () => {
+    const rows = [{ itemId: 1, pieceId: 10, alternates: [], reason: "" }, { itemId: 2, pieceId: 20, alternates: [], reason: "" },
+                  { itemId: 3, pieceId: null, alternates: [], reason: "" }];
+    const choices = [{ id: 1, item_id: 1, piece_id: 11, excluded: false }, { id: 2, item_id: 1, piece_id: 12, excluded: false },
+                     { id: 3, item_id: 2, piece_id: null, excluded: true }];
+    expect(effectiveChoices(rows, choices)).toEqual([
+      { itemId: 1, pieceId: 12, excluded: false },
+      { itemId: 2, pieceId: null, excluded: true },
+      { itemId: 3, pieceId: null, excluded: false },
+    ]);
+  });
+});
+
+test.describe("the colour check", () => {
+  const cands = new Map([["shoes", [piece(30, "shoes", "owned")]]]);
+  const base = { verdict: "close", summary: "Olive anchors it.", pieces: [{ piece_id: 1, role: "anchor", note: "n" }] };
+
+  test("validateColour drops a fix naming a piece not on the fit", () => {
+    const r = validateColour({ ...base, fixes: [{ swap_piece_id: 9, rack_piece_id: 30, look_for: null, why: "w" }] },
+      [{ id: 1, slot: "top" }, { id: 2, slot: "shoes" }], cands);
+    expect(r.fixes).toEqual([]);
+  });
+
+  test("validateColour drops a Rack fix from another slot but keeps its colour", () => {
+    const r = validateColour({ ...base, fixes: [
+      { swap_piece_id: 1, rack_piece_id: 30, look_for: "cream tee", why: "w" },
+      { swap_piece_id: 2, rack_piece_id: 30, look_for: null, why: "w" },
+      { swap_piece_id: 1, rack_piece_id: 30, look_for: null, why: "w" },
+    ] }, [{ id: 1, slot: "top" }, { id: 2, slot: "shoes" }], cands);
+    expect(r.fixes).toEqual([
+      { swapPieceId: 1, rackPieceId: null, lookFor: "cream tee", why: "w" },
+      { swapPieceId: 2, rackPieceId: 30, lookFor: null, why: "w" },
+    ]);
+  });
+
+  test("works has no fixes", () => {
+    const r = validateColour({ ...base, verdict: "works", fixes: [{ swap_piece_id: 2, rack_piece_id: 30, look_for: null, why: "w" }] },
+      [{ id: 1, slot: "top" }, { id: 2, slot: "shoes" }], cands);
+    expect(r.fixes).toEqual([]);
+  });
+
+  test("at most 3 fixes, and piece notes only for pieces on the fit", () => {
+    const fix = { swap_piece_id: 1, rack_piece_id: null, look_for: "cream", why: "w" };
+    const r = validateColour({ ...base, pieces: [...base.pieces, { piece_id: 7, role: "accent", note: "x" }], fixes: [fix, fix, fix, fix] },
+      [{ id: 1, slot: "top" }, { id: 2, slot: "shoes" }], cands);
+    expect(r.fixes.length).toBe(3);
+    expect(r.pieces.map((p) => p.pieceId)).toEqual([1]);
+  });
+
+  test("STYLIST_RULES carries the six rules", () => {
+    expect(STYLIST_RULES.length).toBe(6);
+    expect(STYLIST_RULES.join("\n")).toContain("One anchor colour");
+    expect(STYLIST_RULES.join("\n")).toContain("Tonal fits");
+  });
+});
