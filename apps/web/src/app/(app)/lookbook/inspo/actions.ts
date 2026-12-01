@@ -35,6 +35,8 @@ export type Registered = { path: string; ok: boolean; id?: number; error?: strin
 
 export async function registerUploads(input: {
   files: { path: string; width: number; height: number }[];
+  /** 6.5: mark each as a style reference (db/100 style_ref_marks). */
+  asReference?: boolean;
 }): Promise<ActionResult<{ results: Registered[] }>> {
   return settle(async () => {
     await requireOwner();
@@ -69,6 +71,13 @@ export async function registerUploads(input: {
         results.push({ path: f.path, ok: false, error: wait ? "That's 40 in 10 minutes. Wait a few minutes." : `Couldn't record it: ${error.message}` });
         continue;
       }
+      if (input.asReference) {
+        const mark = await supabase.from("style_ref_marks").insert({ inbox_item_id: data as number, is_on: true });
+        if (mark.error) {
+          results.push({ path: f.path, ok: true, id: data as number, error: `Added, but not marked as a reference: ${mark.error.message}` });
+          continue;
+        }
+      }
       results.push({ path: f.path, ok: true, id: data as number });
     }
     refresh();
@@ -93,6 +102,23 @@ export async function saveBox(input: { itemId: number; box: number[] }): Promise
       .from("extraction_box_edits")
       .insert({ item_id: itemId, x0: b[0], y0: b[1], x1: b[2], y1: b[3] });
     if (error) throw new Refusal(`Couldn't save the box: ${error.message}`);
+    refresh();
+  });
+}
+
+// Mark or unmark an uploaded image as a style reference (Fit Lab 6.5, db/100):
+// a new row, the newest wins. Style DNA rebuilds 20 minutes later.
+
+export async function markReference(input: { inboxItemId: number; on: boolean }): Promise<ActionResult> {
+  return settle(async () => {
+    await requireOwner();
+    const id = Number(input.inboxItemId);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Refusal("Unknown image.");
+    const marker = await fitlabMarker();
+    if (marker.kind === "refused") throw new Refusal(`Test marker refused: ${marker.reason}.`);
+    const supabase = await createClient();
+    const { error } = await supabase.from("style_ref_marks").insert({ inbox_item_id: id, is_on: !!input.on });
+    if (error) throw new Refusal(/uploaded image/.test(error.message) ? "Only an uploaded image can be a reference." : `Couldn't save that: ${error.message}`);
     refresh();
   });
 }

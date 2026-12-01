@@ -101,7 +101,9 @@ function checkChoice(slot: unknown, kind: unknown, status: unknown) {
 
 export async function saveLink(input: {
   url: string; read: ProductRead; slot: Slot; kind: Kind; category: string; status: "want" | "owned";
-}): Promise<ActionResult<{ id: number }>> {
+  /** 6.5: from a Build row, a link already on the Rack is that piece, not a refusal. */
+  reuse?: boolean;
+}): Promise<ActionResult<{ id: number; reused?: boolean }>> {
   return settle(async () => {
     await requireOwner();
     const u = httpUrl(input.url);
@@ -132,7 +134,14 @@ export async function saveLink(input: {
       p_marker: m.kind === "test" ? m.marker : null,
     });
     if (error) {
-      if (/pieces_link_once|duplicate key/.test(error.message)) throw new Refusal("That link is already on your Rack.");
+      if (/pieces_link_once|duplicate key/.test(error.message)) {
+        if (input.reuse) {
+          const { data: had } = await supabase.from("pieces").select("id").eq("url", u.toString()).eq("is_test", m.kind === "test")
+            .eq("source", "link").maybeSingle();
+          if (had) return { id: had.id as number, reused: true };
+        }
+        throw new Refusal("That link is already on your Rack.");
+      }
       throw new Refusal(`Couldn't save it: ${error.message}`);
     }
     refresh();

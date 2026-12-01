@@ -11,12 +11,12 @@ export type StyleReadiness = { refs: number; pieces: number; ready: boolean; pen
 export async function currentStyleDna(tests: boolean): Promise<StyleDna | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("style_dna")
-    .select("version, created_at, summary, palette, silhouettes, staples, sources")
+    .select("id, version, created_at, summary, palette, silhouettes, staples, sources")
     .eq("is_test", tests).order("version", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(`style dna: ${error.message}`);
   if (!data) return null;
   return {
-    version: data.version, at: data.created_at, summary: data.summary,
+    id: data.id, version: data.version, at: data.created_at, summary: data.summary,
     palette: (data.palette ?? []) as StyleDna["palette"], silhouettes: data.silhouettes ?? [], staples: data.staples ?? [],
     sources: { refs: 0, pieces: 0, fits: 0, inspo: 0, ...(data.sources as Partial<StyleDna["sources"]> | null) },
   };

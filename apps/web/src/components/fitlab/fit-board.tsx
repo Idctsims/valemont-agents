@@ -23,7 +23,8 @@ const field =
   "tap w-full rounded-inner border border-border bg-surface-2 px-3 text-base text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-accent";
 
 export type BoardStart = {
-  fitId: number;
+  /** null: a new fit laid out in advance (6.5, from a build). */
+  fitId: number | null;
   name: string;
   occasion: string[];
   season: string[];
@@ -241,7 +242,7 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
           </fieldset>
           <div className="flex flex-wrap gap-2">
             <button type="button" data-testid="fit-save" className={button.primary} disabled={busy || layout.length === 0} onClick={save}>
-              {start ? "Save a new version" : "Save the fit"}
+              {start?.fitId ? "Save a new version" : "Save the fit"}
             </button>
             <button type="button" data-testid="fit-export" className={button.secondary} disabled={busy || layout.length === 0} onClick={exportImage}>
               Export image

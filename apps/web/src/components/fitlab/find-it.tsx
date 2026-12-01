@@ -48,7 +48,7 @@ async function cropToUpload(imageUrl: string, box: number[]): Promise<string | n
   }
 }
 
-function Result({ hit, slot }: { hit: Hit; slot: string | null }) {
+function Result({ hit, slot, saveHref }: { hit: Hit; slot: string | null; saveHref?: (link: string) => string }) {
   const [fit, setFit] = useState<{ fit: Fit; size: string | null; blocked: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, run] = useTransition();
@@ -77,7 +77,7 @@ function Result({ hit, slot }: { hit: Hit; slot: string | null }) {
               {busy ? "Checking" : "Check my size"}
             </button>
           )}
-          <Link href={`/lookbook/rack?add=${encodeURIComponent(hit.link)}`} className={button.ghost}>Save to Rack</Link>
+          <Link href={saveHref ? saveHref(hit.link) : `/lookbook/rack?add=${encodeURIComponent(hit.link)}`} data-testid="find-save" className={button.ghost}>Save to Rack</Link>
         </span>
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
       </div>
@@ -85,7 +85,12 @@ function Result({ hit, slot }: { hit: Hit; slot: string | null }) {
   );
 }
 
-export function FindIt({ item, box, imageUrl }: { item: ExtractionItem; box: number[]; imageUrl: string | null }) {
+export function FindIt({ item, box, imageUrl, saveHref, heading = "Find it" }: {
+  item: ExtractionItem; box: number[]; imageUrl: string | null;
+  /** 6.5: where Save to Rack goes (the Build page carries its build and row). */
+  saveHref?: (link: string) => string;
+  heading?: string;
+}) {
   const [lane, setLane] = useState<Lane | null>(null);
   const [res, setRes] = useState<FindResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +110,7 @@ export function FindIt({ item, box, imageUrl }: { item: ExtractionItem; box: num
 
   return (
     <section aria-labelledby={`find-${item.id}`} data-testid="find-it" className="flex flex-col gap-3" aria-busy={busy}>
-      <h3 id={`find-${item.id}`} className="font-display text-2xl text-text">Find it</h3>
+      <h3 id={`find-${item.id}`} className="font-display text-2xl text-text">{heading}</h3>
       <div className="flex flex-wrap gap-2">
         <button type="button" data-testid="find-exact" className={lane === "exact" ? button.primary : button.secondary} disabled={busy} onClick={() => find("exact")}>
           This exact item
@@ -126,7 +131,7 @@ export function FindIt({ item, box, imageUrl }: { item: ExtractionItem; box: num
             <p className="text-sm text-text-muted">Nothing found. Try the other lane, or adjust the box.</p>
           ) : (
             <ul className="border-t border-border">
-              {res.results.map((h, i) => <Result key={`${h.link}-${i}`} hit={h} slot={item.slot} />)}
+              {res.results.map((h, i) => <Result key={`${h.link}-${i}`} hit={h} slot={item.slot} saveHref={saveHref} />)}
             </ul>
           )}
         </>

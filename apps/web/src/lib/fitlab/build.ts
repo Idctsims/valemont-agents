@@ -108,6 +108,7 @@ export function effectiveChoices(rows: BuildRow[], choices: Choice[]): Effective
 
 /** `?build=<id>&item=<id>` on the Rack's add form, only when both are positive integers. */
 export function buildReturn(build: unknown, item: unknown): { build: number; item: number } | null {
+  if (typeof build !== "string" || typeof item !== "string") return null;  // a repeated parameter is an array
   const b = Number(build);
   const i = Number(item);
   return Number.isSafeInteger(b) && b > 0 && Number.isSafeInteger(i) && i > 0 ? { build: b, item: i } : null;

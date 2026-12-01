@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   buildCandidates,
+  buildReturn,
   buildableItems,
   effectiveChoices,
   needsModel,
@@ -50,6 +51,13 @@ test.describe("build from a reference", () => {
       { itemId: 1, pieceId: null, alternates: [11], reason: "x".repeat(200) },
       { itemId: 2, pieceId: null, alternates: [], reason: "Nothing in your Rack for this" },
     ]);
+  });
+
+  test("rack add carries build and item only when both are positive integers", () => {
+    expect(buildReturn("12", "34")).toEqual({ build: 12, item: 34 });
+    for (const [b, i] of [["12", undefined], ["0", "3"], ["-1", "3"], ["1.5", "3"], ["x", "3"], [["1"], "3"]]) {
+      expect(buildReturn(b, i)).toBeNull();
+    }
   });
 
   test("effectiveChoices: the newest choice wins, excluded rows stay excluded", () => {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { UploadScreenshots } from "@/components/fitlab/upload-screenshots";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireOwner } from "@/lib/auth";
+import { referenceExtractionIds } from "@/lib/fitlab/builds";
 import { recentExtractions, recentSends } from "@/lib/fitlab/data";
 import { showTests } from "@/lib/fitlab/marker";
 
@@ -20,7 +21,7 @@ function when(iso: string): string {
 export default async function InspoPage() {
   await requireOwner();
   const tests = await showTests();
-  const [done, sends] = await Promise.all([recentExtractions(tests), recentSends(tests)]);
+  const [done, sends, refs] = await Promise.all([recentExtractions(tests), recentSends(tests), referenceExtractionIds(tests)]);
   const pending = sends.filter((s) => s.kind === "image" && (s.status === "queued" || s.status === "stuck" || s.status === "failed"));
   return (
     <>
@@ -51,7 +52,10 @@ export default async function InspoPage() {
               <Link href={`/lookbook/inspo/${e.id}`} data-testid="inspo-row"
                     className="tap flex flex-col gap-1 py-4 transition-colors hover:bg-surface-2">
                 <span className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-base text-text">{e.item_count === 1 ? "1 item" : `${e.item_count} items`}</span>
+                  <span className="flex items-baseline gap-2 text-base text-text">
+                    {e.item_count === 1 ? "1 item" : `${e.item_count} items`}
+                    {refs.has(e.id) && <span data-testid="inspo-ref" className="label-mono text-accent">Reference</span>}
+                  </span>
                   <span className="font-mono text-xs text-text-muted">{when(e.created_at)}</span>
                 </span>
                 {e.categories.length > 0 && <span className="truncate text-sm text-text-muted">{e.categories.join(", ")}</span>}

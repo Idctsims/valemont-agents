@@ -38,6 +38,8 @@ export function UploadScreenshots() {
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const [over, setOver] = useState(false);
+  // 6.5: images added while this is on are marked as style references.
+  const [asReference, setAsReference] = useState(false);
 
   function patch(i: number, r: Partial<Row>) {
     setRows((prev) => prev.map((row, j) => (j === i ? { ...row, ...r } : row)));
@@ -74,7 +76,7 @@ export function UploadScreenshots() {
         }
       }
       if (done.length === 0) return;
-      const reg = await registerUploads({ files: done.map(({ path, width, height }) => ({ path, width, height })) });
+      const reg = await registerUploads({ files: done.map(({ path, width, height }) => ({ path, width, height })), asReference });
       if (!reg.ok) {
         setError(reg.error);
         for (const d of done) patch(d.i, { state: "failed", error: "Not recorded." });
@@ -82,7 +84,7 @@ export function UploadScreenshots() {
       }
       for (const d of done) {
         const r = reg.results.find((x) => x.path === d.path);
-        patch(d.i, r?.ok ? { state: "queued" } : { state: "failed", error: r?.error ?? "Not recorded." });
+        patch(d.i, r?.ok ? { state: "queued", error: r.error } : { state: "failed", error: r?.error ?? "Not recorded." });
       }
     });
   }
@@ -122,6 +124,11 @@ export function UploadScreenshots() {
         <div className="min-w-0">
           <h2 className="font-display text-2xl text-text">Add screenshots</h2>
           <p className="mt-1 text-sm text-text-muted">Pick up to {MAX_BATCH} from your camera roll. On a computer, paste or drop them here.</p>
+          <label className="tap mt-2 inline-flex items-center gap-2 text-sm text-text">
+            <input type="checkbox" data-testid="upload-as-reference" checked={asReference}
+                   onChange={(e) => setAsReference(e.target.checked)} className="size-5 accent-accent" />
+            These are style references (looks I want to wear)
+          </label>
         </div>
         <button type="button" data-testid="upload-pick" className={button.primary} disabled={busy} onClick={() => input.current?.click()}>
           Add screenshots

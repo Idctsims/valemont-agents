@@ -2,6 +2,7 @@
 // (style.ts) and the pure modules (build.ts, colour.ts).
 
 export type StyleDna = {
+  id: number;
   version: number;
   at: string;
   summary: string;
