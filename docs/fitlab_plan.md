@@ -144,6 +144,17 @@ pick.
     - Up to 4 images are kept per linked piece.
     - Watch stays in 6.6.
     - db/098 is reserved; `docs/fitlab_phase62.md` holds the build record.
+23. **Phases 6.3 and 6.4 built together (owner, 2026-12-01: "go ahead and
+    knock out 6.3 and 6.4").**
+    - One migration, db/099, for both. M5's Dec 3 drop takes the next free
+      number: `db/100`.
+    - The cutout is the free flood fill only. The AGPL model fallback is
+      its own follow-up PR.
+    - The finder needs the owner's free SerpApi key on Vercel
+      (`SERPAPI_KEY`). It refuses at 25 searches left, or when the count
+      can't be read.
+    - Lens gets the item's crop only, on a 5-minute signed link.
+    - `docs/fitlab_phase63_64.md` holds the build record.
 
 Where it sits: both features fold into Chat 6 (the Lookbook and the vision
 service). The sequence stands (owner, Nov 2): 8 → 9 → 10–12 → 6 → 13. This

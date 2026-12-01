@@ -66,6 +66,7 @@ export const NAV: NavGroup[] = [
         built: true,
         href: "/lookbook/rack",
         pages: [
+          { label: "Fits", href: "/lookbook/fits" },
           { label: "Inspo", href: "/lookbook/inspo" },
           { label: "Size profile", href: "/lookbook/profile" },
         ],

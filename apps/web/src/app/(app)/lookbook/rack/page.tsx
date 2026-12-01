@@ -18,6 +18,17 @@ export const metadata: Metadata = { title: "Rack" };
 
 type Search = { slot?: string; status?: string; fit?: string; shop?: string };
 
+/** A finder result's link handed over by Save to Rack (6.4): prefilled, read on tap. */
+function addUrl(raw: unknown): string {
+  if (typeof raw !== "string" || raw.length > 2048) return "";
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
 function href(cur: Search, patch: Partial<Search>): string {
   const next = { ...cur, ...patch };
   const q = new URLSearchParams(Object.entries(next).filter(([, v]) => v) as [string, string][]).toString();
@@ -60,7 +71,7 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
         title="Rack"
         summary="Everything you want or own. Add a link here, or save an item from a screenshot in Inspo."
       />
-      <RackAddLink />
+      <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} />
       <nav aria-label="Filters" className="mb-6 flex flex-col gap-3">
         <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1">
           <Link href={href(cur, { slot: undefined })} className={chip(!cur.slot)}>All</Link>

@@ -26,9 +26,9 @@ const STEP: Record<string, string> = {
   blocked: "Blocked",
 };
 
-export function RackAddLink() {
+export function RackAddLink({ initialUrl = "" }: { initialUrl?: string }) {
   const router = useRouter();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialUrl);
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [slot, setSlot] = useState<Slot>("top");
   const [kind, setKind] = useState<Kind>("clothing");
