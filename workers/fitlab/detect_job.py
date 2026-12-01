@@ -84,7 +84,7 @@ def detect_job(payload: Mapping[str, Any], *, analyze: Callable[..., vision.Anal
     run.extraction_id = ledger.extraction_write(
         source="inbox", schema="scene_items", model=result.model, ai_usage_id=result.usage_id,
         result={"items": [i.__dict__ | {"box": list(i.box)} for i in result.items], "dropped": result.dropped,
-                "attempts": result.attempts},
+                "attempts": result.attempts, "page": result.page},
         items=result.items, width=item.width, height=item.height, inbox_item_id=item_id,
         storage_path=item.storage_path, conn=conn)
     run.outcome, run.items = "detected", len(result.items)

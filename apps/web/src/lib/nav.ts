@@ -58,14 +58,17 @@ export const NAV: NavGroup[] = [
       { n: 5, name: "The Arsenal", built: true, href: "/arsenal" },
       // Built in Chat 4 Phase 3 (db/051); the owner named the route /screening.
       { n: 6, name: "Screening Room", built: true, href: "/screening" },
-      // Fit Lab Phase 6.1 (db/096). On the nav by the owner's call, Dec 1 (reversing
-      // Q3): the pillar opens Inspo; its first other page is the size profile.
+      // Fit Lab (db/096-098). On the nav by the owner's call, Dec 1; it opens the
+      // Rack (6.2, owner Q4), with Inspo and the size profile beside it.
       {
         n: 7,
         name: "The Lookbook",
         built: true,
-        href: "/lookbook/inspo",
-        pages: [{ label: "Size profile", href: "/lookbook/profile" }],
+        href: "/lookbook/rack",
+        pages: [
+          { label: "Inspo", href: "/lookbook/inspo" },
+          { label: "Size profile", href: "/lookbook/profile" },
+        ],
       },
     ],
   },

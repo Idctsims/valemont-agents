@@ -6,10 +6,14 @@ import { saveBox } from "@/app/(app)/lookbook/inspo/actions";
 import { button, chip } from "@/components/ui/button";
 import type { ExtractionDetail, ExtractionItem } from "@/lib/fitlab/data";
 
+import { money } from "./piece-image";
+import { SaveToRack } from "./save-to-rack";
+
 // One Inspo result (db/096): the image with a box and a chip per item found,
 // and the chosen item's attributes and confidence. A box can be nudged: each
 // save is a new row, the detection itself never changes. Search lanes arrive
-// in Phase 6.4 (docs/fitlab_plan.md §6).
+// in Phase 6.4 (docs/fitlab_plan.md §6). Save to Rack (6.2) makes a piece of
+// a worn item; on a product-page screenshot it carries the product's details.
 
 type Box = [number, number, number, number];
 const STEP = 10;
@@ -65,7 +69,6 @@ function Details({ item }: { item: ExtractionItem }) {
           Confidence: {conf.map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(", ")}
         </p>
       )}
-      <p className="text-sm text-text-muted">Finding this to buy arrives with the search lanes (Phase 6.4).</p>
     </div>
   );
 }
@@ -131,7 +134,19 @@ export function InspoViewer({ detail }: { detail: ExtractionDetail }) {
       </div>
 
       <div className="flex flex-col gap-5">
+        {detail.page && (
+          <div data-testid="inspo-product-page" className="rounded-inner border border-accent px-4 py-3">
+            <p className="label-mono text-text-muted">Product page</p>
+            <p className="mt-1 text-base text-text">
+              {[detail.page.title, detail.page.brand, money(detail.page.price, detail.page.currency)].filter(Boolean).join(", ") || "A shop's product page"}
+            </p>
+          </div>
+        )}
         {item ? <Details item={item} /> : <p className="text-sm text-text-muted">Nothing was found in this image.</p>}
+        {item && (
+          <SaveToRack key={item.id} item={item} page={detail.page}
+                      onlyWorn={detail.items.filter((i) => ["clothing", "footwear", "accessory"].includes(i.kind)).length === 1} />
+        )}
         {item && !adjusting && (
           <div>
             <button type="button" data-testid="inspo-adjust" className={button.secondary} onClick={() => setAdjusting(true)}>

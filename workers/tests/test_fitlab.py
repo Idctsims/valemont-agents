@@ -177,6 +177,36 @@ class SchemaShape(unittest.TestCase):
         self.assertEqual(r.items[0].confidence, {"kind": 0.9})
 
 
+class ProductPage(unittest.TestCase):
+    """6.2: a product-page screenshot's product, read by the same call (owner Q2)."""
+
+    PAGE = {"is_product_page": True, "title": "Heavyweight Chore Coat", "brand": "DXL", "price": 128,
+            "currency": "usd", "color": "Olive", "sizes": [{"label": "4XLT", "available": True},
+                                                           {"label": "5XLT", "available": None}, {"label": "", "available": True}],
+            "photo_box": [145, 313, 579, 815], "item_index": 0}
+
+    def test_a_product_page_is_read_and_cleaned(self):
+        r = vision.analyze(IMG, "scene_items", purpose="vision_detect",
+                           complete=FakeComplete(message({"page": self.PAGE, "items": [COAT]})))
+        self.assertEqual(r.page, {"title": "Heavyweight Chore Coat", "brand": "DXL", "price": 128.0, "currency": "USD",
+                                  "color": "Olive", "sizes": [{"label": "4XLT", "available": True},
+                                                              {"label": "5XLT", "available": None}],
+                                  "photo_box": [200, 200, 800, 520], "item_index": 0})
+
+    def test_not_a_product_page_or_a_bad_one_is_none_and_the_items_stand(self):
+        for page in ({"is_product_page": False}, None, "x", {"is_product_page": "yes"}):
+            r = vision.analyze(IMG, "scene_items", purpose="vision_detect",
+                               complete=FakeComplete(message({"page": page, "items": [COAT]})))
+            self.assertIsNone(r.page, page)
+            self.assertEqual(len(r.items), 1)
+
+    def test_a_guess_never_passes_as_a_price_or_an_index(self):
+        page = dict(self.PAGE, price="$128", item_index=7, currency="dollars")
+        r = vision.analyze(IMG, "scene_items", purpose="vision_detect",
+                           complete=FakeComplete(message({"page": page, "items": [COAT]})))
+        self.assertEqual((r.page["price"], r.page["item_index"], r.page["currency"]), (None, None, None))
+
+
 class DetectJob(unittest.TestCase):
     ITEM = ledger.InboxItem(41, "image", 724, 1568, "inbox/0b0c4e3a-1f2d-4c5b-9a8e-7d6c5b4a3f2e.jpg", False)
 

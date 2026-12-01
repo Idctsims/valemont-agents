@@ -17,6 +17,7 @@ import unittest
 import uuid
 
 import psycopg
+import psycopg.types.json
 
 from core import ledger, vision
 from fitlab import detect_job, slots
@@ -58,7 +59,7 @@ class Bucket(FitlabSqlCase):
     """The dashboard-made bucket (owner, Nov 30), as db/096 asserts it: read over DATABASE_URL."""
 
     def test_private_with_exactly_the_owner_policies(self) -> None:
-        """db/096: the owner read alone; from db/097, the owner read and the owner upload (uploads/ only)."""
+        """db/096: the owner read alone; db/097 adds the owner upload (uploads/ only); db/098 the owner pieces (pieces/ only)."""
         with _rolled_back() as conn:
             self.assertEqual(conn.execute("SELECT public FROM storage.buckets WHERE id = 'fitlab'").fetchone(), (False,))
             rows = conn.execute("""
@@ -67,13 +68,19 @@ class Bucket(FitlabSqlCase):
                    AND (coalesce(qual, '') || ' ' || coalesce(with_check, '')) LIKE '%''fitlab''%'
                  ORDER BY cmd""").fetchall()
             upload = conn.execute("SELECT to_regprocedure('public.inbox_upload(text, integer, integer, text, text)')").fetchone()[0]
-            self.assertEqual([r[1] for r in rows], ["INSERT", "SELECT"] if upload else ["SELECT"], rows)
+            pieces = conn.execute("SELECT to_regclass('public.pieces')").fetchone()[0]
+            want = ["SELECT"] + (["INSERT"] if upload else []) + (["INSERT"] if pieces else [])
+            self.assertEqual(sorted(r[1] for r in rows), sorted(want), rows)
             for name, cmd, roles, cond in rows:  # the dashboard appends a suffix to each name
-                self.assertTrue(name.startswith("fitlab owner upload" if cmd == "INSERT" else "fitlab owner read"), name)
                 self.assertEqual(roles, "{authenticated}")
                 self.assertIn("is_owner()", cond)
-                if cmd == "INSERT":
+                if cmd == "SELECT":
+                    self.assertTrue(name.startswith("fitlab owner read"), name)
+                elif name.startswith("fitlab owner upload"):
                     self.assertIn("'uploads/%'", cond)
+                else:
+                    self.assertTrue(name.startswith("fitlab owner pieces"), name)
+                    self.assertIn("'pieces/%'", cond)
 
 
 class Access(FitlabSqlCase):
@@ -207,6 +214,50 @@ class AppUpload(FitlabSqlCase):
             with self.assertRaises(psycopg.errors.RaiseException):
                 with conn.transaction():
                     conn.execute("SELECT inbox_upload(%s, 10, 10, %s)", (f"uploads/{uuid.uuid4()}.jpg", SIGNED))
+
+
+class Pieces(FitlabSqlCase):
+    """db/098: pieces, their images and snapshots, saved together by the owner."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        with _rolled_back() as conn:
+            if conn.execute("SELECT to_regclass('public.pieces')").fetchone()[0] is None:
+                raise unittest.SkipTest("db/098 not pasted")
+
+    LINK = {"source": "link", "kind": "clothing", "slot": "outer", "category": "chore coat", "title": "tests_live coat",
+            "url": None, "domain": "tests-live.invalid"}
+
+    def test_a_link_piece_with_its_images_and_snapshot(self) -> None:
+        with _rolled_back() as conn:
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+            d = f"pieces/{uuid.uuid4()}/"
+            piece = dict(self.LINK, url=f"https://tests-live.invalid/p/{uuid.uuid4()}")
+            pid = conn.execute("SELECT piece_save(%s::jsonb, %s::jsonb, %s::jsonb)", (
+                psycopg.types.json.Json(piece), psycopg.types.json.Json([{"storage_path": d + "0.jpg"}, {"storage_path": d + "1.webp"}]),
+                psycopg.types.json.Json({"step": "jsonld", "http_status": 200, "price": 128, "currency": "USD",
+                                         "sizes": [{"label": "4XLT", "available": True}]}))).fetchone()[0]
+            self.assertEqual(conn.execute("SELECT slot, status, is_test FROM pieces WHERE id = %s", (pid,)).fetchone(), ("outer", "want", False))
+            self.assertEqual(conn.execute("SELECT count(*) FROM piece_images WHERE piece_id = %s", (pid,)).fetchone()[0], 2)
+            self.assertEqual(conn.execute("SELECT step, price FROM piece_snapshots WHERE piece_id = %s", (pid,)).fetchone()[:1], ("jsonld",))
+            with self.assertRaises(psycopg.errors.UniqueViolation):
+                with conn.transaction():
+                    conn.execute("SELECT piece_save(%s::jsonb, '[]', '{\"step\": \"jsonld\"}')", (psycopg.types.json.Json(piece),))
+
+    def test_grants_and_the_owner_only(self) -> None:
+        with _rolled_back() as conn:
+            for t in ("pieces", "piece_images", "piece_snapshots"):
+                self.assertFalse(conn.execute("SELECT has_table_privilege('anon', %s, 'SELECT')", (f"public.{t}",)).fetchone()[0])
+                self.assertFalse(conn.execute("SELECT has_table_privilege('authenticated', %s, 'INSERT')", (f"public.{t}",)).fetchone()[0])
+                self.assertTrue(conn.execute("SELECT has_table_privilege('valemont_readonly', %s, 'SELECT')", (f"public.{t}",)).fetchone()[0])
+            self.assertFalse(conn.execute("SELECT has_column_privilege('authenticated', 'public.pieces', 'url', 'UPDATE')").fetchone()[0])
+            self.assertTrue(conn.execute("SELECT has_column_privilege('authenticated', 'public.pieces', 'status', 'UPDATE')").fetchone()[0])
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(uuid.uuid4()),))
+            with self.assertRaises(psycopg.errors.RaiseException):
+                with conn.transaction():
+                    conn.execute("SELECT piece_save(%s::jsonb, '[]', '{\"step\": \"manual\"}')",
+                                 (psycopg.types.json.Json(dict(self.LINK, url="https://tests-live.invalid/x")),))
 
 
 if __name__ == "__main__":

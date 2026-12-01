@@ -135,6 +135,15 @@ pick.
     - So 6.2 also reads a product-page screenshot (image, name, price,
       size), which works on every site.
     - Pinterest board sync stays in the Chat 6 plan for later, unchanged.
+22. **Phase 6.2 approved and built (owner, 2026-12-01: "go with your
+    recommendations, build it").**
+    - Links are read in the web app, under the owner's session.
+    - The vision call decides whether a screenshot is a product page.
+    - A Pinterest link becomes Inspo.
+    - The Lookbook opens to the Rack.
+    - Up to 4 images are kept per linked piece.
+    - Watch stays in 6.6.
+    - db/098 is reserved; `docs/fitlab_phase62.md` holds the build record.
 
 Where it sits: both features fold into Chat 6 (the Lookbook and the vision
 service). The sequence stands (owner, Nov 2): 8 → 9 → 10–12 → 6 → 13. This
