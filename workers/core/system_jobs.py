@@ -207,6 +207,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping
 
@@ -267,6 +268,16 @@ DB_SIZE_THRESHOLDS_MB = (400, 450)
 DB_SIZE_REALERT_HOURS = 24 * 30
 
 QUEUE_BATCH = 20
+#: A poller run stops claiming new jobs after this long (the job in hand still
+#: finishes): a batch of queued work spreads over the 10 s ticks instead of
+#: holding one run for minutes (owner, Nov 30: arsenal_pool_collect's ~40
+#: verify jobs held the 15:40 UTC run ~2-3 min, every tick was skipped, and
+#: the monitor pushed "job_queue needs attention" while it was working).
+QUEUE_RUN_BUDGET_S = 5.0
+#: The poller fires every 10 s but is held to a minute by the monitor (stale
+#: after 2 min): one queued job may run that long by itself (a title hook took
+#: 23-80 s), and a busy poller is not a dead one.
+QUEUE_TICK_S, QUEUE_EXPECTED_S = 10, 60
 QUEUE_BACKOFF_BASE = timedelta(seconds=30)  # 30 s, 60 s, 2 min, 4 min
 #: A queued job that failed only for the Anthropic account's credit.
 QUEUE_CREDIT_DEFER = timedelta(hours=1)
@@ -549,11 +560,15 @@ def backoff(attempt: int) -> timedelta:
     return QUEUE_BACKOFF_BASE * (2 ** (attempt - 1))
 
 
-def poll_queue(handlers: Mapping[str, QueueHandler] = QUEUE_HANDLERS) -> None:
+def poll_queue(handlers: Mapping[str, QueueHandler] = QUEUE_HANDLERS, *,
+               clock: Callable[[], float] = time.monotonic) -> None:
     abandoned = ledger.queue_fail_exhausted()
     if abandoned:
         log.warning("job_queue: failed %d job(s) abandoned on their last attempt", abandoned)
+    started = clock()
     for _ in range(QUEUE_BATCH):
+        if clock() - started >= QUEUE_RUN_BUDGET_S:
+            return  # the rest waits for the next tick (10 s)
         job = ledger.queue_claim()
         if job is None:
             return
@@ -806,7 +821,8 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
         SystemJob("db_size", 24 * 60 * 60,
                   CronTrigger(hour=3, minute=0, timezone="America/Chicago"),
                   check_db_size, misfire_grace=3600),
-        SystemJob("job_queue", 10, IntervalTrigger(seconds=10), poll_queue, misfire_grace=9),
+        SystemJob("job_queue", QUEUE_EXPECTED_S, IntervalTrigger(seconds=QUEUE_TICK_S), poll_queue,
+                  misfire_grace=QUEUE_TICK_S - 1),
         SystemJob(EGRESS_JOB, EGRESS_INTERVAL_S, IntervalTrigger(seconds=EGRESS_INTERVAL_S), egress_job,
                   misfire_grace=600, start_delay_s=120),
         SystemJob("goals_rollover", WEEK_S,

@@ -502,6 +502,27 @@ class Queue(SystemTestCase):
         system_jobs.poll_queue()
         self.assertEqual(self.ledger.names(), ["queue_fail_exhausted"])
 
+    def test_a_run_stops_claiming_after_its_budget_and_finishes_the_job_in_hand(self) -> None:
+        # Owner, Nov 30: arsenal_pool_collect's verify jobs held one run for minutes.
+        t = [0.0]
+
+        def slow(_: Any) -> None:
+            t[0] += 3.0  # each job takes 3 s
+        self.ledger.queue = [QueuedJob(i, "slow", {}, 1) for i in range(10, 20)]
+        system_jobs.poll_queue({"slow": slow}, clock=lambda: t[0])
+        done = [args[0] for name, args in self.ledger.calls if name == "queue_done"]
+        self.assertEqual(done, [10, 11])  # 0 s and 3 s claim; at 6 s (>= 5) it stops
+        self.assertEqual(len(self.ledger.queue), 8)  # left for the next tick
+
+    def test_one_long_job_still_runs_whole(self) -> None:
+        t = [0.0]
+
+        def long(_: Any) -> None:
+            t[0] += 80.0
+        self.ledger.queue = [QueuedJob(30, "long", {}, 1), QueuedJob(31, "long", {}, 1)]
+        system_jobs.poll_queue({"long": long}, clock=lambda: t[0])
+        self.assertEqual([a[0] for n, a in self.ledger.calls if n == "queue_done"], [30])
+
 
 # ---------------------------------------------------------------- registry
 
@@ -583,7 +604,10 @@ class Registry(unittest.TestCase):
         self.assertEqual(str(built["consensus"].trigger.timezone), "America/Chicago")
         self.assertEqual(str(built["feed_prune"].trigger.timezone), "America/Chicago")
         self.assertEqual(built["heartbeat"].expected_interval_s, 60)
-        self.assertEqual(built["job_queue"].expected_interval_s, 10)
+        # Fires every 10 s; held to a minute by the monitor, stale after 2 (owner, Nov 30).
+        self.assertEqual(built["job_queue"].expected_interval_s, 60)
+        self.assertIn("0:00:10", str(built["job_queue"].trigger))
+        self.assertEqual(built["job_queue"].misfire_grace, 9)
         self.assertEqual(built["db_size"].expected_interval_s, 86400)
         self.assertEqual(str(built["db_size"].trigger.timezone), "America/Chicago")
         self.assertEqual(built["health_monitor"].start_delay_s, 90)
