@@ -2520,10 +2520,15 @@ def feed_story_centroids(ids: Sequence[int], *,
 #: The summary backlog the health monitor watches (owner, 2026-10-12): kept,
 #: real stories still waiting for a summary (a try left) that were first seen
 #: more than `min_age_h` hours ago. Trailers (db/051) are never summarized,
-#: so they are never a backlog.
+#: so they are never a backlog. Nor is a story with no lead item (owner, Nov
+#: 30): the summary queue joins through it and the 48-hour retirement requires
+#: it, so such a story is never tried and never retired. 203 of them (Nov
+#: 15-24) held this count just over 200, and every redeploy more than 24 h
+#: after the last push sent "Feed summaries are behind" again (Nov 24, 25, 30).
 FEED_SUMMARY_BACKLOG_SQL: Final = """
     SELECT count(*) FROM stories
      WHERE summary IS NULL AND filtered_reason IS NULL AND NOT is_test
+       AND lead_item_id IS NOT NULL
        AND summary_attempts < %(max_attempts)s
        AND first_seen_at < now() - make_interval(hours => %(min_age_h)s)
        AND NOT ('screening' = ANY (pillars))

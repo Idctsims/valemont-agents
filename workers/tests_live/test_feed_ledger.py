@@ -269,6 +269,12 @@ class Summaries(FeedLedgerCase):
                          ([old, filt, spent, tst],))
             conn.execute("UPDATE stories SET summary_attempts = 2 WHERE id = %s", (spent,))
             self.assertEqual(ledger.feed_summary_backlog(2, 2, conn=conn), before + 1)
+            # A story with no lead item is never queued nor retired, so it is never a
+            # backlog (owner, Nov 30: 203 such stories made every redeploy re-push).
+            conn.execute("UPDATE stories SET lead_item_id = NULL WHERE id = %s", (old,))
+            self.assertEqual(ledger.feed_summary_backlog(2, 2, conn=conn), before)
+            queued = {j.story_id for j in ledger.feed_summary_queue(100000, 2, conn=conn)}
+            self.assertNotIn(old, queued)
 
     def test_queue_saves_and_test_stories_never_queue(self) -> None:
         with _rolled_back() as conn:
