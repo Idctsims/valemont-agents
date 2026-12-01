@@ -149,6 +149,34 @@ class Analyze(unittest.TestCase):
             vision.Image(width=0, height=10, url="https://a")
 
 
+class SchemaShape(unittest.TestCase):
+    """The shapes the API accepts (Dec 1: it refused a type list carrying an enum,
+    req_011ChaVVEkDTex9zad6mP84M): nullables as anyOf, every object closed, no open maps."""
+
+    def walk(self, node, path="$"):
+        if isinstance(node, dict):
+            self.assertNotIsInstance(node.get("type"), list, f"{path}: a type list")
+            if node.get("type") == "object":
+                self.assertIs(node.get("additionalProperties"), False, f"{path}: an open object")
+                self.assertEqual(set(node.get("required", [])), set(node.get("properties", {})), f"{path}: required")
+            for k, v in node.items():
+                self.walk(v, f"{path}.{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                self.walk(v, f"{path}[{i}]")
+
+    def test_both_schemas(self):
+        for schema in vision.SCHEMAS:
+            self.walk(vision.schema_for(schema), schema)
+
+    def test_pairs_come_back_as_maps(self):
+        raw = dict(COAT, attributes=[{"name": "color", "value": "olive"}, {"name": "material", "value": "canvas"}],
+                   confidence=[{"name": "kind", "value": 0.9}, {"name": "x", "value": 3}])
+        r = vision.analyze(IMG, "scene_items", purpose="vision_detect", complete=FakeComplete(message({"items": [raw]})))
+        self.assertEqual(r.items[0].attributes, {"color": "olive", "material": "canvas"})
+        self.assertEqual(r.items[0].confidence, {"kind": 0.9})
+
+
 class DetectJob(unittest.TestCase):
     ITEM = ledger.InboxItem(41, "image", 724, 1568, "inbox/0b0c4e3a-1f2d-4c5b-9a8e-7d6c5b4a3f2e.jpg", False)
 

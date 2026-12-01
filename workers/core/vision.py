@@ -99,8 +99,22 @@ class Analysis:
 
 # ------------------------------------------------------------------ the asks
 
+#: Structured outputs (Dec 1, req_011ChaVVEkDTex9zad6mP84M): the API refused
+#: `{"type": ["string", "null"], "enum": [...]}`. Nullable fields are
+#: `anyOf` (as arsenal/cards.py), every object closes with additionalProperties
+#: false, and open maps (attributes, confidence) are lists of pairs, which the
+#: validation below turns back into maps. tests/test_fitlab.py checks the shape.
+
+def _nullable(inner: dict[str, Any]) -> dict[str, Any]:
+    return {"anyOf": [inner, {"type": "null"}]}
+
+
+def _pairs(value_type: str) -> dict[str, Any]:
+    return {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["name", "value"],
+                                       "properties": {"name": {"type": "string"}, "value": {"type": value_type}}}}
+
+
 def _scene_schema() -> dict[str, Any]:
-    conf = {"type": "object", "additionalProperties": {"type": "number"}}
     return {
         "type": "object", "additionalProperties": False, "required": ["items"],
         "properties": {"items": {"type": "array", "items": {
@@ -109,30 +123,30 @@ def _scene_schema() -> dict[str, Any]:
             "properties": {
                 "kind": {"type": "string", "enum": list(KINDS)},
                 "category": {"type": "string"},
-                "slot": {"type": ["string", "null"], "enum": [*SLOTS, None]},
-                "attributes": {"type": "object", "additionalProperties": {"type": "string"}},
-                "brand_guess": {"type": ["string", "null"]},
-                "confidence": conf,
+                "slot": _nullable({"type": "string", "enum": list(SLOTS)}),
+                "attributes": _pairs("string"),
+                "brand_guess": _nullable({"type": "string"}),
+                "confidence": _pairs("number"),
                 "box": {"type": "array", "items": {"type": "integer"}},
             }}}},
     }
 
 
 def _slip_schema() -> dict[str, Any]:
+    text = _nullable({"type": "string"})
     return {
         "type": "object", "additionalProperties": False,
         "required": ["book", "stake", "payout", "legs", "confidence"],
         "properties": {
-            "book": {"type": ["string", "null"]},
-            "stake": {"type": ["number", "null"]},
-            "payout": {"type": ["number", "null"]},
+            "book": text,
+            "stake": _nullable({"type": "number"}),
+            "payout": _nullable({"type": "number"}),
             "legs": {"type": "array", "items": {
                 "type": "object", "additionalProperties": False,
                 "required": ["subject", "market", "line", "side", "odds"],
                 "properties": {"subject": {"type": "string"}, "market": {"type": "string"},
-                               "line": {"type": ["string", "null"]}, "side": {"type": ["string", "null"]},
-                               "odds": {"type": ["string", "null"]}}}},
-            "confidence": {"type": "object", "additionalProperties": {"type": "number"}},
+                               "line": text, "side": text, "odds": text}}},
+            "confidence": _pairs("number"),
         },
     }
 
@@ -200,8 +214,19 @@ def _text(value: Any, lo: int, hi: int) -> str | None:
     return t if lo <= len(t) <= hi else None
 
 
+def as_map(value: Any) -> dict[str, Any]:
+    """[{"name": k, "value": v}, ...] (the schema's form) or a plain map -> a map."""
+    if isinstance(value, Mapping):
+        return dict(value)
+    if isinstance(value, list):
+        return {str(p["name"]): p.get("value") for p in value
+                if isinstance(p, Mapping) and isinstance(p.get("name"), str)}
+    return {}
+
+
 def _confidence(value: Any) -> dict[str, float]:
-    if not isinstance(value, Mapping):
+    value = as_map(value)
+    if not value:
         return {}
     out: dict[str, float] = {}
     for k, v in list(value.items())[:20]:
@@ -229,8 +254,8 @@ def scene_items(data: Any, width: int, height: int,
             dropped.append(f"item {category or '?'}: " + ("kind" if kind not in KINDS else "category" if category is None else "box"))
             continue
         slot, flagged = slot_for(kind, category, raw.get("slot"))
-        attrs = {str(k)[:40]: t for k, v in list((raw.get("attributes") or {}).items())[:12]
-                 if (t := _text(v, 1, 120)) is not None} if isinstance(raw.get("attributes"), Mapping) else {}
+        attrs = {str(k)[:40]: t for k, v in list(as_map(raw.get("attributes")).items())[:12]
+                 if (t := _text(v, 1, 120)) is not None}
         items.append(Item(idx=len(items), kind=kind, category=category, slot=slot, slot_flagged=flagged,
                           attributes=attrs, brand_guess=_text(raw.get("brand_guess"), 1, 120),
                           confidence=_confidence(raw.get("confidence")), box=box))
@@ -245,7 +270,7 @@ def slip(data: Any) -> dict[str, Any]:
     for leg in data["legs"]:
         if not isinstance(leg, Mapping) or _text(leg.get("subject"), 1, 200) is None:
             raise VisionError("a slip leg without a subject")
-    return dict(data)
+    return dict(data) | {"confidence": _confidence(data.get("confidence"))}
 
 
 # ---------------------------------------------------------------- the call
