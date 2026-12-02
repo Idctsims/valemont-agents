@@ -37,6 +37,8 @@ export async function registerUploads(input: {
   files: { path: string; width: number; height: number }[];
   /** 6.5: mark each as a style reference (db/100 style_ref_marks). */
   asReference?: boolean;
+  /** A screenshot for a piece already on the Rack (db/101 piece_attach_upload). */
+  attachPieceId?: number;
 }): Promise<ActionResult<{ results: Registered[] }>> {
   return settle(async () => {
     await requireOwner();
@@ -70,6 +72,13 @@ export async function registerUploads(input: {
         const wait = /40 uploads in 10 minutes/.test(error.message);
         results.push({ path: f.path, ok: false, error: wait ? "That's 40 in 10 minutes. Wait a few minutes." : `Couldn't record it: ${error.message}` });
         continue;
+      }
+      if (input.attachPieceId) {
+        const att = await supabase.rpc("piece_attach_upload", { p_piece: Number(input.attachPieceId), p_item: data as number });
+        if (att.error) {
+          results.push({ path: f.path, ok: true, id: data as number, error: `Added to Inspo, but not to this piece: ${att.error.message}` });
+          continue;
+        }
       }
       if (input.asReference) {
         const mark = await supabase.from("style_ref_marks").insert({ inbox_item_id: data as number, is_on: true });

@@ -7,6 +7,7 @@ import { refresh } from "next/cache";
 import { Refusal, settle, type ActionResult } from "@/lib/action-result";
 import { requireOwner } from "@/lib/auth";
 import { reuseRefusal } from "@/lib/fitlab/build";
+import { detailsPatch, fromUpload } from "@/lib/fitlab/piece-edit";
 import { SIGNED_URL_SECONDS, jpegSize } from "@/lib/fitlab/inbox";
 import { isPinterest, type ProductRead, type SizeRow } from "@/lib/fitlab/ingest";
 import { downloadImages, pinImage, readProduct } from "@/lib/fitlab/link";
@@ -197,7 +198,11 @@ export async function saveItem(input: {
   });
 }
 
-export async function editPiece(input: { id: number; status?: string; slot?: string; notes?: string }): Promise<ActionResult> {
+export async function editPiece(input: {
+  id: number; status?: string; slot?: string; notes?: string;
+  /** The Edit button (owner, Dec 1): the piece's details. */
+  title?: string | null; brand?: string | null; color?: string | null; category?: string | null;
+}): Promise<ActionResult> {
   return settle(async () => {
     await requireOwner();
     const id = Number(input.id);
@@ -212,10 +217,52 @@ export async function editPiece(input: { id: number; status?: string; slot?: str
       patch.slot = input.slot;
     }
     if (input.notes !== undefined) patch.notes = input.notes.trim().slice(0, 1000) || null;
+    try {
+      Object.assign(patch, detailsPatch({ title: input.title, brand: input.brand, color: input.color, category: input.category }));
+    } catch (e) {
+      throw new Refusal((e as Error).message);
+    }
     if (Object.keys(patch).length === 0) return;
     const supabase = await createClient();
     const { error } = await supabase.from("pieces").update(patch).eq("id", id);
     if (error) throw new Refusal(`Couldn't save that: ${error.message}`);
+    refresh();
+  });
+}
+
+/**
+ * From a screenshot added to this piece (db/101 piece_add_from_upload): its
+ * product page's price and sizes as a new reading, and/or the screenshot as a
+ * photo (cropped to the product photo when the page showed one).
+ */
+export async function pieceFromUpload(input: { pieceId: number; itemId: number; details: boolean; photo: boolean }): Promise<ActionResult> {
+  return settle(async () => {
+    await requireOwner();
+    await marker();
+    const pieceId = Number(input.pieceId);
+    const itemId = Number(input.itemId);
+    if (![pieceId, itemId].every((v) => Number.isSafeInteger(v) && v > 0)) throw new Refusal("Unknown screenshot.");
+    if (!input.details && !input.photo) throw new Refusal("Nothing to add.");
+    const supabase = await createClient();
+    const [{ data: piece }, { data: ext }] = await Promise.all([
+      supabase.from("pieces").select("slot").eq("id", pieceId).maybeSingle(),
+      supabase.from("extractions").select("result").eq("inbox_item_id", itemId).maybeSingle(),
+    ]);
+    if (!piece) throw new Refusal("That piece is gone.");
+    if (!ext) throw new Refusal("That screenshot isn't read yet. Give it a minute.");
+    const page = ((ext.result as { page?: { price: number | null; currency: string | null; sizes: SizeRow[]; photo_box: number[] | null } | null } | null)?.page) ?? null;
+    const can = fromUpload(page);
+    if (input.details && !can.details) throw new Refusal("No price or sizes were read from that screenshot.");
+    const priced = page && page.price !== null && page.price > 0 && page.currency;
+    const { error } = await supabase.rpc("piece_add_from_upload", {
+      p_piece: pieceId, p_item: itemId,
+      p_snapshot: input.details && page
+        ? { price: priced ? page.price : null, currency: priced ? page.currency : null, sizes: sizesOf(page.sizes, piece.slot) }
+        : null,
+      p_photo: !!input.photo,
+      p_crop: input.photo ? can.crop : null,
+    });
+    if (error) throw new Refusal(/at most 10 images/.test(error.message) ? "This piece already has 10 pictures." : `Couldn't add that: ${error.message}`);
     refresh();
   });
 }

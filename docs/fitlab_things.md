@@ -42,6 +42,20 @@ go. The owner's categories (`fitlab_plan.md` §0.3, Nov 30) put them in
 - **Cost:** nothing new per save except the existing ~$0.001 Haiku read when a
   shop page can't be read directly. No SerpApi search without a tap.
 
+## Also in db/101: a piece already on the Rack (owner, Dec 1)
+
+"Needs to be added for even if a piece is already on the rack, like an edit
+button as well." On a piece's page:
+- **Edit details:** its name, brand, colour and what it is (db/098 already
+  allows these; the page now offers them).
+- **Add a screenshot of this piece:** uploaded and read like any Inspo
+  screenshot, and linked to the piece (`piece_uploads`). Once read, its
+  product page offers **Use its price and sizes** (a new reading, step
+  `screenshot`) and **Add as a photo** (cropped to the product photo when the
+  page showed one). Nothing is taken without a tap.
+- The Rack and Spaces & Gear also gained **Add a screenshot** beside Add a link,
+  opening Inspo's upload box.
+
 ## Done when (the owner ticks)
 
 - [ ] A lamp (or any non-clothing item) on an Inspo image saves to Spaces or
@@ -50,5 +64,7 @@ go. The owner's categories (`fitlab_plan.md` §0.3, Nov 30) put them in
       with its price and photos
 - [ ] Spaces & Gear lists both shelves; a thing can move shelf, be marked
       owned, and be archived
+- [ ] On a piece already on the Rack, Edit details saves; a product-page
+      screenshot added to it gives it a price and sizes, or a photo
 - [ ] The migration applied and verified, recorded the same session; the live
       suite green
