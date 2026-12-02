@@ -12,6 +12,7 @@ import { requireOwner } from "@/lib/auth";
 import { showTests } from "@/lib/fitlab/marker";
 import { SLOT_LABEL } from "@/lib/fitlab/match";
 import { pieceUploads } from "@/lib/fitlab/piece-uploads";
+import { shopName } from "@/lib/fitlab/shop";
 import { pieceDetail } from "@/lib/fitlab/rack";
 import { createClient } from "@/lib/supabase/server";
 import { sizeFits } from "@/lib/fitlab/match";
@@ -93,7 +94,7 @@ export default async function PiecePage({ params }: PageProps<"/lookbook/rack/[i
           {p.url && (
             <a href={p.url} target="_blank" rel="noopener noreferrer" data-testid="piece-link"
                className="tap inline-flex items-center text-sm text-accent-ink underline underline-offset-4">
-              Open on {p.domain?.replace(/^www\./, "")}
+              Open on {shopName(p.domain)}
             </a>
           )}
           <PieceEdit id={p.id} status={p.status} slot={p.slot} notes={p.notes} />

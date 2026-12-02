@@ -98,17 +98,27 @@ export async function inboxTokens(): Promise<TokenRow[]> {
   return data ?? [];
 }
 
-/** The latest sends with each one's latest status. */
-export async function recentSends(tests: boolean, limit = 20): Promise<SendRow[]> {
+/** Inbox items that are a Rack piece's own screenshots (db/101 piece_uploads):
+ *  product photos, kept off Inspo (owner, Dec 2). */
+export async function pieceUploadItemIds(tests: boolean): Promise<Set<number>> {
   const supabase = await createClient();
-  const { data: items, error } = await supabase
+  const { data, error } = await supabase.from("piece_uploads").select("inbox_item_id").eq("is_test", tests);
+  if (error) throw new Error(`piece uploads: ${error.message}`);
+  return new Set((data ?? []).map((r) => r.inbox_item_id as number));
+}
+
+/** The latest sends with each one's latest status, leaving out the items in `hide`. */
+export async function recentSends(tests: boolean, limit = 20, hide: Set<number> = new Set()): Promise<SendRow[]> {
+  const supabase = await createClient();
+  const { data: rows, error } = await supabase
     .from("inbox_items")
     .select("id, kind, source, url, received_at")
     .eq("is_test", tests)
     .order("received_at", { ascending: false })
-    .limit(limit);
+    .limit(limit + hide.size);
   if (error) throw new Error(`inbox items: ${error.message}`);
-  if (!items?.length) return [];
+  const items = (rows ?? []).filter((i) => !hide.has(i.id)).slice(0, limit);
+  if (!items.length) return [];
   const { data: events, error: e2 } = await supabase
     .from("inbox_item_events")
     .select("item_id, status, reason, extraction_id, id")
@@ -130,16 +140,18 @@ export async function recentSends(tests: boolean, limit = 20): Promise<SendRow[]
   });
 }
 
-export async function recentExtractions(tests: boolean, limit = 30): Promise<ExtractionSummary[]> {
+/** The latest read images, leaving out those read from the inbox items in `hide`. */
+export async function recentExtractions(tests: boolean, limit = 30, hide: Set<number> = new Set()): Promise<ExtractionSummary[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const { data: rows, error } = await supabase
     .from("extractions")
-    .select("id, created_at, item_count, source, storage_path, extraction_items(category)")
+    .select("id, created_at, item_count, source, storage_path, inbox_item_id, extraction_items(category)")
     .eq("is_test", tests)
     .eq("schema", "scene_items")
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(limit + hide.size);
   if (error) throw new Error(`extractions: ${error.message}`);
+  const data = (rows ?? []).filter((r) => r.inbox_item_id == null || !hide.has(r.inbox_item_id)).slice(0, limit);
   const paths = [...new Set((data ?? []).map((r) => r.storage_path).filter((x): x is string => !!x))];
   const signed = new Map<string, string>();
   if (paths.length) {

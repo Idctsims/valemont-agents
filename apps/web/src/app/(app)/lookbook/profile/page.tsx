@@ -31,7 +31,8 @@ export default async function SizeProfilePage() {
           : "Fill this in once. Fit Lab only calls something \"in your size\" when it matches it, and never guesses a size."}
       />
       <div className="mx-auto max-w-3xl">
-        <ProfileForm current={current?.profile ?? null} />
+        <ProfileForm current={current?.profile ?? null} version={current?.version ?? null}
+                     savedAt={current ? when(current.created_at) : null} />
         {versions.length > 1 && (
           <div className="mt-10">
             <Fold label="Earlier versions" count={versions.length - 1}>

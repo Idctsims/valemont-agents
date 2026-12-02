@@ -193,13 +193,8 @@ test.describe("navigation registry", () => {
                                                  { label: "Screening Room", href: "/screening" },
                                                  // Fit Lab 6.1 (db/096), on the nav by the owner's call, Dec 1.
                                                  { label: "The Lookbook", href: "/lookbook/rack" },
-                                                 { label: "Fits", href: "/lookbook/fits" },
-                                                 { label: "Inspo", href: "/lookbook/inspo" },
-                                                 // Spaces & Gear (db/101).
-                                                 { label: "Spaces & Gear", href: "/lookbook/things" },
-                                                 // Fit Lab 6.5 (db/100).
-                                                 { label: "Style DNA", href: "/lookbook/style" },
-                                                 { label: "Size profile", href: "/lookbook/profile" }] },
+                                                 // Fits only (owner, Dec 2): the rest are the Lookbook's tabs.
+                                                 { label: "Fits", href: "/lookbook/fits" }] },
       // Chat 4 Phase 1.
       { key: "tech", name: "Tech", pages: [{ label: "Tech Hub", href: "/tech" }] },
       // Chat 3 Phase 3 (Sports News); Chat 7 Phase 3 (Game Day); Chat 8 Phase 1 (Betting).
