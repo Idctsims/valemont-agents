@@ -88,7 +88,8 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
   return (
     <>
       <LookbookHeader title="Rack" summary={summary}>
-        {!forBuild && <Link href="/lookbook/rack?adding=1#add" data-testid="rack-add-open" className={button.primary}>Add a link</Link>}
+        {!forBuild && <Link href="/lookbook/rack?adding=1#link-form" data-testid="rack-add-open" className={button.primary}>Add a link</Link>}
+        {!forBuild && <Link href="/lookbook/inspo?from=rack#upload-screenshots" data-testid="rack-add-screenshot" className={button.secondary}>Add a screenshot</Link>}
       </LookbookHeader>
       {!forBuild && <StyleStrip dna={dna} ready={ready} />}
       <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} forBuild={forBuild} open={(sp as { adding?: string }).adding === "1"} />

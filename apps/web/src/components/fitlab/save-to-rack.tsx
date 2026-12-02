@@ -28,9 +28,7 @@ export function SaveToRack({ item, page, onlyWorn }: { item: ExtractionItem; pag
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
-  if (!WORN.has(item.kind)) {
-    return <p className="text-sm text-text-muted">Things you don&apos;t wear go to Spaces and Gear in a later phase.</p>;
-  }
+  if (!WORN.has(item.kind)) return null;  // Spaces & Gear's (save-to-things.tsx)
 
   function save() {
     start(async () => {

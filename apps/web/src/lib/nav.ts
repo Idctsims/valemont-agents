@@ -68,6 +68,7 @@ export const NAV: NavGroup[] = [
         pages: [
           { label: "Fits", href: "/lookbook/fits" },
           { label: "Inspo", href: "/lookbook/inspo" },
+          { label: "Spaces & Gear", href: "/lookbook/things" },
           { label: "Style DNA", href: "/lookbook/style" },
           { label: "Size profile", href: "/lookbook/profile" },
         ],

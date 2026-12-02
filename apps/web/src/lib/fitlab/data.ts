@@ -69,6 +69,8 @@ export type ExtractionDetail = {
   model: string;
   label: string | null;
   imageUrl: string | null;
+  /** The screenshot is stored (a local test extraction has none): things can be kept from it. */
+  stored: boolean;
   items: ExtractionItem[];
 };
 
@@ -197,6 +199,7 @@ export async function extractionDetail(id: number, tests: boolean): Promise<Extr
     model: e.model,
     label: e.label,
     imageUrl,
+    stored: !!e.storage_path,
     items: (items ?? []).map((i) => ({
       id: i.id,
       idx: i.idx,

@@ -48,7 +48,9 @@ async function cropToUpload(imageUrl: string, box: number[]): Promise<string | n
   }
 }
 
-function Result({ hit, slot, saveHref }: { hit: Hit; slot: string | null; saveHref?: (link: string) => string }) {
+function Result({ hit, slot, saveHref, sized = true }: { hit: Hit; slot: string | null; saveHref?: (link: string) => string; sized?: boolean }) {
+  // A non-clothing item's result goes to Spaces & Gear, not the Rack.
+  const saveLabel = sized ? "Save to Rack" : "Save to Spaces & Gear";
   const [fit, setFit] = useState<{ fit: Fit; size: string | null; blocked: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, run] = useTransition();
@@ -65,7 +67,7 @@ function Result({ hit, slot, saveHref }: { hit: Hit; slot: string | null; saveHr
         </a>
         <span className="font-mono text-xs tabular-nums text-text-muted">{[hit.priceText, hit.source].filter(Boolean).join("  ")}</span>
         <span className="flex flex-wrap items-center gap-2">
-          {fit ? (
+          {!sized ? null : fit ? (
             fit.blocked ? <span className="text-xs text-text-muted">The shop blocked the size check</span> : <FitBadge fit={fit.fit} size={fit.size} />
           ) : (
             <button type="button" data-testid="find-check-size" className={button.ghost} disabled={busy}
@@ -77,7 +79,7 @@ function Result({ hit, slot, saveHref }: { hit: Hit; slot: string | null; saveHr
               {busy ? "Checking" : "Check my size"}
             </button>
           )}
-          <Link href={saveHref ? saveHref(hit.link) : `/lookbook/rack?add=${encodeURIComponent(hit.link)}`} data-testid="find-save" className={button.ghost}>Save to Rack</Link>
+          <Link href={saveHref ? saveHref(hit.link) : `/lookbook/rack?add=${encodeURIComponent(hit.link)}`} data-testid="find-save" className={button.ghost}>{saveLabel}</Link>
         </span>
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
       </div>
@@ -131,7 +133,10 @@ export function FindIt({ item, box, imageUrl, saveHref, heading = "Find it" }: {
             <p className="text-sm text-text-muted">Nothing found. Try the other lane, or adjust the box.</p>
           ) : (
             <ul className="border-t border-border">
-              {res.results.map((h, i) => <Result key={`${h.link}-${i}`} hit={h} slot={item.slot} saveHref={saveHref} />)}
+              {res.results.map((h, i) => (
+                <Result key={`${h.link}-${i}`} hit={h} slot={item.slot} saveHref={saveHref}
+                        sized={["clothing", "footwear", "accessory"].includes(item.kind)} />
+              ))}
             </ul>
           )}
         </>

@@ -11,6 +11,7 @@ const SECTIONS = [
   { key: "rack", label: "Rack", href: "/lookbook/rack" },
   { key: "inspo", label: "Inspo", href: "/lookbook/inspo" },
   { key: "fits", label: "Fits", href: "/lookbook/fits" },
+  { key: "things", label: "Spaces & Gear", href: "/lookbook/things" },
   { key: "style", label: "Style DNA", href: "/lookbook/style" },
   { key: "profile", label: "Sizes", href: "/lookbook/profile" },
 ] as const;
@@ -18,6 +19,7 @@ const SECTIONS = [
 export function lookbookSection(path: string): string {
   if (path.startsWith("/lookbook/inspo") || path.startsWith("/lookbook/build")) return "inspo";
   if (path.startsWith("/lookbook/fits")) return "fits";
+  if (path.startsWith("/lookbook/things")) return "things";
   if (path.startsWith("/lookbook/style")) return "style";
   if (path.startsWith("/lookbook/profile")) return "profile";
   return "rack";

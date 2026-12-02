@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { PieceDetailsEdit } from "@/components/fitlab/piece-details-edit";
 import { PieceEdit } from "@/components/fitlab/piece-edit";
+import { PieceUploads } from "@/components/fitlab/piece-uploads";
+import { UploadScreenshots } from "@/components/fitlab/upload-screenshots";
 import { FitBadge, PieceImageView, money } from "@/components/fitlab/piece-image";
 import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { showTests } from "@/lib/fitlab/marker";
 import { SLOT_LABEL } from "@/lib/fitlab/match";
+import { pieceUploads } from "@/lib/fitlab/piece-uploads";
 import { pieceDetail } from "@/lib/fitlab/rack";
 import { createClient } from "@/lib/supabase/server";
 import { sizeFits } from "@/lib/fitlab/match";
@@ -40,13 +44,16 @@ export default async function PiecePage({ params }: PageProps<"/lookbook/rack/[i
     .order("version", { ascending: false }).limit(1).maybeSingle();
   const profile = (prof?.profile as SizeProfile | undefined) ?? null;
   const price = money(p.price, p.currency);
+  const uploads = await pieceUploads(p.id, tests);
 
   return (
     <>
       <LookbookHeader
         title={p.title ?? p.category}
         summary={[SLOT_LABEL[p.slot as keyof typeof SLOT_LABEL] ?? p.slot, p.brand, price, p.color].filter(Boolean).join(" · ")}
-      />
+      >
+        <PieceDetailsEdit id={p.id} title={p.title} brand={p.brand} color={p.color} category={p.category} />
+      </LookbookHeader>
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
           <PieceImageView image={p.images[0] ?? null} alt={p.title ?? p.category} className="mx-auto aspect-square w-full max-w-md rounded-inner" />
@@ -81,7 +88,7 @@ export default async function PiecePage({ params }: PageProps<"/lookbook/rack/[i
               })}
             </ul>
           ) : (
-            <p className="text-sm text-text-muted">No sizes were read. Add a screenshot of the page with the sizes showing for more.</p>
+            <p className="text-sm text-text-muted">No sizes were read. Add a screenshot of the product page with the sizes showing, below.</p>
           )}
           {p.url && (
             <a href={p.url} target="_blank" rel="noopener noreferrer" data-testid="piece-link"
@@ -90,6 +97,9 @@ export default async function PiecePage({ params }: PageProps<"/lookbook/rack/[i
             </a>
           )}
           <PieceEdit id={p.id} status={p.status} slot={p.slot} notes={p.notes} />
+          <PieceUploads pieceId={p.id} uploads={uploads} />
+          <UploadScreenshots attachPieceId={p.id}
+                             hint="A screenshot of its product page (sizes showing) gives it a price and sizes once read; any photo of it can be added as a picture." />
           <Link href="/lookbook/rack" className="tap inline-flex items-center text-sm text-accent-ink underline underline-offset-4">Back to the Rack</Link>
         </div>
       </div>

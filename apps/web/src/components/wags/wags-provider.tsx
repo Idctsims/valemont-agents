@@ -45,6 +45,7 @@ const PILLAR_OF: Record<string, Pillar> = {
   "/lookbook/fits": "fitlab",
   "/lookbook/inspo": "fitlab",
   "/lookbook/style": "fitlab",
+  "/lookbook/things": "fitlab",
   "/lookbook/profile": "fitlab",
 };
 
