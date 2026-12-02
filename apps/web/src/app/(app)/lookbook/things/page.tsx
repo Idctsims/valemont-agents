@@ -73,6 +73,7 @@ export default async function ThingsPage({ searchParams }: PageProps<"/lookbook/
                         ? "The things you'd buy that aren't clothes: furniture and lighting in Spaces, electronics and the rest in Gear."
                         : `${count("spaces")} in Spaces, ${count("gear")} in Gear. Save them from a screenshot in Inspo, or add a link.`}>
         <Link href="/lookbook/things?adding=1#link-form" data-testid="things-add-open" className={button.primary}>Add a link</Link>
+        <Link href="/lookbook/inspo?from=things#upload-screenshots" data-testid="things-add-screenshot" className={button.secondary}>Add a screenshot</Link>
       </LookbookHeader>
       <ThingAddLink initialUrl={addUrl(sp.add)} kind={ret?.kind ?? "other"} open={sp.adding === "1"} />
       <nav aria-label="Filters" className="mb-6 flex flex-wrap gap-2">

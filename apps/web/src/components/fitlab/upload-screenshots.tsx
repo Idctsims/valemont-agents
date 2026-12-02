@@ -32,7 +32,7 @@ async function toJpeg(file: File): Promise<{ blob: Blob; width: number; height: 
   }
 }
 
-export function UploadScreenshots() {
+export function UploadScreenshots({ hint = null }: { hint?: string | null }) {
   const input = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +113,7 @@ export function UploadScreenshots() {
 
   return (
     <section
+      id="upload-screenshots"
       data-testid="upload-screenshots"
       aria-busy={busy}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
@@ -124,6 +125,7 @@ export function UploadScreenshots() {
         <div className="min-w-0">
           <h2 className="font-display text-2xl text-text">Add screenshots</h2>
           <p className="mt-1 text-sm text-text-muted">Pick up to {MAX_BATCH} from your camera roll. On a computer, paste or drop them here.</p>
+          {hint && <p data-testid="upload-hint" className="mt-2 text-sm text-text">{hint}</p>}
           <label className="tap mt-2 inline-flex items-center gap-2 text-sm text-text">
             <input type="checkbox" data-testid="upload-as-reference" checked={asReference}
                    onChange={(e) => setAsReference(e.target.checked)} className="size-5 accent-accent" />

@@ -22,8 +22,15 @@ function when(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
 }
 
-export default async function InspoPage() {
+// Arriving from Add a screenshot (the Rack, Spaces & Gear): what happens next, in a line.
+const HINT: Record<string, string> = {
+  rack: "A screenshot of a product page or an outfit works. Once it's read (about a minute), open it below, tap the piece and Save to Rack.",
+  things: "Once it's read (about a minute), open it below, tap the lamp, chair or gadget and save it to Spaces or Gear.",
+};
+
+export default async function InspoPage({ searchParams }: PageProps<"/lookbook/inspo">) {
   await requireOwner();
+  const from = ((await searchParams) as { from?: string }).from;
   const tests = await showTests();
   const [done, sends, refs] = await Promise.all([recentExtractions(tests), recentSends(tests), referenceExtractionIds(tests)]);
   const pending = sends.filter((s) => s.kind === "image" && (s.status === "queued" || s.status === "stuck" || s.status === "failed"));
@@ -31,7 +38,7 @@ export default async function InspoPage() {
     <>
       <LookbookHeader title="Inspo"
                       summary="Screenshots of looks you like. Every item in them is found and boxed; the looks you mark feed your Style DNA." />
-      <UploadScreenshots />
+      <UploadScreenshots hint={from && HINT[from] ? HINT[from] : null} />
       {pending.length === 0 && done.length === 0 ? (
         <p className="text-sm text-text-muted">Nothing yet. Add a screenshot above.</p>
       ) : (
