@@ -19,6 +19,12 @@
 --                     price: kept for 6.6's Watch.
 --   thing_save()      SECURITY DEFINER, the signed-in owner only (never anon).
 --
+--   piece_uploads     APPEND-ONLY (owner, Dec 1: "even if a piece is already on the
+--                     rack"): a screenshot added to a piece already on the Rack,
+--                     e.g. its product page with the sizes showing. Linked by
+--                     piece_attach_upload(); once read, piece_add_from_upload()
+--                     adds a new snapshot (its price and sizes) and/or a photo.
+--
 -- No clothing machinery: no slot, no sizes, no board, not in Style DNA. No
 -- storage change (section 0 asserts the same three policies). None of these is
 -- a money table. Prerequisites: db/096-098. SUPABASE: paste the whole file and
@@ -270,12 +276,105 @@ BEGIN
 END
 $$;
 
+-- ===================================================================== 3b
+-- Screenshots added to a piece already on the Rack.
+
+CREATE TABLE IF NOT EXISTS piece_uploads (
+    id             BIGSERIAL    PRIMARY KEY,
+    piece_id       BIGINT       NOT NULL REFERENCES pieces (id),
+    inbox_item_id  BIGINT       NOT NULL UNIQUE REFERENCES inbox_items (id),
+    is_test        BOOLEAN      NOT NULL DEFAULT false,
+    created_at     TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS piece_uploads_piece ON piece_uploads (piece_id, id DESC);
+DROP TRIGGER IF EXISTS piece_uploads_immutable ON piece_uploads;
+CREATE TRIGGER piece_uploads_immutable BEFORE UPDATE OR DELETE ON piece_uploads FOR EACH ROW EXECUTE FUNCTION public.reject_mutation();
+DROP TRIGGER IF EXISTS piece_uploads_no_truncate ON piece_uploads;
+CREATE TRIGGER piece_uploads_no_truncate BEFORE TRUNCATE ON piece_uploads FOR EACH STATEMENT EXECUTE FUNCTION public.reject_truncate();
+
+-- Link an uploaded screenshot to a piece: the owner's, an image with its file
+-- stored, real or test as the piece is.
+CREATE OR REPLACE FUNCTION public.piece_attach_upload(p_piece bigint, p_item bigint)
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_ptest boolean;
+    v_itest boolean;
+    v_id    bigint;
+BEGIN
+    IF auth.uid() IS NULL OR NOT public.is_owner() THEN
+        RAISE EXCEPTION 'piece_attach_upload: the owner only';
+    END IF;
+    SELECT p.is_test INTO v_ptest FROM public.pieces p WHERE p.id = p_piece;
+    SELECT i.is_test INTO v_itest FROM public.inbox_items i WHERE i.id = p_item AND i.kind = 'image' AND i.storage_path IS NOT NULL;
+    IF v_ptest IS NULL OR v_itest IS NULL THEN
+        RAISE EXCEPTION 'piece_attach_upload: no such piece, or that upload is not a stored image';
+    END IF;
+    IF v_ptest <> v_itest THEN
+        RAISE EXCEPTION 'piece_attach_upload: a test upload goes only on a test piece, and a real one only on a real piece';
+    END IF;
+    INSERT INTO public.piece_uploads (piece_id, inbox_item_id, is_test) VALUES (p_piece, p_item, v_ptest) RETURNING id INTO v_id;
+    RETURN v_id;
+END
+$$;
+
+-- From a screenshot linked to the piece: a new snapshot (step 'screenshot': its
+-- price and sizes, as the web read them from the screenshot's product page)
+-- and/or a photo (the screenshot, cropped or whole). A piece keeps at most 10 images.
+CREATE OR REPLACE FUNCTION public.piece_add_from_upload(p_piece bigint, p_item bigint, p_snapshot jsonb, p_photo boolean, p_crop jsonb)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_path text;
+    v_sort int;
+BEGIN
+    IF auth.uid() IS NULL OR NOT public.is_owner() THEN
+        RAISE EXCEPTION 'piece_add_from_upload: the owner only';
+    END IF;
+    SELECT i.storage_path INTO v_path FROM public.piece_uploads u JOIN public.inbox_items i ON i.id = u.inbox_item_id
+     WHERE u.piece_id = p_piece AND u.inbox_item_id = p_item;
+    IF v_path IS NULL THEN
+        RAISE EXCEPTION 'piece_add_from_upload: that screenshot is not this piece''s';
+    END IF;
+    IF p_snapshot IS NULL AND NOT coalesce(p_photo, false) THEN
+        RAISE EXCEPTION 'piece_add_from_upload: nothing to add';
+    END IF;
+    IF p_snapshot IS NOT NULL THEN
+        INSERT INTO public.piece_snapshots (piece_id, step, price, currency, sizes, note)
+        VALUES (p_piece, 'screenshot', (p_snapshot ->> 'price')::numeric, nullif(p_snapshot ->> 'currency', ''),
+                coalesce(p_snapshot -> 'sizes', '[]'::jsonb), nullif(p_snapshot ->> 'note', ''));
+    END IF;
+    IF coalesce(p_photo, false) THEN
+        v_sort := coalesce((SELECT max(m.sort) FROM public.piece_images m WHERE m.piece_id = p_piece), -1) + 1;
+        IF v_sort > 9 THEN
+            RAISE EXCEPTION 'piece_add_from_upload: a piece keeps at most 10 images';
+        END IF;
+        INSERT INTO public.piece_images (piece_id, sort, storage_path, x0, y0, x1, y1)
+        VALUES (p_piece, v_sort, v_path, (p_crop ->> 0)::smallint, (p_crop ->> 1)::smallint, (p_crop ->> 2)::smallint, (p_crop ->> 3)::smallint);
+    END IF;
+END
+$$;
+
 -- ===================================================================== 4
 -- Access.
 
 ALTER TABLE things ENABLE ROW LEVEL SECURITY;
 ALTER TABLE thing_images ENABLE ROW LEVEL SECURITY;
 ALTER TABLE thing_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE piece_uploads ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON piece_uploads FROM anon, authenticated, PUBLIC;
+REVOKE ALL ON SEQUENCE piece_uploads_id_seq FROM anon, authenticated, PUBLIC;
+GRANT SELECT ON piece_uploads TO authenticated, valemont_readonly;
+DROP POLICY IF EXISTS piece_uploads_owner_read ON piece_uploads;
+CREATE POLICY piece_uploads_owner_read ON piece_uploads FOR SELECT TO authenticated USING ((SELECT public.is_owner()));
+REVOKE ALL ON FUNCTION public.piece_attach_upload(bigint, bigint), public.piece_add_from_upload(bigint, bigint, jsonb, boolean, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.piece_attach_upload(bigint, bigint), public.piece_add_from_upload(bigint, bigint, jsonb, boolean, jsonb) TO authenticated;
 REVOKE ALL ON things, thing_images, thing_snapshots FROM anon, authenticated, PUBLIC;
 REVOKE ALL ON SEQUENCE things_id_seq, thing_images_id_seq, thing_snapshots_id_seq FROM anon, authenticated, PUBLIC;
 GRANT SELECT ON things, thing_images, thing_snapshots TO authenticated, valemont_readonly;
@@ -315,6 +414,11 @@ DECLARE
     v_link_t jsonb := '{"source": "link", "kind": "lighting", "shelf": "spaces", "category": "floor lamp",
                         "title": "Arc floor lamp", "brand": "self-test", "url": "https://self-test.invalid/lamp", "domain": "self-test.invalid"}';
     v_snap   jsonb := '{"step": "jsonld", "http_status": 200, "price": 249, "currency": "USD"}';
+    v_piece  bigint;
+    v_other  bigint;
+    v_up2    bigint;
+    v_tok    bigint;
+    v_url    bigint;
 BEGIN
     BEGIN
         IF v_owner IS NULL THEN
@@ -348,6 +452,20 @@ BEGIN
         IF (SELECT x0 || ',' || x1 FROM public.thing_images WHERE thing_id = v_shot) IS DISTINCT FROM '800,980'
            OR (SELECT status FROM public.things WHERE id = v_shot) IS DISTINCT FROM 'owned' THEN
             RAISE EXCEPTION 'SELFTEST FAILED: a screenshot thing and its crop';
+        END IF;
+
+        -- A screenshot added to a piece already on the Rack: linked, then its price and sizes and its photo.
+        v_piece := public.piece_save('{"source": "link", "kind": "clothing", "slot": "outer", "category": "coat",
+                                       "url": "https://self-test.invalid/coat", "domain": "self-test.invalid"}', '[]', '{"step": "og"}');
+        v_up2 := public.inbox_upload('uploads/ab0c4e3a-1f2d-4c5b-9a8e-7d6c5b4a3f2e.jpg', 724, 1568, 'https://example.invalid/s');
+        PERFORM public.piece_attach_upload(v_piece, v_up2);
+        v_other := public.piece_save('{"source": "link", "kind": "clothing", "slot": "top", "category": "tee",
+                                       "url": "https://self-test.invalid/tee", "domain": "self-test.invalid"}', '[]', '{"step": "og"}');
+        PERFORM public.piece_add_from_upload(v_piece, v_up2, '{"price": 168, "currency": "USD", "sizes": [{"label": "3XLT", "available": true}]}',
+                                             true, '[100, 100, 900, 700]');
+        IF (SELECT price FROM public.piece_snapshots WHERE piece_id = v_piece AND step = 'screenshot') IS DISTINCT FROM 168.00
+           OR (SELECT x1 FROM public.piece_images WHERE piece_id = v_piece AND sort = 0) IS DISTINCT FROM 900 THEN
+            RAISE EXCEPTION 'SELFTEST FAILED: a screenshot added to a piece, its price, sizes and photo';
         END IF;
 
         -- The owner's edits: the allowed columns move.
@@ -388,6 +506,27 @@ BEGIN
         EXCEPTION WHEN raise_exception THEN                                                        -- no image at all
             IF SQLERRM LIKE '%exactly its one screenshot%' THEN v_n := v_n + 1; ELSE RAISE; END IF;
         END;
+        BEGIN PERFORM public.piece_attach_upload(v_piece, v_up2);
+        EXCEPTION WHEN unique_violation THEN v_n := v_n + 1; END;                                  -- one piece per upload
+        BEGIN PERFORM public.piece_attach_upload(v_piece, -1);
+        EXCEPTION WHEN raise_exception THEN v_n := v_n + 1; END;                                   -- no such upload
+        INSERT INTO public.inbox_tokens (token_sha256, label) VALUES (repeat('c', 64), 'self-test') RETURNING id INTO v_tok;
+        INSERT INTO public.inbox_items (token_id, kind, source, url) VALUES (v_tok, 'url', 'shortcut', 'https://self-test.invalid/l')
+        RETURNING id INTO v_url;
+        BEGIN PERFORM public.piece_attach_upload(v_piece, v_url);
+        EXCEPTION WHEN raise_exception THEN                                                        -- a shared link, not a stored image
+            IF SQLERRM LIKE '%not a stored image%' THEN v_n := v_n + 1; ELSE RAISE; END IF;
+        END;
+        BEGIN PERFORM public.piece_add_from_upload(v_other, v_up2, '{"price": 1, "currency": "USD"}', false, NULL);
+        EXCEPTION WHEN raise_exception THEN                                                        -- another piece's screenshot
+            IF SQLERRM LIKE '%not this piece%' THEN v_n := v_n + 1; ELSE RAISE; END IF;
+        END;
+        BEGIN PERFORM public.piece_add_from_upload(v_piece, v_up2, NULL, false, NULL);
+        EXCEPTION WHEN raise_exception THEN v_n := v_n + 1; END;                                   -- nothing to add
+        BEGIN PERFORM public.piece_add_from_upload(v_piece, v_up2, '{"price": 5, "currency": "usd"}', false, NULL);
+        EXCEPTION WHEN check_violation THEN v_n := v_n + 1; END;                                   -- piece_snapshots' own rules hold
+        BEGIN DELETE FROM public.piece_uploads WHERE piece_id = v_piece;
+        EXCEPTION WHEN raise_exception THEN v_n := v_n + 1; END;
         BEGIN PERFORM public.add_test_stored_extraction('not-the-marker');
         EXCEPTION WHEN raise_exception THEN v_n := v_n + 1; END;                                   -- the helper needs the marker
         BEGIN PERFORM public.thing_save(v_link_t || '{"url": "https://self-test.invalid/d"}',
@@ -422,8 +561,14 @@ BEGIN
             PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000000', true);
             PERFORM public.thing_save(v_link_t || '{"url": "https://self-test.invalid/h"}', '[]', v_snap);
         EXCEPTION WHEN raise_exception THEN v_n := v_n + 1; END;                                   -- nobody but the owner
-        IF v_n <> 23 THEN
-            RAISE EXCEPTION 'SELFTEST FAILED: refusals (% of 23)', v_n;
+        BEGIN
+            PERFORM set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000000', true);
+            PERFORM public.piece_attach_upload(v_piece, v_up2);
+        EXCEPTION WHEN raise_exception THEN                                                        -- nor attaches a screenshot
+            IF SQLERRM LIKE '%the owner only%' THEN v_n := v_n + 1; ELSE RAISE; END IF;
+        END;
+        IF v_n <> 31 THEN
+            RAISE EXCEPTION 'SELFTEST FAILED: refusals (% of 31)', v_n;
         END IF;
 
         IF has_table_privilege('anon', 'public.things', 'SELECT')
@@ -436,11 +581,13 @@ BEGIN
            OR NOT has_table_privilege('valemont_readonly', 'public.thing_snapshots', 'SELECT')
            OR has_function_privilege('anon', 'public.thing_save(jsonb, jsonb, jsonb, text)', 'EXECUTE')
            OR NOT has_function_privilege('authenticated', 'public.thing_save(jsonb, jsonb, jsonb, text)', 'EXECUTE')
-           OR has_function_privilege('anon', 'public.add_test_stored_extraction(text)', 'EXECUTE') THEN
+           OR has_function_privilege('anon', 'public.add_test_stored_extraction(text)', 'EXECUTE')
+           OR has_function_privilege('anon', 'public.piece_attach_upload(bigint, bigint)', 'EXECUTE')
+           OR has_table_privilege('authenticated', 'public.piece_uploads', 'INSERT') THEN
             RAISE EXCEPTION 'SELFTEST FAILED: grants';
         END IF;
         IF (SELECT count(*) FROM pg_policies WHERE schemaname = 'public'
-              AND tablename IN ('things', 'thing_images', 'thing_snapshots')) <> 4 THEN
+              AND tablename IN ('things', 'thing_images', 'thing_snapshots', 'piece_uploads')) <> 5 THEN
             RAISE EXCEPTION 'SELFTEST FAILED: policies';
         END IF;
 

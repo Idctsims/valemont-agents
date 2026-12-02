@@ -564,6 +564,26 @@ class Things101(FitlabSqlCase):
                     with conn.transaction():
                         conn.execute("SELECT thing_save(%s::jsonb, %s::jsonb, '{\"step\": \"screenshot\"}')", (self.J(thing), self.J(imgs)))
 
+    def test_a_screenshot_added_to_a_piece_already_on_the_rack(self) -> None:
+        """Owner, Dec 1: linked to the piece, then its price and sizes as a new snapshot and its photo."""
+        with _rolled_back() as conn:
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+            piece = conn.execute("SELECT piece_save(%s::jsonb, '[]', '{\"step\": \"og\"}')", (self.J(
+                {"source": "link", "kind": "clothing", "slot": "outer", "category": "coat", "domain": "tests-live.invalid",
+                 "url": f"https://tests-live.invalid/{uuid.uuid4()}"}),)).fetchone()[0]
+            other = conn.execute("SELECT piece_save(%s::jsonb, '[]', '{\"step\": \"og\"}')", (self.J(
+                {"source": "link", "kind": "clothing", "slot": "top", "category": "tee", "domain": "tests-live.invalid",
+                 "url": f"https://tests-live.invalid/{uuid.uuid4()}"}),)).fetchone()[0]
+            up = conn.execute("SELECT inbox_upload(%s, 724, 1568, %s)", (f"uploads/{uuid.uuid4()}.jpg", SIGNED)).fetchone()[0]
+            conn.execute("SELECT piece_attach_upload(%s, %s)", (piece, up))
+            conn.execute("SELECT piece_add_from_upload(%s, %s, %s::jsonb, true, '[100, 100, 900, 700]')", (
+                piece, up, self.J({"price": 168, "currency": "USD", "sizes": [{"label": "3XLT", "available": True}]})))
+            self.assertEqual(conn.execute("SELECT price FROM piece_snapshots WHERE piece_id = %s AND step = 'screenshot'", (piece,)).fetchone()[0], 168)
+            self.assertEqual(conn.execute("SELECT count(*) FROM piece_images WHERE piece_id = %s", (piece,)).fetchone()[0], 1)
+            with self.assertRaises(psycopg.errors.RaiseException):
+                with conn.transaction():
+                    conn.execute("SELECT piece_add_from_upload(%s, %s, NULL, true, NULL)", (other, up))
+
     def test_grants(self) -> None:
         with _rolled_back() as conn:
             def can(role, obj, p):
