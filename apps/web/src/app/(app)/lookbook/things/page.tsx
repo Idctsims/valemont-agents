@@ -7,6 +7,7 @@ import { ThingAddLink } from "@/components/fitlab/thing-add-link";
 import { button, chip } from "@/components/ui/button";
 import { requireOwner } from "@/lib/auth";
 import { showTests } from "@/lib/fitlab/marker";
+import { shopName } from "@/lib/fitlab/shop";
 import { thingCards, type ThingCard } from "@/lib/fitlab/things";
 import { SHELF_LABEL, SHELVES, thingReturn } from "@/lib/fitlab/things-kinds";
 
@@ -48,7 +49,7 @@ function Card({ t }: { t: ThingCard }) {
         <span className="mt-1 line-clamp-2 font-display text-xl leading-tight text-text group-hover:underline">{t.title ?? t.category}</span>
         {t.brand && <span className="truncate text-sm text-text-muted">{t.brand}</span>}
         <span className="flex items-center justify-between gap-2">
-          <span className="font-mono text-xs tabular-nums text-text">{price ?? t.domain?.replace(/^www\./, "") ?? t.category}</span>
+          <span className="font-mono text-xs tabular-nums text-text">{price ?? shopName(t.domain) ?? t.category}</span>
           <span className="font-mono text-xs text-text-muted">{SHELF_LABEL[t.shelf]}</span>
         </span>
       </Link>

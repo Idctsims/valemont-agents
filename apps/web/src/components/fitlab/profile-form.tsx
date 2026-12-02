@@ -99,13 +99,57 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function ProfileForm({ current }: { current: SizeProfile | null }) {
-  const [d, setD] = useState<Draft>(() => fromProfile(current));
+const sameDraft = (a: Draft, b: Draft) =>
+  [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => (a[k] ?? "") === (b[k] ?? ""));
+
+const REQUIRED: Record<string, string> = { ft: "height", waist: "waist", inseam: "inseam", shoe: "shoe size" };
+
+/** The save bar's one line (owner, Dec 2: "I can't tell if it's saved"). */
+function SaveState({ busy, dirty, error, version, savedAt, justSaved }: {
+  busy: boolean; dirty: boolean; error: string | null; version: number; savedAt: string | null; justSaved: boolean;
+}) {
+  if (busy) return <span className="text-sm text-text-muted">Saving…</span>;
+  if (error) return <span role="alert" data-testid="profile-error" className="text-sm text-danger">Not saved. {error}</span>;
+  if (dirty) {
+    return (
+      <span data-testid="profile-unsaved" className="flex items-center gap-2 text-sm text-text">
+        <span aria-hidden className="size-2 rounded-pill bg-tape" />
+        {version === 0 ? "Not saved yet." : "Unsaved changes."}
+      </span>
+    );
+  }
+  return (
+    <span data-testid="profile-saved" role="status" className="flex items-center gap-2 text-sm text-text">
+      <svg aria-hidden viewBox="0 0 16 16" className="size-4 text-accent-ink">
+        <circle cx="8" cy="8" r="7.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="m4.75 8.25 2.25 2.25 4.25-4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span>
+        {justSaved ? `Saved as version ${version}.` : `Saved, version ${version}`}
+        {!justSaved && savedAt && <span className="text-text-muted">, {savedAt}</span>}
+      </span>
+    </span>
+  );
+}
+
+export function ProfileForm({ current, version, savedAt }: { current: SizeProfile | null; version: number | null; savedAt: string | null }) {
+  const [base, setBase] = useState<Draft>(() => fromProfile(current));
+  const [d, setD] = useState<Draft>(base);
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+  const latest = saved ?? version;
+  const dirty = latest === null || !sameDraft(d, base);
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setD((prev) => ({ ...prev, [k]: e.target.value }));
+    setSaved(null);
+    setError(null);
+  };
+  // The browser's own "fill this in" bubble can sit off screen on a phone: say it in the bar too.
+  function invalid(e: React.FormEvent<HTMLFormElement>) {
+    const name = (e.target as HTMLElement).dataset.testid?.replace(/^profile-/, "") ?? "";
+    setError(`Fill in your ${REQUIRED[name] ?? "required fields"}.`);
+  }
   const num = (k: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <input data-testid={`profile-${k}`} className={field} inputMode="decimal" value={d[k] ?? ""} onChange={set(k)} {...props} />
   );
@@ -124,16 +168,16 @@ export function ProfileForm({ current }: { current: SizeProfile | null }) {
       const res = await saveProfile(toInput(d));
       if (res.ok) {
         setSaved(res.version);
+        setBase(d);
         setError(null);
       } else {
         setError(res.error);
-        setSaved(null);
       }
     });
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6" aria-busy={busy} data-testid="profile-form">
+    <form onSubmit={submit} onInvalidCapture={invalid} className="flex flex-col gap-6" aria-busy={busy} data-testid="profile-form">
       <Section title="Frame">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Height, feet">{num("ft", { required: true })}</Field>
@@ -183,13 +227,20 @@ export function ProfileForm({ current }: { current: SizeProfile | null }) {
         </Field>
       </fieldset>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" data-testid="profile-save" className={button.primary} disabled={busy}>
-          {busy ? "Saving" : "Save a new version"}
-        </button>
-        {saved !== null && <span data-testid="profile-saved" className="text-sm text-text">Saved as version {saved}.</span>}
+      {/* Room under the last section for the bar, which is fixed on phones. */}
+      <div className="h-20 lg:hidden" aria-hidden />
+
+      {/* The save bar: always in view, so whether it's saved is never a guess. */}
+      <div data-testid="profile-bar"
+           className="fixed inset-x-0 bottom-dock z-30 border-t border-border bg-bg lg:sticky lg:bottom-4 lg:rounded-inner lg:border">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-safe py-3 lg:px-5">
+          <SaveState busy={busy} dirty={dirty} error={error} version={latest ?? 0}
+                     savedAt={saved === null ? savedAt : null} justSaved={saved !== null} />
+          <button type="submit" data-testid="profile-save" className={`${button.primary} shrink-0`} disabled={busy || !dirty}>
+            {busy ? "Saving" : latest === null ? "Save" : "Save changes"}
+          </button>
+        </div>
       </div>
-      {error && <p role="alert" data-testid="profile-error" className="text-sm text-danger">{error}</p>}
     </form>
   );
 }

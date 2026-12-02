@@ -8,7 +8,9 @@ import { StyleStrip } from "@/components/fitlab/style-strip";
 import { buildReturn } from "@/lib/fitlab/build";
 import { buildItem } from "@/lib/fitlab/builds";
 import { currentStyleDna, styleReadiness } from "@/lib/fitlab/style";
-import { button, chip } from "@/components/ui/button";
+import { ShopMenu } from "@/components/fitlab/shop-menu";
+import { button } from "@/components/ui/button";
+import { shopName } from "@/lib/fitlab/shop";
 import { requireOwner } from "@/lib/auth";
 import { showTests } from "@/lib/fitlab/marker";
 import { SLOTS, SLOT_LABEL } from "@/lib/fitlab/match";
@@ -48,14 +50,15 @@ function Card({ p }: { p: PieceCard }) {
       <Link href={`/lookbook/rack/${p.id}`} data-testid="rack-piece" className="group flex flex-col gap-1.5">
         <span className="relative block">
           <PieceImageView image={p.image} alt={p.title ?? p.category} className="aspect-square rounded-tile bg-surface" />
-          <span className="absolute left-2 top-2 rounded-tag bg-bg px-1.5 py-0.5 font-mono text-xs text-text-muted">
+          <span className={`absolute left-2 top-2 rounded-pill px-2 py-0.5 text-xs font-medium ${
+            p.status === "owned" ? "bg-accent text-on-accent" : "border border-border bg-bg text-text-muted"}`}>
             {p.status === "owned" ? "Own" : p.status === "want" ? "Want" : "Archived"}
           </span>
         </span>
         <span className="mt-1 line-clamp-2 font-display text-xl leading-tight text-text group-hover:underline">{p.title ?? p.category}</span>
         {p.brand && <span className="truncate text-sm text-text-muted">{p.brand}</span>}
         <span className="flex items-center justify-between gap-2">
-          <span className="font-mono text-xs tabular-nums text-text">{price ?? p.domain ?? SLOT_LABEL[p.slot as keyof typeof SLOT_LABEL]}</span>
+          <span className="font-mono text-xs tabular-nums text-text">{price ?? shopName(p.domain) ?? SLOT_LABEL[p.slot as keyof typeof SLOT_LABEL]}</span>
           <FitBadge fit={p.fit} size={p.fitSize} compact />
         </span>
       </Link>
@@ -73,17 +76,23 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
     rackPieces(tests), ret ? buildItem(ret.build, ret.item, tests) : Promise.resolve(null), currentStyleDna(tests), styleReadiness(tests),
   ]);
   const status = cur.status ?? "active";
-  const shops = [...new Set(all.map((p) => p.domain).filter((d): d is string => !!d))].sort();
   const active = all.filter((p) => p.status !== "archived");
+  // Shops by name ("dxl", not "dxl.com"), each with its pieces on the Rack.
+  const shopCount = new Map<string, number>();
+  for (const p of active) { const s = shopName(p.domain); if (s) shopCount.set(s, (shopCount.get(s) ?? 0) + 1); }
+  const shops = [...shopCount].sort(([a], [b]) => a.localeCompare(b));
   const inSize = active.filter((p) => p.fit === "in").length;
   const summary = active.length === 0
     ? "Everything you want or own. Add a link, or save an item from a screenshot in Inspo."
     : `${active.length === 1 ? "1 piece" : `${active.length} pieces`}, ${inSize} in your size. Add a link, or save one from a screenshot.`;
-  const shown = all.filter((p) =>
+  // Every filter but the slot, so each slot's count says what tapping it would show.
+  const forSlots = all.filter((p) =>
     (status === "active" ? p.status !== "archived" : p.status === status)
-    && (!cur.slot || p.slot === cur.slot)
     && (cur.fit !== "in" || p.fit === "in")
-    && (!cur.shop || p.domain === cur.shop));
+    && (!cur.shop || shopName(p.domain) === cur.shop || p.domain === cur.shop));
+  const bySlot = new Map<string, number>();
+  for (const p of forSlots) bySlot.set(p.slot, (bySlot.get(p.slot) ?? 0) + 1);
+  const shown = forSlots.filter((p) => !cur.slot || p.slot === cur.slot);
 
   return (
     <>
@@ -93,27 +102,45 @@ export default async function RackPage({ searchParams }: PageProps<"/lookbook/ra
       </LookbookHeader>
       {!forBuild && <StyleStrip dna={dna} ready={ready} />}
       <RackAddLink initialUrl={addUrl((sp as { add?: string }).add)} forBuild={forBuild} open={(sp as { adding?: string }).adding === "1"} />
-      <nav aria-label="Filters" className="mb-6 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-        <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1">
-          <Link href={href(cur, { slot: undefined })} className={chip(!cur.slot)}>All</Link>
-          {SLOTS.map((s) => (
-            <Link key={s} href={href(cur, { slot: s })} className={chip(cur.slot === s)}>{SLOT_LABEL[s]}</Link>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {([["active", "Want and own"], ["want", "Want"], ["owned", "Own"], ["archived", "Archived"]] as const).map(([v, l]) => (
-            <Link key={v} href={href(cur, { status: v === "active" ? undefined : v })} className={chip(status === v)}>{l}</Link>
-          ))}
-          <Link href={href(cur, { fit: cur.fit === "in" ? undefined : "in" })} data-testid="rack-fit-filter" className={chip(cur.fit === "in")}>
-            In my size
-          </Link>
-        </div>
-        {shops.length > 1 && (
-          <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1">
-            <Link href={href(cur, { shop: undefined })} className={chip(!cur.shop)}>Every shop</Link>
-            {shops.map((d) => <Link key={d} href={href(cur, { shop: d })} className={chip(cur.shop === d)}>{d.replace(/^www\./, "")}</Link>)}
+      <nav aria-label="Filters" className="mb-7 flex flex-col gap-3">
+        {/* The slot rail: one bar, the open slot a raised tile, each with its count. */}
+        <div className="scroll-row -mx-1 overflow-x-auto px-1">
+          <div data-testid="rack-slots" className="flex min-w-max gap-0.5 rounded-inner border border-border bg-surface-2 p-1 lg:min-w-0">
+            {[undefined, ...SLOTS].map((s) => {
+              const on = cur.slot === s;
+              const n = s ? bySlot.get(s) ?? 0 : forSlots.length;
+              return (
+                <Link key={s ?? "all"} href={href(cur, { slot: s })} aria-current={on ? "true" : undefined}
+                      className={`tap flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-tile border px-3.5 text-sm transition-colors ${
+                        on ? "border-border bg-bg text-text" : "border-transparent text-text-muted hover:text-text"}`}>
+                  {s ? SLOT_LABEL[s] : "All"}
+                  <span className={`font-mono text-xs tabular-nums ${on ? "text-accent-ink" : n === 0 ? "text-text-muted/60" : "text-text-muted"}`}>{n}</span>
+                </Link>
+              );
+            })}
           </div>
-        )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-pill border border-border p-0.5">
+            {([["active", "All"], ["want", "Want"], ["owned", "Own"], ["archived", "Archived"]] as const).map(([v, l]) => (
+              <Link key={v} href={href(cur, { status: v === "active" ? undefined : v })} aria-current={status === v ? "true" : undefined}
+                    className={`tap inline-flex items-center rounded-pill px-3.5 text-sm transition-colors ${
+                      status === v ? "bg-accent text-on-accent" : "text-text-muted hover:text-text"}`}>{l}</Link>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href={href(cur, { fit: cur.fit === "in" ? undefined : "in" })} data-testid="rack-fit-filter" aria-pressed={cur.fit === "in"}
+                  className={`tap inline-flex items-center gap-2 rounded-pill border px-4 text-sm transition-colors ${
+                    cur.fit === "in" ? "border-tape bg-tape text-on-tape" : "border-border bg-bg text-text-muted hover:text-text"}`}>
+              <span aria-hidden className={`h-3 w-1 rounded-tag ${cur.fit === "in" ? "bg-on-tape" : "bg-tape"}`} />
+              In my size
+            </Link>
+            {shops.length > 1 && (
+              <ShopMenu current={cur.shop ?? null} every={href(cur, { shop: undefined })}
+                        options={shops.map(([name, n]) => ({ name, count: n, href: href(cur, { shop: name }) }))} />
+            )}
+          </div>
+        </div>
       </nav>
       {shown.length === 0 ? (
         <p className="text-sm text-text-muted">

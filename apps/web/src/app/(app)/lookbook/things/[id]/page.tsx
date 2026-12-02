@@ -7,6 +7,7 @@ import { PieceImageView, money } from "@/components/fitlab/piece-image";
 import { ThingEdit } from "@/components/fitlab/thing-edit";
 import { requireOwner } from "@/lib/auth";
 import { showTests } from "@/lib/fitlab/marker";
+import { shopName } from "@/lib/fitlab/shop";
 import { thingDetail } from "@/lib/fitlab/things";
 import { SHELF_LABEL } from "@/lib/fitlab/things-kinds";
 
@@ -41,7 +42,7 @@ export default async function ThingPage({ params }: PageProps<"/lookbook/things/
           {t.url && (
             <a href={t.url} target="_blank" rel="noopener noreferrer" data-testid="thing-link"
                className="tap inline-flex items-center text-sm text-accent-ink underline underline-offset-4">
-              Open on {t.domain?.replace(/^www\./, "")}
+              Open on {shopName(t.domain)}
             </a>
           )}
           <ThingEdit id={t.id} status={t.status} shelf={t.shelf} notes={t.notes} />

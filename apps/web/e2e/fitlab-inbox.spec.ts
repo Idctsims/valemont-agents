@@ -107,6 +107,8 @@ test("the size profile saves a new (test) version", async ({ page }, testInfo) =
 
   // 3 ft 5 in is under the 48-inch floor: refused by the server, nothing saved.
   await page.getByTestId("profile-ft").fill("3");
+  // An edit says so in the save bar until it's saved (owner, Dec 2).
+  await expect(page.getByTestId("profile-unsaved")).toContainText("Unsaved changes");
   await page.getByTestId("profile-save").click();
   await expect(page.getByTestId("profile-error")).toContainText("height");
 });

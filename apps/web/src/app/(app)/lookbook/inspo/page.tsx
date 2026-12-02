@@ -5,7 +5,7 @@ import { UploadScreenshots } from "@/components/fitlab/upload-screenshots";
 import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { referenceExtractionIds } from "@/lib/fitlab/builds";
-import { recentExtractions, recentSends } from "@/lib/fitlab/data";
+import { pieceUploadItemIds, recentExtractions, recentSends } from "@/lib/fitlab/data";
 import { showTests } from "@/lib/fitlab/marker";
 
 export const metadata: Metadata = { title: "Inspo" };
@@ -32,7 +32,10 @@ export default async function InspoPage({ searchParams }: PageProps<"/lookbook/i
   await requireOwner();
   const from = ((await searchParams) as { from?: string }).from;
   const tests = await showTests();
-  const [done, sends, refs] = await Promise.all([recentExtractions(tests), recentSends(tests), referenceExtractionIds(tests)]);
+  // A Rack piece's own screenshots are product photos, not looks: they live on
+  // the piece's page, never here (owner, Dec 2).
+  const hide = await pieceUploadItemIds(tests);
+  const [done, sends, refs] = await Promise.all([recentExtractions(tests, 30, hide), recentSends(tests, 20, hide), referenceExtractionIds(tests)]);
   const pending = sends.filter((s) => s.kind === "image" && (s.status === "queued" || s.status === "stuck" || s.status === "failed"));
   return (
     <>
