@@ -1,6 +1,6 @@
 # Fit Lab: Spaces & Gear (non-clothing from Inspo)
 
-**Status: approved and being built (owner, 2026-12-01: "approved, build it").**
+**Status: built; db/101 applied 23:37:17 UTC Dec 1 and verified (owner, 2026-12-01: "approved, build it").**
 Branch `fitlab-things`; migration `db/101`. A slice of 6.6's categories,
 built ahead of the rest of 6.6 (which stays on hold).
 
