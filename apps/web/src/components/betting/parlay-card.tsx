@@ -180,6 +180,8 @@ export function TicketCard({ t, games, live, now, onDetails, selected, placed = 
   const status = t.outcome === "hit" ? `paid ${usd(t.paid ?? t.pays)} · ${signedUsd((t.paid ?? t.pays) - t.stake)}`
     : t.outcome === "partial" ? `paid ${usd(t.paid ?? 0)} · ${signedUsd((t.paid ?? 0) - t.stake)}`
     : t.outcome === "miss" ? signedUsd(-t.stake)
+    // Display only (withSettled): Kalshi settled a leg as lost; the record settles after the last game.
+    : t.lost ? `${signedUsd(-t.stake)} · a leg lost on Kalshi · settles after the last game`
     : st === "live" ? (out ? "a leg is out" : liveGames ? `${liveGames} game${liveGames === 1 ? "" : "s"} live` : "under way")
     : next ? `first game ${startText(next, now)}` : "";
   const legs = t.legs.length > SHOW + 1 && !all ? t.legs.slice(0, SHOW) : t.legs;
@@ -188,7 +190,7 @@ export function TicketCard({ t, games, live, now, onDetails, selected, placed = 
     <article data-testid="parlay-ticket" data-id={t.id} data-tier={t.tier} data-stage={st} data-outcome={t.outcome ?? ""}
              aria-label={`${TIER_NAME[t.tier]} ${where} ticket, ${multText(t)}`}
              className={`rounded-card border bg-surface p-4 ${selected ? "border-accent-ink" : "border-border"} ${
-               st === "live" && !out ? "border-live" : ""} ${t.outcome === "miss" ? "opacity-80" : ""}`}>
+               st === "live" && !out ? "border-live" : ""} ${t.outcome === "miss" || t.lost ? "opacity-80" : ""}`}>
       <header className="flex items-center justify-between gap-3">
         <p className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-text">{TIER_NAME[t.tier]}</span>
@@ -201,6 +203,10 @@ export function TicketCard({ t, games, live, now, onDetails, selected, placed = 
           ? <span data-testid="parlay-result" className={`label-mono rounded-pill px-2.5 py-1 ${
               t.outcome === "miss" ? "bg-danger-fill text-danger" : "bg-hit-fill text-hit"}`}>
               {t.outcome === "hit" ? "Hit" : t.outcome === "partial" ? "Partial" : "Missed"}
+            </span>
+          : t.lost
+          ? <span data-testid="parlay-result" data-early="true" className="label-mono rounded-pill bg-danger-fill px-2.5 py-1 text-danger">
+              Lost
             </span>
           : <Ring cleared={cleared} total={t.legs.length} out={out > 0} pre={st === "pre"} />}
       </header>
