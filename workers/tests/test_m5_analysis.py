@@ -91,6 +91,19 @@ class Days(unittest.TestCase):
         self.assertEqual(day[1], 0)
         self.assertEqual(day[27], 13)
 
+    def test_sub_second_jitter_keeps_each_snapshot_in_its_day(self) -> None:
+        # Amendment A1 (Dec 3): the real stamps (pm 22:30, am 16:30 UTC, each a
+        # fraction of a second past :30:00, the first the LATEST of them) made
+        # the frozen script count 3 snapshots in some days and 1 in others.
+        from datetime import datetime, timezone
+        first = datetime(2026, 11, 19, 22, 30, 0, 260913, tzinfo=timezone.utc)
+        snaps = []
+        for i in range(28):
+            base = first.replace(microsecond=0) + timedelta(days=i // 2) + timedelta(hours=18 * (i % 2))
+            snaps.append(m5.Snap(i, base + timedelta(microseconds=260913 if i == 0 else 223161), ()))
+        day = m5.days_of(snaps)
+        self.assertEqual([day[i] for i in range(28)], [i // 2 for i in range(28)])
+
     def test_a_missing_snapshot_refuses(self) -> None:
         snaps = [m5.Snap(i, T0 + timedelta(hours=12 * i), ()) for i in range(27)]
         with self.assertRaises(m5.Refused):

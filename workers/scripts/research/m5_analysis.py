@@ -83,6 +83,19 @@ R6  League (the rho table's key) is kalshi_series_board's for the series where i
     (sports.kalshi_board.league_of with no labels).
 R7  The clock of a snapshot is its taken_at; a leg's start is taken_at +
     starts_in_min (only rule 1 reads it; every exported event is not started).
+
+AMENDMENT A1 (owner-approved, 2026-12-03, before any result existed). The first
+and only run of the frozen script (commit 4015728) REFUSED in days_of, after
+verify_inputs and build_snapshots and before any ticket was built or any cost
+computed; it wrote no output. Its message: "days are not 14 x 2 snapshots:
+{0: 2, 1: 3, 2: 2, ..., 7: 1, ..., 9: 3, ..., 13: 1}". Why: days were exact 24 h
+periods from the first snapshot's taken_at (22:30:00.260913 UTC Nov 19), and the
+job stamps each snapshot a fraction of a second after :30:00 (e.g. Nov 21 pm
+22:30:00.223161), so a snapshot a few milliseconds early fell into the day
+before. The one change: days are counted from each taken_at rounded DOWN TO THE
+MINUTE (`_minute`), so every snapshot sits at exactly hh:30:00 and each day is
+one pm and the next am. Nothing else changes: the same 14 x 24 h days, the same
+refusal if they are not 14 x 2, R7's clock is still the exact taken_at.
 """
 
 from __future__ import annotations
@@ -282,13 +295,18 @@ def build_snapshots(data: Mapping[str, tuple[list[str], list[list[str]]]]) -> tu
     return out, dict(notes)
 
 
+def _minute(t: datetime) -> datetime:
+    """Amendment A1: a snapshot's time for day-counting, rounded down to the minute."""
+    return t.replace(second=0, microsecond=0)
+
+
 def days_of(snaps: Sequence[Snap]) -> dict[int, int]:
     """{snapshot id: day 0..13}: 14 consecutive 24 h periods from the first snapshot,
     two snapshots each (decision 3, A). Anything else refuses."""
     if len(snaps) != 2 * DAYS:
         raise Refused(f"refused: {len(snaps)} real snapshots, not {2 * DAYS}")
-    first = snaps[0].taken_at
-    day = {s.id: int((s.taken_at - first) // timedelta(hours=24)) for s in snaps}
+    first = _minute(snaps[0].taken_at)  # amendment A1: whole minutes
+    day = {s.id: int((_minute(s.taken_at) - first) // timedelta(hours=24)) for s in snaps}
     per = Counter(day.values())
     if sorted(per) != list(range(DAYS)) or set(per.values()) != {2}:
         raise Refused(f"refused: days are not 14 x 2 snapshots: {dict(sorted(per.items()))}")
