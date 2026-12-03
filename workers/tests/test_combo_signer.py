@@ -11,8 +11,8 @@ import json
 import logging
 import unittest
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
 
 from venues.kalshi import combo_signer as cs
 
@@ -25,6 +25,10 @@ KEY_ID = "abcd1234-0000-4000-8000-feedfacecafe"
 def _pem(key) -> str:
     return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                              serialization.NoEncryption()).decode()
+
+
+def _wrap(s: str, n: int) -> list[str]:
+    return [s[i:i + n] for i in range(0, len(s), n)]
 
 
 class FakeTransport:
@@ -123,11 +127,47 @@ class Signer(unittest.TestCase):
                 s.create_combo("KXMVETEST", LEGS, record=lambda m, p: None, transport=t, now_ms=lambda: 1)
                 sig = base64.b64decode(t.calls[0][2]["KALSHI-ACCESS-SIGNATURE"])
                 self.key.public_key().verify(sig, f"1POST{PATH}".encode())
-        rsa_pem = _pem(rsa.generate_private_key(public_exponent=65537, key_size=2048))
-        with self.assertRaisesRegex(ValueError, "KALSHI_COMBO_PRIVATE_KEY is not an Ed25519 key"):
-            cs.ComboSigner.from_env({"KALSHI_COMBO_KEY_ID": KEY_ID, "KALSHI_COMBO_PRIVATE_KEY": rsa_pem})
-        with self.assertRaisesRegex(ValueError, "KALSHI_COMBO_PRIVATE_KEY is not an Ed25519 key"):
+        with self.assertRaisesRegex(ValueError, "KALSHI_COMBO_PRIVATE_KEY has no PEM private key"):
             cs.ComboSigner.from_env({"KALSHI_COMBO_KEY_ID": KEY_ID, "KALSHI_COMBO_PRIVATE_KEY": "not a key"})
+
+    def test_a_paste_that_lost_its_line_breaks_still_loads(self) -> None:
+        """Railway's single-line box (or a copy) can turn the PEM's newlines into spaces, CRLF, or wrap base64."""
+        pem = _pem(self.key)
+        body = pem.split("-----")[2]
+        for label, value in (("spaces", pem.replace("\n", " ")), ("no breaks", pem.replace("\n", "")),
+                             ("CRLF", pem.replace("\n", "\r\n")), ("quoted", f'"{pem}"'),
+                             ("wrapped base64", "\n".join(_wrap(base64.b64encode(pem.encode()).decode(), 76)))):
+            with self.subTest(label=label):
+                s = cs.ComboSigner.from_env({"KALSHI_COMBO_KEY_ID": KEY_ID, "KALSHI_COMBO_PRIVATE_KEY": value})
+                t = FakeTransport()
+                s.create_combo("KXMVETEST", LEGS, record=lambda m, p: None, transport=t, now_ms=lambda: 1)
+                self.key.public_key().verify(base64.b64decode(t.calls[0][2]["KALSHI-ACCESS-SIGNATURE"]), f"1POST{PATH}".encode())
+        self.assertTrue(body.strip())
+
+    def test_an_rsa_key_signs_with_rsa_pss_sha256(self) -> None:
+        """Kalshi offers RSA keys too (PKCS#1 "BEGIN RSA PRIVATE KEY"): PSS, MGF1 SHA-256, salt = digest length."""
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pkcs1 = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                                  serialization.NoEncryption()).decode()
+        self.assertIn("BEGIN RSA PRIVATE KEY", pkcs1)
+        for value in (pkcs1, _pem(key), pkcs1.replace("\n", " ")):
+            s = cs.ComboSigner.from_env({"KALSHI_COMBO_KEY_ID": KEY_ID, "KALSHI_COMBO_PRIVATE_KEY": value})
+            t = FakeTransport()
+            s.create_combo("KXMVETEST", LEGS, record=lambda m, p: None, transport=t, now_ms=lambda: 7)
+            key.public_key().verify(base64.b64decode(t.calls[0][2]["KALSHI-ACCESS-SIGNATURE"]), f"7POST{PATH}".encode(),
+                                    padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.DIGEST_LENGTH),
+                                    hashes.SHA256())
+
+    def test_another_key_type_is_named_never_echoed(self) -> None:
+        from cryptography.hazmat.primitives.asymmetric import ec
+        pem = _pem(ec.generate_private_key(ec.SECP256R1()))
+        with self.assertRaisesRegex(ValueError, "KALSHI_COMBO_PRIVATE_KEY is an EC key; Kalshi keys are Ed25519 or RSA") as r:
+            cs.ComboSigner.from_env({"KALSHI_COMBO_KEY_ID": KEY_ID, "KALSHI_COMBO_PRIVATE_KEY": pem})
+        self.assertNotIn(pem.split("-----")[2].strip()[:20], str(r.exception))
+        broken = _pem(self.key).replace("MC4CAQ", "MC4CAX")
+        with self.assertRaisesRegex(ValueError, "KALSHI_COMBO_PRIVATE_KEY could not be read as a PEM private key") as r:
+            cs.ComboSigner.from_env({"KALSHI_COMBO_KEY_ID": KEY_ID, "KALSHI_COMBO_PRIVATE_KEY": broken})
+        self.assertNotIn("MC4CAX", str(r.exception))
 
     def test_from_env_none_when_unset(self) -> None:
         self.assertIsNone(cs.ComboSigner.from_env({}))

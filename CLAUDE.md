@@ -43,7 +43,8 @@ explicitly flips one bot to live.**
   memecoin trades (FOMO). The system generates, analyzes and tracks; the owner
   executes by hand and logs fills.
   - **One exception, combo links (owner, 2026-12-03):** one Kalshi key, scope
-    `write::trade` only, Ed25519, on Railway only, used solely by
+    `write::trade` only, Ed25519 or RSA (Kalshi offers both; RSA signs RSA-PSS),
+    on Railway only, used solely by
     `venues/kalshi/combo_signer.py` to create or find a combo market for a
     parlay ticket the owner tapped. It never places, quotes or reads an order.
     `tests/test_kalshi_key_guard.py` and `kalshi_signed_calls` (db/104)

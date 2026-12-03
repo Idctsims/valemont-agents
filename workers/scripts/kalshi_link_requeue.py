@@ -1,4 +1,4 @@
-"""Re-queue a stranded Kalshi combo link (db/104): a link still `queued` whose
+r"""Re-queue a stranded Kalshi combo link (db/104): a link still `queued` whose
 job ended without settling it (Dec 3: PR #179's worker build failed, so the old
 worker answered "no handler" and the job failed for good). The web reuses a
 queued link, so without this the ticket would wait forever.
