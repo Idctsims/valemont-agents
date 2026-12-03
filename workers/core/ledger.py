@@ -6425,18 +6425,6 @@ def board_event_starts(event_tickers: Sequence[str], *, conn: psycopg.Connection
         return dict(c.execute(BOARD_EVENT_STARTS_SQL, {"events": events}).fetchall())
 
 
-#: M5's board snapshot (db/084): the copy runs inside Postgres; the answer is
-#: the function's jsonb (snapshot_id, slot, counts, bytes, ms, or skipped).
-RESEARCH_BOARD_SNAPSHOT_SQL: Final = "SELECT research_board_snapshot_take(%s)"
-
-
-def research_board_snapshot(slot: str, *, conn: psycopg.Connection | None = None) -> dict[str, Any]:
-    if slot not in ("am", "pm"):
-        raise ValueError(f"research_board_snapshot: slot is am or pm, not {slot!r}")
-    with _brief_conn(conn) as c, c.transaction():
-        return dict(c.execute(RESEARCH_BOARD_SNAPSHOT_SQL, (slot,)).fetchone()[0])
-
-
 # --------------------------------------------------------------------------- the Parlays page (db/091)
 #: Each recent parlay leg's display fields, copied from the board while the
 #: board still holds them (it prunes 6 h after a game starts). Write-once.

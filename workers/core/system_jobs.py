@@ -183,10 +183,6 @@
                              next poll (consensus/payout_job.py, docs/payout_target.md).
     payout_prune     daily   03:25 Chicago, never at boot: payout requests and
                              their answers past 7 days.
-    board_snapshot   18 h    10:30 and 16:30 Chicago, never at boot: M5's board
-                             snapshot (db/084), copied inside Postgres; a slot
-                             once, 28 real snapshots, then it refuses
-                             (consensus/board_snapshot.py, docs/research/m5_step0.md).
     parlay_requote   18 h    10:33 and 16:33 Chicago, never at boot, misfire
                              grace 5 min: the parlay slot's one re-quote, shared
                              by the three tiers committing at :45; the board
@@ -236,7 +232,6 @@ from screening import jobs as screening_jobs
 from screening import rec_jobs as screening_recs
 from sports import jobs as sports_jobs
 from sports import kalshi_board
-from consensus import board_snapshot
 from fitlab import detect_job as fitlab_detect
 from fitlab import style_dna as fitlab_style
 from consensus import combo_job
@@ -938,11 +933,8 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
         VISION_DETECT,
         # Fit Lab 6.5 (db/100): one job_health row for every Style DNA rebuild.
         STYLE_DNA,
-        # M5's board snapshot (db/084): 10:30 and 16:30 Chicago, never at boot (a
-        # redeploy must not take a slot early); a late fire within 30 min keeps its slot.
-        SystemJob(board_snapshot.JOB, board_snapshot.INTERVAL_S,
-                  CronTrigger(hour="10,16", minute=30, timezone=OWNER_TZ),
-                  board_snapshot.snapshot_job, misfire_grace=1800, run_at_boot=False),
+        # M5's board_snapshot (db/084) took its 28 snapshots (Nov 19-Dec 3) and is gone:
+        # exported, checked and dropped by db/102 (docs/research/m5_dec3_plan.md).
         # The parlay slot's shared re-quote (owner, Nov 20): :33, never at boot; a
         # re-quote that cannot start by :38 does not run (the slot is then empty, `fresh`).
         SystemJob(parlay_slot.JOB, parlay_slot.INTERVAL_S,
