@@ -199,16 +199,18 @@ class Backlog(unittest.TestCase):
         self.sent: list[push.Message] = []
         self.count = 0
         self.already: bool = False
-        system_jobs._backlog_alerted = None
+        #: monitor_alerts (db/103), as the database would hold it.
+        self.state: dict[str, bool] = {}
         for target, name, fn in (
             (ledger, "feed_summary_backlog", lambda h, a, **kw: self.count),
             (ledger, "notification_sent_since", lambda kind, hours: self.already),
+            (ledger, "monitor_alert_state", lambda alert, **kw: self.state.get(alert)),
+            (ledger, "monitor_alert_set", lambda alert, alerted, **kw: self.state.__setitem__(alert, alerted)),
             (system_jobs, "_alert", lambda m: self.sent.append(m) or True),
         ):
             p = mock.patch.object(target, name, fn)
             p.start()
             self.addCleanup(p.stop)
-        self.addCleanup(setattr, system_jobs, "_backlog_alerted", None)
 
     def test_one_push_past_200_rearmed_below(self) -> None:
         for n in (150, 201, 900, 1100, 300):
@@ -227,6 +229,23 @@ class Backlog(unittest.TestCase):
         self.count, self.already = 900, True
         system_jobs.check_summary_backlog()
         self.assertEqual(self.sent, [])
+        self.assertEqual(self.state, {"feed_summary_backlog": True})
+
+    def test_the_state_survives_a_restart_past_24_hours(self) -> None:
+        # Owner, Dec 3: the redeploys of Nov 24, 25 and 30 re-pushed because
+        # the state was per process. It is read from the database now: a
+        # restart (no process state at all) with the push 3 days old and the
+        # backlog still over sends nothing.
+        self.count = 900
+        system_jobs.check_summary_backlog()
+        self.assertEqual(len(self.sent), 1)
+        self.already = False  # the push is outside the 24 h adoption window
+        for _ in range(3):  # three "restarts": nothing in process memory to lose
+            system_jobs.check_summary_backlog()
+        self.assertEqual(len(self.sent), 1)
+        self.count = 100
+        system_jobs.check_summary_backlog()
+        self.assertEqual(self.state, {"feed_summary_backlog": False})
 
     def test_the_monitor_runs_it(self) -> None:
         names = [j.name for j in system_jobs.build_system_jobs({})]

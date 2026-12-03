@@ -2345,22 +2345,106 @@ def feed_join_story(source: FeedSource, it: FeedItemIn, vector: Sequence[float],
             {"mean": _vec_text(mean), "pillars": list(source.pillars), "sport": source.sport,
              "seed": seed[0] if seed else None, "seed_rule": seed[1] if seed else None, "story": story_id},
         )
-        # The lead: the best linkable member by (priority, published, id).
-        c.execute(
-            """
-            UPDATE stories st
-               SET lead_item_id = best.id, title = best.title
-              FROM (SELECT i.id, i.title
-                      FROM content_items i JOIN sources s ON s.id = i.source_id
-                     WHERE i.story_id = %(story)s AND i.url IS NOT NULL
-                     ORDER BY s.priority, i.published_at, i.id
-                     LIMIT 1) best
-             WHERE st.id = %(story)s AND st.lead_item_id IS DISTINCT FROM best.id
-            """,
-            {"story": story_id},
-        )
+        c.execute(STORY_LEAD_SQL, {"story": story_id})
         _log_similarity(c, item_id, logged)
     return item_id
+
+
+#: The lead: the best linkable member by (priority, published, id). The
+#: story's title follows its lead. Used by a join and by a late decode.
+STORY_LEAD_SQL: Final = """
+    UPDATE stories st
+       SET lead_item_id = best.id, title = best.title
+      FROM (SELECT i.id, i.title
+              FROM content_items i JOIN sources s ON s.id = i.source_id
+             WHERE i.story_id = %(story)s AND i.url IS NOT NULL
+             ORDER BY s.priority, i.published_at, i.id
+             LIMIT 1) best
+     WHERE st.id = %(story)s AND st.lead_item_id IS DISTINCT FROM best.id
+"""
+
+#: Google News items whose link failed to decode at ingest, still url NULL
+#: (db/103): the fewest tries first, then the newest, fetched within `days`
+#: and at least `min_age_min` ago. A seeded item (no story) is never shown,
+#: so never retried.
+FEED_REDECODE_DUE_SQL: Final = """
+    SELECT id, google_url FROM content_items
+     WHERE url IS NULL AND decode_failed AND google_url IS NOT NULL AND story_id IS NOT NULL
+       AND is_test = %(is_test)s AND redecode_attempts < %(max_attempts)s
+       AND fetched_at > now() - make_interval(days => %(days)s)
+       AND fetched_at < now() - make_interval(mins => %(min_age_min)s)
+     ORDER BY redecode_attempts, fetched_at DESC, id
+     LIMIT %(limit)s
+"""
+
+
+def feed_redecode_due(limit: int, max_attempts: int, days: int, min_age_min: int, *, is_test: bool = False,
+                      conn: psycopg.Connection | None = None) -> list[tuple[int, str]]:
+    """Items to try decoding again (db/103), as (id, google_url). Real items
+    only unless is_test (tests_live)."""
+    with _brief_conn(conn) as c:
+        rows = c.execute(FEED_REDECODE_DUE_SQL, {"limit": limit, "max_attempts": max_attempts, "days": days,
+                                                 "min_age_min": min_age_min, "is_test": is_test}).fetchall()
+    return [(int(r[0]), str(r[1])) for r in rows]
+
+
+def feed_redecode_failed(item_id: int, *, conn: psycopg.Connection | None = None) -> None:
+    """One more failed try on a still-undecoded item (db/103)."""
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute("UPDATE content_items SET redecode_attempts = redecode_attempts + 1"
+                  " WHERE id = %s AND url IS NULL AND decode_failed", (item_id,))
+
+
+#: feed_redecoded's answers: "lead" (the item became its story's lead),
+#: "member" (decoded; another item still leads), "duplicate" (the url is
+#: already another item's: one try spent, the item stays url NULL), "gone"
+#: (already decoded, or no such item).
+REDECODE_OUTCOMES: Final = ("lead", "member", "duplicate", "gone")
+
+
+def feed_redecoded(item_id: int, url: str, *, conn: psycopg.Connection | None = None) -> str:
+    """Store a late decode (db/103) and recompute the story's lead, in one
+    transaction. A url another item already holds (the unique index) is a
+    duplicate: the item keeps url NULL and the try is counted."""
+    with _brief_conn(conn) as c, c.transaction():
+        row = c.execute("SELECT story_id FROM content_items WHERE id = %s AND url IS NULL AND decode_failed"
+                        " FOR UPDATE", (item_id,)).fetchone()
+        if row is None:
+            return "gone"
+        story_id = row[0]
+        if c.execute("SELECT EXISTS (SELECT 1 FROM content_items WHERE url = %s)", (url,)).fetchone()[0]:
+            c.execute("UPDATE content_items SET redecode_attempts = redecode_attempts + 1 WHERE id = %s",
+                      (item_id,))
+            return "duplicate"
+        c.execute("UPDATE content_items SET url = %s, decode_failed = false, redecoded_at = now(),"
+                  " redecode_attempts = redecode_attempts + 1 WHERE id = %s", (url, item_id))
+        if story_id is None:
+            return "member"
+        c.execute(STORY_LEAD_SQL, {"story": story_id})
+        lead = c.execute("SELECT lead_item_id FROM stories WHERE id = %s", (story_id,)).fetchone()[0]
+    return "lead" if lead == item_id else "member"
+
+
+# ------------------------------------------------------------ monitor alerts
+
+def monitor_alert_state(alert: str, *, conn: psycopg.Connection | None = None) -> bool | None:
+    """A one-push alert's sent state (db/103): True sent, False re-armed, None never recorded."""
+    with _brief_conn(conn) as c:
+        row = c.execute("SELECT alerted FROM monitor_alerts WHERE alert = %s", (alert,)).fetchone()
+    return None if row is None else bool(row[0])
+
+
+def monitor_alert_set(alert: str, alerted: bool, *, conn: psycopg.Connection | None = None) -> None:
+    """Record a one-push alert as sent or re-armed (db/103)."""
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(
+            """
+            INSERT INTO monitor_alerts (alert, alerted) VALUES (%s, %s)
+            ON CONFLICT (alert) DO UPDATE SET alerted = EXCLUDED.alerted, changed_at = now()
+             WHERE monitor_alerts.alerted IS DISTINCT FROM EXCLUDED.alerted
+            """,
+            (alert, alerted),
+        )
 
 
 @dataclass(frozen=True)

@@ -455,24 +455,27 @@ def check_health(scheduled: Iterable[str]) -> None:
 
 # ------------------------------------------------------- summary backlog alert
 
-#: None = not yet known in this process (after a restart).
-_backlog_alerted: bool | None = None
 BACKLOG_KIND = "feed_summary_backlog"
+#: Only for the first pass with no monitor_alerts row (db/103): a push sent
+#: within this many hours is adopted as the state, not repeated.
 BACKLOG_REALERT_HOURS = 24
 
 
 def check_summary_backlog() -> int:
     """The summarizer's backlog (owner, 2026-10-12): ONE push when more than
     BACKLOG_ALERT kept stories older than BACKLOG_MIN_AGE_H are unsummarized,
-    re-armed once it falls back to BACKLOG_ALERT or fewer. After a restart a
-    push sent within BACKLOG_REALERT_HOURS is adopted, not repeated. Returns
+    re-armed once it falls back to BACKLOG_ALERT or fewer. The sent state
+    lives in monitor_alerts (db/103; owner, 2026-12-03), so a redeploy never
+    pushes it again: before, it was per process and adopted a push only
+    within 24 h, and the redeploys of Nov 24, 25 and 30 re-pushed. Returns
     the count."""
-    global _backlog_alerted
     n = ledger.feed_summary_backlog(feed_summarize.BACKLOG_MIN_AGE_H, feed_summarize.MAX_ATTEMPTS)
     over = n > feed_summarize.BACKLOG_ALERT
-    if _backlog_alerted is None:
-        _backlog_alerted = over and ledger.notification_sent_since(BACKLOG_KIND, BACKLOG_REALERT_HOURS)
-    if over and not _backlog_alerted:
+    alerted = ledger.monitor_alert_state(BACKLOG_KIND)
+    if alerted is None:
+        alerted = over and ledger.notification_sent_since(BACKLOG_KIND, BACKLOG_REALERT_HOURS)
+        ledger.monitor_alert_set(BACKLOG_KIND, alerted)
+    if over and not alerted:
         if _alert(push.Message(
             kind=BACKLOG_KIND,
             title="Feed summaries are behind",
@@ -480,10 +483,10 @@ def check_summary_backlog() -> int:
                   "Check feed_summarize on the health page (capped, or the AI budget)."),
             deep_link=HEALTH_LINK, tag="feed-backlog",
         )):
-            _backlog_alerted = True
+            ledger.monitor_alert_set(BACKLOG_KIND, True)
             log.warning("alerted: summary backlog %d", n)
-    elif not over and _backlog_alerted:
-        _backlog_alerted = False
+    elif not over and alerted:
+        ledger.monitor_alert_set(BACKLOG_KIND, False)
         log.info("summary backlog back to %d: alert re-armed", n)
     return n
 
