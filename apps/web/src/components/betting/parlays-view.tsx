@@ -156,7 +156,8 @@ function EmptySlots({ day }: { day: ParlayDay }) {
   );
 }
 
-export function ParlaysView({ day, today, days = null, tier: tier0 = "all", status: status0 = "all", initialLive = {}, poll = true }: {
+export function ParlaysView({ day, today, days = null, tier: tier0 = "all", status: status0 = "all", initialLive = {}, poll = true,
+                              placed: placed0 = [] }: {
   day: ParlayDay;
   today: string;
   /** The day menu (db/092); null keeps the arrows only. */
@@ -168,7 +169,15 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
   initialLive?: Record<string, GameLive>;
   /** Off only where there is no owner session to poll with. */
   poll?: boolean;
+  /** The day's tickets marked placed on Kalshi (db/104). */
+  placed?: number[];
 }) {
+  const [placed, setPlaced] = useState<Set<number>>(() => new Set(placed0));
+  const onPlaced = (id: number, yes: boolean) => setPlaced((s) => {
+    const n = new Set(s);
+    if (yes) n.add(id); else n.delete(id);
+    return n;
+  });
   const [tier, setTier] = useState<TierFilter>(tier0);
   const [status, setStatus] = useState<StatusFilter>(status0);
   const [live, setLive] = useState<Record<string, GameLive>>(initialLive);
@@ -239,7 +248,7 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
         <div className="flex flex-col gap-3">
           {groups[key].map((t) => (
             <TicketCard key={t.id} t={t} games={day.games} live={live} now={now} onDetails={details}
-                        selected={selected === t.id} />
+                        selected={selected === t.id} placed={placed.has(t.id)} />
           ))}
         </div>
       </section>
@@ -280,7 +289,7 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
         <aside aria-label="Ticket details" className="hidden lg:sticky lg:top-4 lg:block">
           {wide && openTicket && (
             <div className="rounded-card border border-border bg-surface p-5">
-              <TicketDetails id={openTicket.id} started={stage(openTicket, now) !== "pre"} />
+              <TicketDetails id={openTicket.id} started={stage(openTicket, now) !== "pre"} onPlaced={onPlaced} />
             </div>
           )}
         </aside>
@@ -296,7 +305,7 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
                   className="tap absolute right-2 top-2 inline-flex size-10 items-center justify-center rounded-pill text-text-muted hover:text-text">
             <X size={20} aria-hidden />
           </button>
-          {open !== null && openTicket && <TicketDetails id={open} started={stage(openTicket, now) !== "pre"} />}
+          {open !== null && openTicket && <TicketDetails id={open} started={stage(openTicket, now) !== "pre"} onPlaced={onPlaced} />}
         </div>
       </dialog>
     </section>

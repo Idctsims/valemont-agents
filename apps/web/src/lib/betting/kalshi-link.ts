@@ -1,0 +1,64 @@
+// Opening a parlay ticket on Kalshi (db/104; docs/superpowers/specs/2026-12-03-
+// kalshi-combo-link-design.md). The worker finds or creates the combo and
+// answers its kalshi.com page; the owner buys there, or not, by hand. The
+// checklist links each leg's own market page. Nothing here bets.
+
+import { kalshiUrl } from "@/lib/gameday/slate";
+
+export type KalshiLink = {
+  id: number;
+  status: "queued" | "answered" | "refused" | "failed";
+  url?: string;
+  reason?: string;
+};
+
+/** The owner's latest "placed on Kalshi" mark, as the sheet shows it. */
+export type Placement = { stake: number | null; payout: number | null; afterStart: boolean };
+
+/** A Kalshi event ticker's series: everything before its first "-". */
+export function seriesOf(eventTicker: string): string {
+  const i = eventTicker.indexOf("-");
+  return i < 0 ? eventTicker : eventTicker.slice(0, i);
+}
+
+/** A leg's market page on kalshi.com (Game Day's form). */
+export function legKalshiUrl(eventTicker: string): string {
+  return kalshiUrl(seriesOf(eventTicker), eventTicker);
+}
+
+function amount(raw: string): number | null | undefined {
+  const s = raw.trim().replace(/^\$/, "").replaceAll(",", "");
+  if (s === "") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : undefined;
+}
+
+/** The two optional boxes, as db/104's CHECKs take them (stake $0.01–$10,000; payout > stake, ≤ $1,000,000). */
+export function parsePlaced(
+  stakeRaw: string,
+  payoutRaw: string,
+): { stake: number | null; payout: number | null } | { error: string } {
+  const stake = amount(stakeRaw);
+  const payout = amount(payoutRaw);
+  if (stake === undefined || (stake !== null && (stake < 0.01 || stake > 10000))) {
+    return { error: "Stake $0.01 to $10,000." };
+  }
+  if (payout === undefined || (payout !== null && (payout <= 0 || payout > 1000000))) {
+    return { error: "Payout if it hits: up to $1,000,000." };
+  }
+  if (stake !== null && payout !== null && payout <= stake) {
+    return { error: "Payout if it hits has to be more than the stake." };
+  }
+  return { stake, payout };
+}
+
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+export function placedText(p: Placement): string {
+  const parts = ["Placed on Kalshi"];
+  if (p.stake !== null && p.payout !== null) parts.push(`${money.format(p.stake)} to pay ${money.format(p.payout)}`);
+  else if (p.stake !== null) parts.push(money.format(p.stake));
+  else if (p.payout !== null) parts.push(`pays ${money.format(p.payout)}`);
+  if (p.afterStart) parts.push("marked after start");
+  return parts.join(" · ");
+}
