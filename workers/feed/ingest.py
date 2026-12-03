@@ -21,7 +21,9 @@ For each active source, lowest priority number first, completely before the next
      canonical URL that exists anywhere is skipped.
   5. Google News items: decoded to the publisher URL, at most 2 decodes a
      second. A failed decode keeps google_url, sets decode_failed, url NULL
-     (the item can never lead; db/032).
+     (the item can never lead; db/032). After every source, up to
+     REDECODE_PER_RUN such items are decoded again (db/103); a success sets
+     the url and recomputes its story's lead.
   6. Embed the title alone (clustering) and title + teaser (kept for Phase 2)
      (core/embed.py), then place each item: join a story or found one
      (feed/cluster.py: best member match, 48 h from first seen, 25 items at
@@ -94,6 +96,16 @@ CHUNK = 64 * 1024
 #: Days past a Google News source's query window before an item is stale.
 STALE_GRACE = timedelta(days=2)
 DECODES_PER_SECOND = 2
+#: Late decodes (db/103; owner, 2026-12-03): after the sources, up to this many
+#: url-less Google News items a run are decoded again, each at most
+#: REDECODE_MAX_ATTEMPTS times, while fetched within REDECODE_DAYS and at
+#: least REDECODE_MIN_AGE_MIN ago (Google's decoder failed for the worker on
+#: Nov 16-20 and recovered by itself). 40 a run clears the Dec 3 backlog
+#: (213) in ~3 h; same throttle as ingest.
+REDECODE_PER_RUN = 40
+REDECODE_MAX_ATTEMPTS = 6
+REDECODE_DAYS = 30
+REDECODE_MIN_AGE_MIN = 30
 FAILURES_TO_ALERT = 6
 SOURCES_LINK = "/settings/sources"
 
@@ -208,6 +220,8 @@ class RunStats:
     sources: list[SourceStats] = field(default_factory=list)
     #: Every YouTube feed failed this run: one degraded state (settle_youtube).
     youtube_outage: bool = False
+    #: Late decodes (db/103): REDECODE_OUTCOMES plus "failed", by count.
+    redecode: dict[str, int] = field(default_factory=dict)
 
     def total(self, attr: str) -> int:
         return sum(getattr(s, attr) for s in self.sources)
@@ -225,6 +239,8 @@ class RunStats:
                 f"{self.total('seeded')} seeded, {self.total('decode_failed')} decode failures, "
                 f"{self.total('overflow')} cap overflows, {self.total('stale')} stale, "
                 f"{self.total('aged')} too old to show"
+                + (f"; late decodes: {', '.join(f'{k} {v}' for k, v in sorted(self.redecode.items()))}"
+                   if self.redecode else "")
                 + (f"; failing: {', '.join(failed)}" if failed else ""))
 
 
@@ -269,6 +285,25 @@ class Ingest:
         self.deferred = []
         YOUTUBE.observe(outage, len(yt), self.send)
         return outage
+
+    # -- late decodes (db/103) -----------------------------------------------
+
+    def redecode(self) -> dict[str, int]:
+        """Decode again up to REDECODE_PER_RUN url-less Google News items.
+        A success stores the url and recomputes the story's lead; a failure
+        counts one try. Returns the outcomes by count."""
+        out: dict[str, int] = {}
+        for item_id, google_url in ledger.feed_redecode_due(REDECODE_PER_RUN, REDECODE_MAX_ATTEMPTS,
+                                                            REDECODE_DAYS, REDECODE_MIN_AGE_MIN):
+            self.throttle.wait()
+            url = canonical_url(self.decode(google_url))
+            if url is None:
+                ledger.feed_redecode_failed(item_id)
+                kind = "failed"
+            else:
+                kind = ledger.feed_redecoded(item_id, url)
+            out[kind] = out.get(kind, 0) + 1
+        return out
 
     # -- setup ---------------------------------------------------------------
 
@@ -650,6 +685,7 @@ def ingest_job(*, ingest: Ingest | None = None) -> RunStats:
         for src in sources:
             stats.sources.append(run.run_source(src))
         stats.youtube_outage = run.settle_youtube(stats.sources, [s.slug for s in sources if is_youtube(s)])
+        stats.redecode = run.redecode()
         log.info("feed ingest: %s", stats.line())
         ok = True
         return stats

@@ -244,6 +244,88 @@ class FoundAndJoin(FeedLedgerCase):
                 (src.id,)).fetchone()[0], 2)
 
 
+class LateDecode(FeedLedgerCase):
+    """db/103 (owner, 2026-12-03): a Google News item stored url NULL is
+    decoded later; the story gets its lead. Skips until db/103 is pasted."""
+
+    def setUp(self) -> None:
+        with _rolled_back() as conn:
+            ok = conn.execute("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = "
+                              "'content_items' AND column_name = 'redecode_attempts')").fetchone()[0]
+        if not ok:
+            self.skipTest("db/103 not pasted")
+
+    def _undecoded(self, conn: psycopg.Connection, src: ledger.FeedSource, sid: int | None = None) -> tuple[int, int]:
+        if sid is None:
+            return ledger.feed_new_story(src, _item(url=None, title="Undecoded"), unit(0), unit(0),
+                                         filtered_reason=None, seed=None, conn=conn)
+        return sid, ledger.feed_join_story(src, _item(url=None, title="Undecoded too"), unit(0), unit(0), sid,
+                                           seed=None, logged=[], conn=conn)
+
+    def _due(self, conn: psycopg.Connection) -> set[int]:
+        return {i for i, _ in ledger.feed_redecode_due(100000, 6, 30, -1, is_test=True, conn=conn)}
+
+    def test_a_failed_try_then_the_decode_gives_the_story_its_lead(self) -> None:
+        with _rolled_back() as conn:
+            src = self.make_source(conn)
+            sid, item = self._undecoded(conn, src)
+            self.assertIn(item, self._due(conn))
+            # Real runs never see test items.
+            real = ledger.feed_redecode_due(100000, 6, 30, -1, conn=conn)
+            self.assertNotIn(item, {i for i, _ in real})
+            ledger.feed_redecode_failed(item, conn=conn)
+            self.assertEqual(conn.execute("SELECT redecode_attempts, url FROM content_items WHERE id = %s",
+                                          (item,)).fetchone(), (1, None))
+            url = f"https://tests-live.invalid/{uuid.uuid4().hex}"
+            self.assertEqual(ledger.feed_redecoded(item, url, conn=conn), "lead")
+            row = conn.execute("SELECT url, decode_failed, redecoded_at IS NOT NULL, redecode_attempts "
+                               "FROM content_items WHERE id = %s", (item,)).fetchone()
+            self.assertEqual(row, (url, False, True, 2))
+            self.assertEqual(conn.execute("SELECT lead_item_id, title FROM stories WHERE id = %s", (sid,)).fetchone(),
+                             (item, "Undecoded"))
+            self.assertNotIn(item, self._due(conn))
+            self.assertEqual(ledger.feed_redecoded(item, url, conn=conn), "gone")
+
+    def test_a_url_already_held_is_a_duplicate_and_spends_a_try(self) -> None:
+        with _rolled_back() as conn:
+            src = self.make_source(conn)
+            url = f"https://tests-live.invalid/{uuid.uuid4().hex}"
+            ledger.feed_new_story(src, _item(url), unit(1), unit(1), filtered_reason=None, seed=None, conn=conn)
+            sid, item = self._undecoded(conn, src)
+            self.assertEqual(ledger.feed_redecoded(item, url, conn=conn), "duplicate")
+            self.assertEqual(conn.execute("SELECT redecode_attempts, url FROM content_items WHERE id = %s",
+                                          (item,)).fetchone(), (1, None))
+            self.assertIsNone(conn.execute("SELECT lead_item_id FROM stories WHERE id = %s", (sid,)).fetchone()[0])
+
+    def test_tries_run_out(self) -> None:
+        with _rolled_back() as conn:
+            src = self.make_source(conn)
+            _, item = self._undecoded(conn, src)
+            for _ in range(6):
+                ledger.feed_redecode_failed(item, conn=conn)
+            self.assertNotIn(item, self._due(conn))
+
+    def test_a_decoded_member_need_not_lead(self) -> None:
+        with _rolled_back() as conn:
+            low, high = self.make_source(conn, priority=10), self.make_source(conn, priority=40)
+            sid, lead = ledger.feed_new_story(low, _item(title="Low lead"), unit(0), unit(0), filtered_reason=None,
+                                              seed=None, conn=conn)
+            _, item = self._undecoded(conn, high, sid)
+            self.assertEqual(ledger.feed_redecoded(item, f"https://tests-live.invalid/{uuid.uuid4().hex}",
+                                                   conn=conn), "member")
+            self.assertEqual(conn.execute("SELECT lead_item_id FROM stories WHERE id = %s", (sid,)).fetchone()[0],
+                             lead)
+
+    def test_the_monitor_alert_state_round_trips(self) -> None:
+        with _rolled_back() as conn:
+            name = f"tl_{uuid.uuid4().hex[:12]}"
+            self.assertIsNone(ledger.monitor_alert_state(name, conn=conn))
+            ledger.monitor_alert_set(name, True, conn=conn)
+            self.assertTrue(ledger.monitor_alert_state(name, conn=conn))
+            ledger.monitor_alert_set(name, False, conn=conn)
+            self.assertFalse(ledger.monitor_alert_state(name, conn=conn))
+
+
 class Summaries(FeedLedgerCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -269,6 +351,12 @@ class Summaries(FeedLedgerCase):
                          ([old, filt, spent, tst],))
             conn.execute("UPDATE stories SET summary_attempts = 2 WHERE id = %s", (spent,))
             self.assertEqual(ledger.feed_summary_backlog(2, 2, conn=conn), before + 1)
+            # A story with no lead item is never queued nor retired, so it is never a
+            # backlog (owner, Nov 30: 203 such stories made every redeploy re-push).
+            conn.execute("UPDATE stories SET lead_item_id = NULL WHERE id = %s", (old,))
+            self.assertEqual(ledger.feed_summary_backlog(2, 2, conn=conn), before)
+            queued = {j.story_id for j in ledger.feed_summary_queue(100000, 2, conn=conn)}
+            self.assertNotIn(old, queued)
 
     def test_queue_saves_and_test_stories_never_queue(self) -> None:
         with _rolled_back() as conn:
