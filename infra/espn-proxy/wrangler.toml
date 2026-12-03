@@ -1,0 +1,5 @@
+name = "valemont-espn-proxy"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+# PROXY_SECRET is a Worker secret (wrangler secret put PROXY_SECRET), never here.
