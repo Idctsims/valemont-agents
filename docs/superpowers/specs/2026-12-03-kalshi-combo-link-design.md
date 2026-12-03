@@ -127,6 +127,31 @@ shows it, and a link to the leg's Kalshi event page,
   and URL, or the web reads `kalshi_combo_links` directly (builder's call,
   timed per §5's rule if a shared reader changes).
 
+### 5.4 "I placed this on Kalshi" (owner, 2026-12-03)
+
+The owner marks a ticket as placed for real on Kalshi, optionally with what
+Kalshi's confirmation shows: **stake** and **payout if it hits** (the total
+back, stake included). It feeds profit and loss tracking later (Chat 9).
+
+- Details sheet: "I placed this on Kalshi" opens two optional boxes (Stake $,
+  Payout if it hits $) and a Save. Once placed, the checklist and the Kalshi
+  link button fold away and the sheet shows "Placed on Kalshi · $stake to pay
+  $payout" with "Not placed" to undo. The Parlays page card shows a "Placed"
+  tag.
+- `parlay_placements` (db/104, append-only, TRUNCATE-guarded): commitment
+  (a parlay ticket only), `placed` (true; false = an undo), `stake`
+  numeric(10,2) and `payout` numeric(12,2), both optional, stake 0.01–10,000,
+  payout > stake when both, both NULL on an undo; **`mode` 'live'** (real
+  money; never blended with paper, CLAUDE.md §1); `after_start` set by the
+  database (now() at or past the ticket's first kickoff), so a mark made after
+  a leg started stays apart in any later P&L; `is_test` from the agent;
+  `created_at` by the database. The latest row per ticket counts. Never
+  edited, never deleted.
+- Read by the web directly for the day's ticket ids (no shared reader
+  changes).
+- Not a selection (§10.2: those refuse after the close) and not a fill: no
+  contract count, no Kalshi order id. Chat 9 builds on it.
+
 ## 6. Keeping the key to combo creation
 
 Kalshi cannot enforce it, so these layers do:

@@ -50,6 +50,7 @@
   - **Table `kalshi_combo_links`:** `id`, `owner_id` (default `auth.uid()`), `commitment_id` (FK commitments), `status` (queued | answered | refused | failed), `reason`, `http_status`, `error_code`, `collection_ticker`, `combo_event_ticker`, `combo_market_ticker`, `url`, `is_test`, `created_at`, `settled_at`.
   - **Table `kalshi_signed_calls`:** `id`, `link_id` (FK), `method`, `path`, `is_test`, `created_at`.
   - **Trigger:** an insert queues one `job_queue` row of kind `kalshi_combo_link`, payload `{"link_id": <id>}`.
+  - **Table `parlay_placements`** (spec §5.4): `id`, `owner_id` (default `auth.uid()`), `commitment_id` (FK), `placed` boolean, `stake` numeric(10,2) NULL, `payout` numeric(12,2) NULL, `mode` text NOT NULL DEFAULT 'live' CHECK in ('paper','live'), `after_start` boolean (set by trigger), `is_test` (from the agent), `created_at`.
 
 - [ ] **Step 1: Write the failing live tests.** Model them on `tests_live/test_payout_sql.py`, with every case in one rolled-back transaction, using a test parlay commitment for `_e2e_parlays` (agent 18; see how `test_parlays_page_sql.py` makes one). Tests:
   - `test_insert_is_forced_queued_and_queues_one_job`: an insert claiming `status='answered'` reads back `queued`. Exactly one `job_queue` row has kind `kalshi_combo_link` and `payload->>'link_id'` equal to the id.
@@ -71,6 +72,14 @@
     - anon: nothing on either table;
     - authenticated: SELECT and INSERT on links, SELECT only on calls, and no UPDATE on either;
     - `valemont_readonly`: SELECT on both.
+  - `test_placements`:
+    - a placed row with stake 5 and payout 40 reads back with `mode='live'`, `is_test` from the agent and `after_start` false (first kickoff in the future);
+    - stake 0, stake 10,000.01 and payout <= stake each raise;
+    - an undo (`placed=false`) with a stake raises; without one it reads back;
+    - a non-parlay commitment raises `parlay_placements: not a parlay ticket`;
+    - a ticket whose first kickoff has passed gets `after_start` true, whatever the insert says;
+    - UPDATE, DELETE and TRUNCATE are refused;
+    - grants: anon nothing; authenticated SELECT and INSERT, no UPDATE; readonly SELECT.
 
 - [ ] **Step 2: Run them; expect a skip** ("migration unpasted"), the `tests_live` convention.
   Run: `..\venv\Scripts\python.exe -m unittest -v tests_live.test_combo_link_sql`
@@ -85,6 +94,7 @@
     - `path ~ '^/trade-api/v2/multivariate_event_collections/[A-Z0-9_-]+$'`;
     - the table uses `reject_mutation` and `reject_truncate`.
   - **RLS:** owner read on both tables, and owner insert on links only.
+  - **`parlay_placements`:** a BEFORE INSERT stamp sets `is_test` from the agent, `after_start` from `now() >= ` the ticket's first kickoff (read the earliest of `commitments.payload->'kickoffs'`, else `closes_at`; check which the parlay commitments carry first), forces `created_at = now()`, refuses a non-parlay commitment; CHECKs for the money bounds and the undo shape; `reject_mutation`, `reject_truncate`; RLS owner read and insert.
   - **Self-test:** a self-test DO block ending `RAISE EXCEPTION 'selftest-rollback'`, as in db/094.
 
 - [ ] **Step 4: Dry-run on scratch PG 17** (memory: scratch-postgres-start).
@@ -246,10 +256,14 @@
   - **Answered:** a plain anchor "Open on Kalshi ↗" (`target="_blank" rel="noopener noreferrer"`), never a `window.open` after the wait.
   - **Refused or failed:** the reason, plus "Try again" (failed only).
   - **The checklist, always rendered:** "Or build it on Kalshi leg by leg". Each leg shows YES/NO, its label, and an anchor to `legKalshiUrl(leg.e)`.
+  - **Placed on Kalshi** (spec §5.4): "I placed this on Kalshi" opens two optional boxes, "Stake $" and "Payout if it hits $" (the total Kalshi shows, stake included), and Save, through a server action `markPlaced(commitmentId, stake?, payout?)` that inserts a `parlay_placements` row. Once the latest row is placed, the checklist and the link button fold away and the sheet shows "Placed on Kalshi · $5.00 to pay $40.00" (or "Placed on Kalshi" with no amounts) and a "Not placed" button (`markNotPlaced(commitmentId)`, an undo row). A mark made after the first kickoff also reads "marked after start".
+  - **The Parlays card:** a "Placed" tag on each ticket whose latest placement is placed. Read `parlay_placements` for the day's ticket ids in one query beside `parlay_day` (no change to `parlay_day`).
   - Tokens only (`pnpm lint` runs `check:tokens`).
 - [ ] **Step 5: Write the owner spec** `parlays-kalshi.spec.ts`. On a test parlay ticket:
   - the checklist lists every leg with a kalshi.com link;
-  - "Get Kalshi link" ends in the test refusal "test ticket: Kalshi is not called".
+  - "Get Kalshi link" ends in the test refusal "test ticket: Kalshi is not called";
+  - "I placed this on Kalshi" with $5 and $40 hides the checklist and shows "Placed on Kalshi · $5.00 to pay $40.00", the card shows "Placed", and "Not placed" brings the checklist back;
+  - payout $4 with stake $5 is refused with a readable message.
 - [ ] **Step 6: Run the checks.**
   - `pnpm lint` and `pnpm exec tsc --noEmit`: clean.
   - `pnpm test:unit`: green.
