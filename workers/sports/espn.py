@@ -56,6 +56,7 @@ TIMEOUT_S = 20
 log = logging.getLogger("valemont.sports")
 USER_AGENT = "valemont-worker"
 RETRY_AFTER_S = 2.0
+PROXY_ATTEMPTS = 3  # through the passthrough: a 403 from Cloudflare's egress is retried (Dec 3)
 
 KINDS = ("game", "race_session", "golf_round", "bout", "match")
 #: Owner, 2026-11-04: the followed golfers' positions while live.
@@ -676,18 +677,26 @@ _COURSE_WARNED: set[tuple[str, str]] = set()
 
 class Espn:
     """Counts calls and bytes over the wire; one retry on 429, 5xx or a
-    transport error, then EspnFetchError."""
+    transport error, then EspnFetchError.
+
+    Through the Cloudflare passthrough (ESPN_BASE_URL set), ESPN refuses a
+    few requests from Cloudflare's addresses with 403 (3 of 101 on Dec 3; the
+    same URLs answer 200 from the owner's machine). There a 403 is retried
+    like a 5xx, with up to two retries (PROXY_ATTEMPTS). Called directly, a
+    403 still fails at once."""
 
     def __init__(self, http: Http, *, sleep: Callable[[float], None] = time.sleep,
                  courses: dict[tuple[str, str], CourseHit] | None = None,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 proxied: bool | None = None) -> None:
         self.http = http
         self.sleep = sleep
         self.calls = 0
         self.wire_bytes = 0
         self.courses = COURSES if courses is None else courses
         self.clock = clock
-        self.base, self.core, _ = endpoints()
+        self.base, self.core, extra = endpoints()
+        self.proxied = bool(extra) if proxied is None else proxied
 
     def course(self, lg: League, event_id: str) -> str | None:
         """The tournament's course (golf), or None. NEVER raises: a missing,
@@ -726,7 +735,8 @@ class Espn:
         params = dict(lg.params, dates=dates_param(days))
         url = self.base + lg.path + "/scoreboard"
         last = ""
-        for attempt in (1, 2):
+        attempts = PROXY_ATTEMPTS if self.proxied else 2
+        for attempt in range(1, attempts + 1):
             self.calls += 1
             try:
                 r = self.http(url, params)
@@ -739,9 +749,10 @@ class Espn:
                         raise EspnFetchError(lg.code, f"dates={params['dates']}: body is not JSON")
                     return r.data
                 last = f"HTTP {r.status}"
-                if r.status != 429 and r.status < 500:
+                retryable = r.status == 429 or r.status >= 500 or (self.proxied and r.status == 403)
+                if not retryable:
                     break
-            if attempt == 1:
+            if attempt < attempts:
                 self.sleep(RETRY_AFTER_S)
         raise EspnFetchError(lg.code, f"dates={params['dates']}: {last}")
 
