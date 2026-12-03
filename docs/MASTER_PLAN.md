@@ -518,6 +518,65 @@ Carried, each pending until read:
 4. Generator: Safer (3–5), Mid (6–10), Lotto (11–20); one-line reason per leg; every parlay committed to the ledger before games start.
    - [ ] Daily parlays generated on schedule; each tier tracked separately by sport
 
+**Chat 8 close-out: DRAFT (2026-12-03), for the owner's review. Not closed.** This section separates what was verified from what is pending. Nothing pending is counted as passed.
+
+*Phases, PRs and migrations*
+
+| Phase | What | PRs (merge commits) | Migrations |
+|---|---|---|---|
+| 1 | The Kalshi board: every open sports market for 36 h, fees, combo limits | #97, #99, #100, #102, #103, #109, #165 | db/071, db/072, db/075 |
+| 2 | Consensus engine: de-vig, tiers, edge net of fee, stale never claims | #106, #110 | db/073, db/074 |
+| 3 | Same-game correlation: copula, rho table, combo quotes | #113, #116, #117 | db/076, db/077 |
+| 3.5 A | Betting science audit (Step 0); edge claims tightened (espn never claims; books must pass four de-vig methods); the snapshot no longer times out | #118, #120, #121, #123 | db/078, db/080, db/081 |
+| 3.5 B | The new /betting to the approved mock; team logos and colours | #119, #125, #127, #138 | db/079, db/082, db/083 |
+| Step 1 | Measurements: M1 and M1b inconclusive under their frozen rules; M5 snapshots, export, drop and the frozen analysis | #130, #133, #135, #158, #168, #174, M5 record PR | db/084, db/102 |
+| 4.1 | Parlay pre-registration stamped; three agents, disabled | #131 | db/085 |
+| 4.2 | Candidates, strict re-quote, P1 rules 1–4 | #132 | — |
+| 4.3 | Ticket search under pre-registration v2 | #134 | db/086 |
+| 4.4 | The parlay agents (paper), shared slot re-quote | #137 | db/087 |
+| P2.1 | Depth-first rebuild, 3 per game, `resolves_after`, the close with its age; cohort 2 | #146 | db/090 |
+| Re-quote hardening | Per series at page 1,000; a lost slot pushes and fails; memory release; the window label | #147, #156, #159, #161 | — |
+| 4.5 | The Parlays tab, the Record, the brief line, Wags; the day menu; live counts for unlinked games | #149, #150, #153 | db/091, db/092, db/095 |
+| Extras | Props tab singles; "Bet $X to win $Y" | #151, #152, #154 | db/093, db/094 |
+
+*Verified (with the source)*
+
+- **Phases 1 and 2: GREEN** (owner, Nov 9 and Nov 10; boxes 1 and 2 above, CLAUDE.md §7).
+- **Every migration from db/071 to db/095, plus db/102, is applied and verified** (CLAUDE.md, Current State, Migrations).
+- **The parlay agents run on the worker.** Read via db_inspect, Dec 3 ~18:15 UTC, real agents only:
+
+  | Agent | Tickets | First | Last | Resolved (hit / miss) | Void | Closes captured / missed |
+  |---|---|---|---|---|---|---|
+  | `parlay_safer` | 99 | 16:45 UTC Nov 21 | 16:45 UTC Dec 3 | 91 (33 / 56) | 0 | 89 / 5 |
+  | `parlay_mid` | 79 | 16:45 UTC Nov 21 | 16:45 UTC Dec 3 | 71 (15 / 54) | 0 | 70 / 2 |
+  | `parlay_lotto` | 84 | 16:45 UTC Nov 21 | 16:45 UTC Dec 3 | 77 (3 / 72) | 0 | 73 / 4 |
+
+  Hit counts are reported, never as a headline (§8). The Record (db/091) shows each tier and cohort separately.
+- **M5: P2.1 stays in every tier** (owner-reviewed Dec 3; `docs/betting_science_audit.md` §11).
+- **Database after db/102:** 323.2 MiB (338,848,915 bytes), under 350.
+- **The ESPN outage was traced (Dec 3).** ESPN answered 403 to Railway's addresses from 17:40 UTC Dec 2.
+  - **Parlay effects:**
+    - Kickoffs come from `kalshi_board_events.starts_at`, fixed at link time. Postponement re-reads and settlement are Kalshi-only.
+    - Of the 24 tickets (201 legs) committed after 17:40 UTC Dec 2, 82 legs are on linked events, and 0 differ by more than 15 minutes from Kalshi's milestone.
+    - The 14 legs that moved kickoff are all unlinked tennis: the Kalshi postponement path working.
+  - **What broke:** Game Day, the brief's slate, live scores, new links, and the Parlays page's live counts on linked legs.
+  - **The fix:** the Cloudflare passthrough (#176, merge `057e086`, 18:13:05 UTC Dec 3), worker `396a6982`.
+    - **`sports_schedule` boot run, 18:13:50–18:14:09 UTC:** ok, all 14 leagues written. 102 ESPN calls through the proxy; 707 sent, 50 inserted, 142 updated. "Recovered: sports_schedule" pushed.
+    - **`sports_live`:** ok, with 200s through the proxy (pga, wta) at 18:14:51 UTC.
+    - **Not yet seen:** a live slate polled end to end through the proxy (tonight's games).
+
+*Pending (not passed)*
+
+- **The owner's first real Wags turn** since db/081 (the snapshot timeout).
+- **The 4.5 checks:** the owner's phone checklist, and the e2e specs for the Parlays tab and the Record.
+- **Phase 3:** the done-when pair through the worker on a real NFL Sunday; the owner's `e2e/betting-combo.spec.ts` and phone check; Phase 3 GREEN (owner). These were not re-read for this draft.
+- **Phase 4 box ("each tier tracked separately by sport"):** the owner ticks it.
+- **Watch item: 11 closes missed out of 243 attempted** (safer 5, mid 2, lotto 4). A rising missed-close rate is an outage (§10). The reasons were not read for this draft.
+- **Carried to later:**
+  - the props archive weeks 1–5 move to Storage, after Dec 10 (owner, Nov 20);
+  - the board shrinks, parked until ~350 MiB;
+  - **F1 and F2's January runner** (on or after 2027-01-20).
+
 ### Chat 9 — Slip Analyzer, Manual Entry, Live Bet Tracker
 
 **Set up in this chat:** nothing new.
