@@ -33,8 +33,10 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable, Final, Literal, Mapping, Sequence
 
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
 
 __all__ = ["ComboLeg", "ComboAnswer", "ComboRefused", "ComboAuthError", "ComboError", "ComboSigner"]
 
@@ -92,21 +94,46 @@ def _check(method: str, path: str) -> None:
         raise ValueError("combo_signer signs only POST /trade-api/v2/multivariate_event_collections/<collection>")
 
 
-def _load_key(value: str) -> Ed25519PrivateKey:
-    """PEM with real newlines, PEM with literal \\n, or base64 of the PEM."""
-    text = value.strip().replace("\\n", "\n")
+_PEM = re.compile(r"-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----(.*?)-----END \1-----", re.S)
+_KEY = "KALSHI_COMBO_PRIVATE_KEY"
+#: Kalshi's two key types (docs.kalshi.com, API keys): Ed25519 (the default,
+#: PKCS#8 "BEGIN PRIVATE KEY") and RSA (PKCS#1 "BEGIN RSA PRIVATE KEY"), which
+#: signs with RSA-PSS, MGF1 SHA-256, salt = the digest length.
+SigningKey = Ed25519PrivateKey | RSAPrivateKey
+
+
+def _load_key(value: str) -> SigningKey:
+    """PEM (real or literal \\n newlines, or line breaks a paste turned into spaces or
+    nothing; quoted or not), or base64 of the PEM (wrapped or not). The PEM is
+    rebuilt from its header, base64 body and footer. Errors name what was found,
+    never the key."""
+    text = value.strip().strip("'\"").replace("\\n", "\n")
     if "-----BEGIN" not in text:
         try:
-            text = base64.b64decode(text, validate=True).decode("ascii")
+            text = base64.b64decode(re.sub(r"\s+", "", text), validate=True).decode("ascii")
         except Exception:
-            raise ValueError("KALSHI_COMBO_PRIVATE_KEY is not an Ed25519 key") from None
+            text = ""
+    m = _PEM.search(text)
+    if not m:
+        raise ValueError(f"{_KEY} has no PEM private key (-----BEGIN ... PRIVATE KEY-----)") from None
+    body = re.sub(r"\s+", "", m.group(2))
+    lines = [f"-----BEGIN {m.group(1)}-----", *(body[i:i + 64] for i in range(0, len(body), 64)),
+             f"-----END {m.group(1)}-----", ""]
     try:
-        key = serialization.load_pem_private_key(text.encode("ascii"), password=None)
+        key = serialization.load_pem_private_key("\n".join(lines).encode("ascii"), password=None)
     except Exception:
-        raise ValueError("KALSHI_COMBO_PRIVATE_KEY is not an Ed25519 key") from None
-    if not isinstance(key, Ed25519PrivateKey):
-        raise ValueError("KALSHI_COMBO_PRIVATE_KEY is not an Ed25519 key")
-    return key
+        raise ValueError(f"{_KEY} could not be read as a PEM private key") from None
+    if isinstance(key, (Ed25519PrivateKey, RSAPrivateKey)):
+        return key
+    kind = "EC" if "EllipticCurve" in type(key).__name__ else type(key).__name__.removesuffix("PrivateKey")
+    raise ValueError(f"{_KEY} is an {kind} key; Kalshi keys are Ed25519 or RSA")
+
+
+def _sign(key: SigningKey, message: bytes) -> bytes:
+    if isinstance(key, RSAPrivateKey):
+        return key.sign(message, padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.DIGEST_LENGTH),
+                        hashes.SHA256())
+    return key.sign(message)  # Ed25519 signs the message itself
 
 
 def _urllib_transport(method: str, url: str, headers: Mapping[str, str], body: bytes) -> tuple[int, Any]:
@@ -125,7 +152,7 @@ def _urllib_transport(method: str, url: str, headers: Mapping[str, str], body: b
 class ComboSigner:
     __slots__ = ("_key_id", "_key")
 
-    def __init__(self, key_id: str, key: Ed25519PrivateKey) -> None:
+    def __init__(self, key_id: str, key: SigningKey) -> None:
         self._key_id = key_id
         self._key = key
 
@@ -164,7 +191,7 @@ class ComboSigner:
             separators=(",", ":")).encode()
         record("POST", path)
         stamp = str(now_ms())
-        signature = base64.b64encode(self._key.sign(f"{stamp}POST{path}".encode())).decode()
+        signature = base64.b64encode(_sign(self._key, f"{stamp}POST{path}".encode())).decode()
         headers = {"KALSHI-ACCESS-KEY": self._key_id, "KALSHI-ACCESS-TIMESTAMP": stamp,
                    "KALSHI-ACCESS-SIGNATURE": signature, "Content-Type": "application/json",
                    "Accept": "application/json", "User-Agent": USER_AGENT}
