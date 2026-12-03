@@ -113,6 +113,14 @@ shows it, and a link to the leg's Kalshi event page,
 
 ### 5.3 Data (db/104, the next free number)
 
+> **As built (2026-12-03):** `kalshi_signed_calls` is written and committed
+> *before* the request is signed (method and path only), not with the settle:
+> a call the record could not hold is never sent. The HTTP status, Kalshi's
+> error code and the combo tickers live on the `kalshi_combo_links` row. The
+> worker reads the legs from the commitment's payload, not
+> `parlay_leg_display`. The web reads `kalshi_combo_links` and
+> `parlay_placements` directly; `parlay_day` and `parlay_ticket` are unchanged.
+
 - `kalshi_combo_links` (owner app table): `commitment_id` (a real or test
   parlay commitment), `status` queued | answered | refused | failed, `reason`,
   `collection_ticker`, `combo_event_ticker`, `combo_market_ticker`, `url`,
