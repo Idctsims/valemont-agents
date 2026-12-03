@@ -458,6 +458,27 @@ class Client(unittest.TestCase):
         self.assertEqual(len(http.calls), 1)
         self.assertIn("HTTP 400", str(ctx.exception))
 
+    def test_403_direct_fails_without_retry(self) -> None:
+        http = FakeHttp(espn.Resp(403, None, 0))
+        with self.assertRaises(EspnFetchError) as ctx:
+            espn.Espn(http, sleep=lambda s: None, proxied=False).events(LEAGUES["nfl"], [date(2026, 12, 12)])
+        self.assertEqual(len(http.calls), 1)
+        self.assertIn("HTTP 403", str(ctx.exception))
+
+    def test_403_through_the_proxy_is_retried(self) -> None:
+        slept: list[float] = []
+        http = FakeHttp(espn.Resp(403, None, 0), espn.Resp(200, fixture("nfl_final"), 11000))
+        e = espn.Espn(http, sleep=slept.append, proxied=True)
+        self.assertEqual(len(e.events(LEAGUES["nfl"], [date(2026, 11, 1)])), 2)
+        self.assertEqual((len(http.calls), slept), (2, [espn.RETRY_AFTER_S]))
+
+    def test_403_through_the_proxy_three_times_fails(self) -> None:
+        http = FakeHttp(espn.Resp(403, None, 0))
+        with self.assertRaises(EspnFetchError) as ctx:
+            espn.Espn(http, sleep=lambda s: None, proxied=True).events(LEAGUES["nfl"], [date(2026, 12, 12)])
+        self.assertEqual(len(http.calls), espn.PROXY_ATTEMPTS)
+        self.assertIn("HTTP 403", str(ctx.exception))
+
     def test_transport_errors_twice_fail(self) -> None:
         http = FakeHttp(TimeoutError("read timed out"))
         with self.assertRaises(EspnFetchError) as ctx:
