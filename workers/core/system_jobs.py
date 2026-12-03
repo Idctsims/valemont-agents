@@ -183,6 +183,10 @@
                              next poll (consensus/payout_job.py, docs/payout_target.md).
     payout_prune     daily   03:25 Chicago, never at boot: payout requests and
                              their answers past 7 days.
+    kalshi_combo_link queued one owner "Get Kalshi link" on a parlay ticket
+                             (db/104): finds or creates the Kalshi combo with
+                             the one signer, answered on the next poll
+                             (consensus/combo_link_job.py). Nothing bets.
     parlay_requote   18 h    10:33 and 16:33 Chicago, never at boot, misfire
                              grace 5 min: the parlay slot's one re-quote, shared
                              by the three tiers committing at :45; the board
@@ -236,6 +240,7 @@ from fitlab import detect_job as fitlab_detect
 from fitlab import style_dna as fitlab_style
 from consensus import combo_job
 from consensus import payout_job
+from consensus import combo_link_job
 from consensus import parlay_slot
 from consensus import parlay_watch
 from consensus import job as consensus_job
@@ -552,6 +557,9 @@ QUEUE_HANDLERS: dict[str, QueueHandler] = {
     # db/094: one owner's "bet $X to win $Y", queued once by its insert trigger.
     ledger.BUILD_PAYOUT_KIND: lambda payload: run_tracked(
         replace(BUILD_PAYOUT, fn=lambda: payout_job.build_job(payload))),
+    # db/104: one owner's "Get Kalshi link", queued once by its insert trigger.
+    ledger.KALSHI_COMBO_LINK_KIND: lambda payload: run_tracked(
+        replace(KALSHI_COMBO_LINK, fn=lambda: combo_link_job.link_job(payload))),
     # db/096: one image the Fit Lab Shortcut sent, queued once by inbox_receive().
     ledger.VISION_DETECT_KIND: lambda payload: run_tracked(
         replace(VISION_DETECT, fn=lambda: fitlab_detect.detect_job(payload))),
@@ -735,6 +743,9 @@ PRICE_COMBO = SystemJob("price_combo", 366 * 24 * 60 * 60, IntervalTrigger(days=
 #: Run per owner payout request (db/094), never scheduled: requests are sporadic.
 BUILD_PAYOUT = SystemJob("build_payout", 366 * 24 * 60 * 60, IntervalTrigger(days=366),
                          lambda: None, scheduled=False)
+#: Run per owner "Get Kalshi link" tap (db/104), never scheduled: taps are sporadic.
+KALSHI_COMBO_LINK = SystemJob("kalshi_combo_link", 366 * 24 * 60 * 60, IntervalTrigger(days=366),
+                              lambda: None, scheduled=False)
 #: Run per image the Fit Lab Shortcut sends (db/096), never scheduled: sends are sporadic.
 VISION_DETECT = SystemJob("vision_detect", 366 * 24 * 60 * 60, IntervalTrigger(days=366),
                           lambda: None, scheduled=False)
@@ -929,6 +940,8 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
         BUILD_PAYOUT,
         SystemJob("payout_prune", 24 * 60 * 60, CronTrigger(hour=3, minute=25, timezone=OWNER_TZ),
                   payout_job.prune_job, misfire_grace=3600, run_at_boot=False),
+        # Kalshi combo links (db/104): one job_health row for every "Get Kalshi link".
+        KALSHI_COMBO_LINK,
         # Fit Lab's vision service (db/096): one job_health row for every inbox image.
         VISION_DETECT,
         # Fit Lab 6.5 (db/100): one job_health row for every Style DNA rebuild.

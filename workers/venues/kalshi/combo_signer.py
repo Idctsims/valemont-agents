@@ -62,6 +62,7 @@ class ComboLeg:
 class ComboAnswer:
     event_ticker: str
     market_ticker: str
+    http_status: int = 200
 
 
 class ComboError(RuntimeError):
@@ -183,4 +184,4 @@ class ComboSigner:
             raise ComboError(f"Kalshi answered HTTP {status}")
         if not isinstance(answer, dict) or not answer.get("event_ticker") or not answer.get("market_ticker"):
             raise ComboError("Kalshi's answer carried no combo tickers")
-        return ComboAnswer(str(answer["event_ticker"]), str(answer["market_ticker"]))
+        return ComboAnswer(str(answer["event_ticker"]), str(answer["market_ticker"]), status)

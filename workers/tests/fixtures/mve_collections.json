@@ -1,0 +1,23 @@
+{
+  "_note": "Synthetic, in the shape of GET /multivariate_event_collections?status=open read 2026-12-03 (field names only were read; no market data saved). Three collections take the same events; an event's size_max is its leg cap (absent = none); a collection size_max of 0 = no cap.",
+  "multivariate_contracts": [
+    {"collection_ticker": "KXMVECROSSCATEGORY-R", "series_ticker": "KXMVECROSSCATEGORY", "size_min": 2, "size_max": 0,
+     "is_all_yes": false, "is_single_market_per_event": false, "is_ordered": false,
+     "associated_events": [
+       {"ticker": "KXTGAME-26DEC03AAABBB", "is_yes_only": false, "size_max": 1, "active_quoters": []},
+       {"ticker": "KXTGAME-26DEC03CCCDDD", "is_yes_only": false, "active_quoters": []},
+       {"ticker": "KXTPTS-26DEC03CCCDDD", "is_yes_only": true, "active_quoters": []}]},
+    {"collection_ticker": "KXMVESPORTSMULTIGAMEEXTENDED-R", "series_ticker": "KXMVESPORTSMULTIGAMEEXTENDED", "size_min": 2, "size_max": 0,
+     "is_all_yes": false, "is_single_market_per_event": false, "is_ordered": false,
+     "associated_events": [
+       {"ticker": "KXTGAME-26DEC03AAABBB", "is_yes_only": false, "size_max": 1, "active_quoters": []},
+       {"ticker": "KXTGAME-26DEC03CCCDDD", "is_yes_only": false, "active_quoters": []},
+       {"ticker": "KXTPTS-26DEC03CCCDDD", "is_yes_only": true, "active_quoters": []}]},
+    {"collection_ticker": "KXMVECROSSCATEGORY-SHARD1-R", "series_ticker": "KXMVECROSSCATEGORY-SHARD1", "size_min": 2, "size_max": 0,
+     "is_all_yes": false, "is_single_market_per_event": false, "is_ordered": false,
+     "associated_events": [
+       {"ticker": "KXTGAME-26DEC03AAABBB", "is_yes_only": false, "size_max": 1, "active_quoters": []},
+       {"ticker": "KXTGAME-26DEC03CCCDDD", "is_yes_only": false, "active_quoters": []},
+       {"ticker": "KXTPTS-26DEC03CCCDDD", "is_yes_only": true, "active_quoters": []}]}
+  ]
+}

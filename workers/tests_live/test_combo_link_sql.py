@@ -10,10 +10,15 @@ db/104 is unpasted.
 
 from __future__ import annotations
 
+import json
 import unittest
+from unittest import mock
 
 import psycopg
 from psycopg import errors
+
+from consensus import combo_link_job
+from core import ledger
 
 from tests_live.test_feed_rank_sql import RankSqlCase, _rolled_back
 
@@ -30,7 +35,8 @@ class ComboLinkSqlCase(RankSqlCase):
 
     # -- fixtures -------------------------------------------------------------
 
-    def ticket(self, conn: psycopg.Connection, *, slug: str = "_e2e_parlays", started: bool = False) -> int:
+    def ticket(self, conn: psycopg.Connection, *, slug: str = "_e2e_parlays", started: bool = False,
+               legs: list[dict[str, str]] | None = None) -> int:
         """A commitment of `slug` whose first kickoff is in 3 h (or already passed, when started: 1 ms after
         the commit, then a 10 ms wait; the commitments CHECK puts the close after the commit)."""
         agent = conn.execute("SELECT id FROM agents WHERE slug = %s", (slug,)).fetchone()[0]
@@ -39,8 +45,8 @@ class ComboLinkSqlCase(RankSqlCase):
         close = "now() + interval '1 millisecond'" if started else "now() + interval '3 hours'"
         cid = int(conn.execute(
             "INSERT INTO commitments (agent_id, run_id, kind, thesis, payload, resolves_after, closes_at) "
-            f"VALUES (%s, %s, 'event_contract', 'tests_live db/104', '{{}}'::jsonb, now() + interval '1 day', {close}) "
-            "RETURNING id", (agent, run)).fetchone()[0])
+            f"VALUES (%s, %s, 'event_contract', 'tests_live db/104', %s::jsonb, now() + interval '1 day', {close}) "
+            "RETURNING id", (agent, run, json.dumps({"legs": legs} if legs else {}))).fetchone()[0])
         if started:
             conn.execute("SELECT pg_sleep(0.01)")
         return cid
@@ -183,6 +189,54 @@ class Placements(ComboLinkSqlCase):
             self.as_owner(conn)
             exc = self.refused(conn, self.INSERT, (c, True, None, None), errors.RaiseException)
             self.assertIn("parlay_placements: not a parlay ticket", str(exc))
+
+
+LEGS = [{"market_ticker": "KXTGAME-26DEC03AAABBB-AAA", "event_ticker": "KXTGAME-26DEC03AAABBB", "side": "yes",
+         "game_ticker": "26DEC03AAABBB"},
+        {"market_ticker": "KXTPTS-26DEC03CCCDDD-X25", "event_ticker": "KXTPTS-26DEC03CCCDDD", "side": "no"}]
+
+
+class Worker(ComboLinkSqlCase):
+    """consensus/combo_link_job.py and its ledger SQL, on the real schema."""
+
+    def test_a_test_ticket_is_refused_and_never_signs(self) -> None:
+        with _rolled_back() as conn:
+            lid = self.link(conn, self.ticket(conn, legs=LEGS))
+            req = ledger.combo_link_request(lid, conn=conn)
+            self.assertEqual((req.status, req.is_test), ("queued", True))
+            self.assertEqual(req.legs, [{k: l[k] for k in ("market_ticker", "event_ticker", "side")} for l in LEGS])
+            never = mock.Mock(side_effect=AssertionError("Kalshi touched for a test ticket"))
+            run = combo_link_job.link_job({"link_id": lid}, signer_factory=never, client=never, conn=conn)
+            self.assertEqual((run.outcome, run.reason), ("refused", "test ticket: Kalshi is not called"))
+            row = conn.execute("SELECT status, reason, settled_at IS NOT NULL FROM kalshi_combo_links WHERE id = %s",
+                               (lid,)).fetchone()
+            self.assertEqual(row, ("refused", "test ticket: Kalshi is not called", True))
+            calls = conn.execute("SELECT count(*) FROM kalshi_signed_calls WHERE link_id = %s", (lid,)).fetchone()[0]
+            self.assertEqual(calls, 0)
+            # A retry finds it settled and does nothing.
+            self.assertEqual(combo_link_job.link_job({"link_id": lid}, signer_factory=never, conn=conn).outcome,
+                             "skipped")
+            self.assertFalse(ledger.combo_link_settle(lid, "failed", "again", conn=conn))
+
+    def test_the_record_and_answer_sql(self) -> None:
+        with _rolled_back() as conn:
+            lid = self.link(conn, self.ticket(conn, legs=LEGS))
+            ledger.combo_link_record_call(lid, "POST", CALL_PATH, False, conn=conn)
+            method, path, is_test = conn.execute(
+                "SELECT method, path, is_test FROM kalshi_signed_calls WHERE link_id = %s", (lid,)).fetchone()
+            self.assertEqual((method, path, is_test), ("POST", CALL_PATH, True))
+            with self.assertRaises(RuntimeError):  # a test link never reaches a signed call through the worker
+                ledger.combo_link_record_call(lid, "POST", CALL_PATH, True, conn=conn)
+            ledger.combo_link_answer(lid, collection="KXMVETEST-R", event="KXMVETEST-S1", market="KXMVETEST-S1-M1",
+                                     url="https://kalshi.com/markets/kxmvetest/kxmvetest/kxmvetest-s1",
+                                     http_status=200, conn=conn)
+            row = conn.execute("SELECT status, collection_ticker, url, http_status FROM kalshi_combo_links "
+                               "WHERE id = %s", (lid,)).fetchone()
+            self.assertEqual(row, ("answered", "KXMVETEST-R",
+                                   "https://kalshi.com/markets/kxmvetest/kxmvetest/kxmvetest-s1", 200))
+            with self.assertRaises(RuntimeError):  # once
+                ledger.combo_link_answer(lid, collection="KXMVETEST-R", event="E", market="M",
+                                         url="https://kalshi.com/markets/a/a/a", http_status=200, conn=conn)
 
 
 class Grants(ComboLinkSqlCase):
