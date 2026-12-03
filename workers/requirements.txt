@@ -3,6 +3,9 @@ python-dotenv>=1.0
 apscheduler>=3.10
 tzdata>=2024.1
 pywebpush==2.5.0
+# Ed25519 signing for the one Kalshi combo key (venues/kalshi/combo_signer.py; CLAUDE.md §1).
+# Already installed with pywebpush; pinned because the signer imports it directly.
+cryptography==50.0.2
 anthropic==1.12.1
 # Feed ingest (Chat 3). httpx fetches feeds (anthropic itself runs on httpx2;
 # the two do not clash). googlenewsdecoder 0.2.1 imports selectolax's Modest

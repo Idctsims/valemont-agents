@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { parlayDetails } from "@/app/(app)/betting/parlays/actions";
 import { useBetting } from "@/components/betting/betting-store";
 import { clock } from "@/components/betting/parlay-card";
+import { KalshiPanel } from "@/components/betting/parlay-kalshi";
 import { useWags } from "@/components/wags/wags-provider";
+import type { KalshiLink, Placement } from "@/lib/betting/kalshi-link";
 import type { ParlayDetails } from "@/lib/betting/parlay-data";
 import { TIER_NAME, cohortName, perDollar, signedUsd, splitLabel, usd } from "@/lib/betting/parlays";
 
@@ -16,7 +18,9 @@ import { TIER_NAME, cohortName, perDollar, signedUsd, splitLabel, usd } from "@/
 // its close ages, labelled not profit, the cohort, and the selection log as
 // recorded (verbatim, cents and all: it is the record). "Copy legs to the
 // slip" puts the legs on the Board's slip so the owner can build the ticket
-// on Kalshi by hand; nothing here bets (CLAUDE.md §1).
+// on Kalshi by hand; "Get Kalshi link", the leg checklist and the "placed on
+// Kalshi" mark open it there (parlay-kalshi.tsx, db/104). Nothing here bets
+// (CLAUDE.md §1).
 
 function pct(x: number | undefined, digits = 1): string {
   return typeof x === "number" ? `${(x * 100).toFixed(digits)}%` : "—";
@@ -43,14 +47,17 @@ function Fact({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-export function TicketDetails({ id, started, initial }: {
+export function TicketDetails({ id, started, initial, onPlaced }: {
   id: number;
   started: boolean;
   /** Already read (no fetch). */
   initial?: ParlayDetails;
+  /** The owner marked the ticket placed on Kalshi, or undid it (the card's tag). */
+  onPlaced?: (id: number, placed: boolean) => void;
 }) {
-  const [state, setState] = useState<{ id: number; t?: ParlayDetails; error?: string } | null>(
-    initial ? { id, t: initial } : null);
+  const [state, setState] = useState<{
+    id: number; t?: ParlayDetails; link?: KalshiLink | null; placement?: Placement | null; error?: string;
+  } | null>(initial ? { id, t: initial, link: null, placement: null } : null);
   const [copied, setCopied] = useState(false);
   const { put } = useBetting();
   const wags = useWags();
@@ -59,7 +66,7 @@ export function TicketDetails({ id, started, initial }: {
     if (initial) return;
     let live = true;
     parlayDetails(id).then((res) => {
-      if (live) setState(res.ok ? { id, t: res.ticket } : { id, error: res.error });
+      if (live) setState(res.ok ? { id, t: res.ticket, link: res.link, placement: res.placement } : { id, error: res.error });
     });
     return () => { live = false; };
   }, [id, initial]);
@@ -115,6 +122,9 @@ export function TicketDetails({ id, started, initial }: {
             <Link href="/betting" className="font-semibold text-accent-ink">Board</Link>.</p>}
         </div>
       )}
+
+      <KalshiPanel key={t.id} ticketId={t.id} legs={t.legs} link={state.link ?? null} placement={state.placement ?? null}
+                   onPlaced={onPlaced} />
 
       <h3 className="label-mono mt-5 text-text-muted">How it was priced</h3>
       <dl>

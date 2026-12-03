@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { KalshiLink, Placement } from "./kalshi-link";
 import type { ParlayDay, ParlayDayEntry, ParlayRecord } from "./parlays";
 
 // The Parlays page's reads (db/091): one RPC each, through the owner's session
@@ -53,6 +54,99 @@ export async function e2eParlayDay(supabase: SupabaseClient): Promise<string | n
     .order("committed_at", { ascending: false }).limit(1).maybeSingle();
   const at = (data as { committed_at?: string } | null)?.committed_at;
   return at ? chicagoToday(new Date(at)) : null;
+}
+
+// ---- Opening a ticket on Kalshi (db/104). The link rows and the placement
+// marks are read directly (owner read policies); a write is one INSERT through
+// RLS, and db/104's guards decide (a parlay ticket only, the rate limit; the
+// worker settles a link). A guard's refusal comes back as its own words.
+
+type LinkRow = { id: number; status: KalshiLink["status"]; url: string | null; reason: string | null };
+const LINK_COLS = "id, status, url, reason";
+
+function asLink(r: LinkRow): KalshiLink {
+  return { id: Number(r.id), status: r.status, ...(r.url ? { url: r.url } : {}), ...(r.reason ? { reason: r.reason } : {}) };
+}
+
+/** The ticket's newest link row, or null. */
+export async function loadLatestKalshiLink(supabase: SupabaseClient, commitmentId: number): Promise<KalshiLink | null> {
+  const { data, error } = await supabase.from("kalshi_combo_links").select(LINK_COLS).eq("commitment_id", commitmentId)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(`kalshi_combo_links: ${error.message}`);
+  return data ? asLink(data as LinkRow) : null;
+}
+
+export async function loadKalshiLink(supabase: SupabaseClient, id: number): Promise<KalshiLink | null> {
+  const { data, error } = await supabase.from("kalshi_combo_links").select(LINK_COLS).eq("id", id).maybeSingle();
+  if (error) throw new Error(`kalshi_combo_links: ${error.message}`);
+  return data ? asLink(data as LinkRow) : null;
+}
+
+/** A queued or answered link is reused; otherwise a new queued row. A tap that loses a race
+ *  (db/104's one-open index) reads the winner back. */
+export async function requestKalshiLinkRow(supabase: SupabaseClient, commitmentId: number
+): Promise<{ link: KalshiLink } | { refused: string }> {
+  const latest = await loadLatestKalshiLink(supabase, commitmentId);
+  if (latest && (latest.status === "queued" || latest.status === "answered")) return { link: latest };
+  const { data, error } = await supabase.from("kalshi_combo_links").insert({ commitment_id: commitmentId })
+    .select(LINK_COLS).single();
+  if (error) {
+    if (error.code === "23505") {
+      const again = await loadLatestKalshiLink(supabase, commitmentId);
+      if (again) return { link: again };
+    }
+    const m = /kalshi_combo_links: (.*)/.exec(error.message);
+    if (m) return { refused: m[1] };
+    throw new Error(`kalshi_combo_links: ${error.message}`);
+  }
+  return { link: asLink(data as LinkRow) };
+}
+
+type PlacementRow = { commitment_id: number; placed: boolean; stake: string | number | null;
+                      payout: string | number | null; after_start: boolean };
+
+const num = (v: string | number | null) => (v === null ? null : Number(v));
+
+/** The ticket's latest mark, if it is placed (an undo, or no mark, is null). */
+export async function loadPlacement(supabase: SupabaseClient, commitmentId: number): Promise<Placement | null> {
+  const { data, error } = await supabase.from("parlay_placements")
+    .select("commitment_id, placed, stake, payout, after_start").eq("commitment_id", commitmentId)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(`parlay_placements: ${error.message}`);
+  const r = data as PlacementRow | null;
+  return r?.placed ? { stake: num(r.stake), payout: num(r.payout), afterStart: r.after_start } : null;
+}
+
+/** A mark (placed, with optional amounts) or an undo (placed false). */
+export async function createPlacement(supabase: SupabaseClient, commitmentId: number, placed: boolean,
+                                      stake: number | null, payout: number | null): Promise<{ refused: string } | null> {
+  const { error } = await supabase.from("parlay_placements")
+    .insert({ commitment_id: commitmentId, placed, stake: placed ? stake : null, payout: placed ? payout : null });
+  if (!error) return null;
+  const m = /parlay_placements: (.*)/.exec(error.message);
+  if (m) return { refused: m[1] };
+  if (error.code === "23514") return { refused: "Payout if it hits has to be more than the stake." };
+  throw new Error(`parlay_placements: ${error.message}`);
+}
+
+/** The day's tickets whose latest mark is placed (one read; never throws: the cards just go without the tag). */
+export async function loadPlacedIds(supabase: SupabaseClient, ids: number[]): Promise<number[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from("parlay_placements").select("commitment_id, placed")
+    .in("commitment_id", ids).order("created_at", { ascending: false }).order("id", { ascending: false });
+  if (error) {
+    console.error(`parlay_placements: ${error.message}`);
+    return [];
+  }
+  const seen = new Set<number>();
+  const placed: number[] = [];
+  for (const r of (data ?? []) as { commitment_id: number; placed: boolean }[]) {
+    const id = Number(r.commitment_id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (r.placed) placed.push(id);
+  }
+  return placed;
 }
 
 /** The day menu (db/092). Never throws: the page keeps its arrows if the menu can't load. */

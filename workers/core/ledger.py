@@ -6406,6 +6406,95 @@ def payout_prune(*, conn: psycopg.Connection | None = None) -> int:
         return int(c.execute(PAYOUT_PRUNE_SQL).fetchone()[0])
 
 
+# ---------------------------------------------------------------- Kalshi combo links
+# "Get Kalshi link" on a parlay ticket (db/104; consensus/combo_link_job.py;
+# docs/superpowers/specs/2026-12-03-kalshi-combo-link-design.md). The web
+# inserts a kalshi_combo_links row (its trigger queues one kalshi_combo_link
+# job); the worker reads the ticket's legs from its commitment, records the one
+# signed call it is about to make (committed first: no record, no call), and
+# settles the row once. Nothing here bets.
+
+KALSHI_COMBO_LINK_KIND: Final = "kalshi_combo_link"
+
+COMBO_LINK_REQUEST_SQL: Final = """
+    SELECT l.id, l.status, l.is_test,
+           coalesce((SELECT jsonb_agg(jsonb_build_object('market_ticker', g ->> 'market_ticker',
+                                                         'event_ticker', g ->> 'event_ticker',
+                                                         'side', g ->> 'side') ORDER BY i)
+                       FROM jsonb_array_elements(c.payload -> 'legs') WITH ORDINALITY AS t(g, i)), '[]'::jsonb)
+      FROM kalshi_combo_links l JOIN commitments c ON c.id = l.commitment_id
+     WHERE l.id = %(id)s
+"""
+COMBO_LINK_RECORD_CALL_SQL: Final = """
+    INSERT INTO kalshi_signed_calls (link_id, method, path) VALUES (%(id)s, %(method)s, %(path)s)
+"""
+COMBO_LINK_CALLS_SQL: Final = "SELECT count(*) FROM kalshi_signed_calls WHERE link_id = %(id)s"
+COMBO_LINK_ANSWER_SQL: Final = """
+    UPDATE kalshi_combo_links
+       SET status = 'answered', collection_ticker = %(collection)s, combo_event_ticker = %(event)s,
+           combo_market_ticker = %(market)s, url = %(url)s, http_status = %(http_status)s
+     WHERE id = %(id)s AND status = 'queued'
+"""
+COMBO_LINK_SETTLE_SQL: Final = """
+    UPDATE kalshi_combo_links
+       SET status = %(status)s, reason = %(reason)s, http_status = %(http_status)s, error_code = %(error_code)s
+     WHERE id = %(id)s AND status = 'queued'
+"""
+
+
+@dataclass(frozen=True)
+class ComboLinkRequest:
+    id: int
+    status: str
+    is_test: bool
+    #: Each leg as {market_ticker, event_ticker, side}, from the commitment's payload.
+    legs: list[dict[str, str]]
+
+
+def combo_link_request(link_id: int, *, conn: psycopg.Connection | None = None) -> ComboLinkRequest | None:
+    with _brief_conn(conn) as c:
+        row = c.execute(COMBO_LINK_REQUEST_SQL, {"id": link_id}).fetchone()
+    return None if row is None else ComboLinkRequest(int(row[0]), row[1], bool(row[2]), list(row[3]))
+
+
+def combo_link_record_call(link_id: int, method: str, path: str, is_test: bool, *,
+                           conn: psycopg.Connection | None = None) -> None:
+    """The signed call about to be made, committed before it is signed. db/104's
+    stamp copies is_test from the link and refuses unless the link is still
+    queued. A test link never reaches a signed call: refused here, before the
+    record, so nothing is sent."""
+    if is_test:
+        raise RuntimeError(f"kalshi_combo_links {link_id}: a test link never reaches a signed call")
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(COMBO_LINK_RECORD_CALL_SQL, {"id": link_id, "method": method, "path": path})
+
+
+def combo_link_calls(link_id: int, *, conn: psycopg.Connection | None = None) -> int:
+    """How many signed calls were recorded for this link (one per link, ever: a retry checks first)."""
+    with _brief_conn(conn) as c:
+        return int(c.execute(COMBO_LINK_CALLS_SQL, {"id": link_id}).fetchone()[0])
+
+
+def combo_link_answer(link_id: int, *, collection: str, event: str, market: str, url: str,
+                      http_status: int | None, conn: psycopg.Connection | None = None) -> None:
+    with _brief_conn(conn) as c, c.transaction():
+        n = c.execute(COMBO_LINK_ANSWER_SQL, {"id": link_id, "collection": collection, "event": event,
+                                              "market": market, "url": url, "http_status": http_status}).rowcount
+    if n != 1:
+        raise RuntimeError(f"kalshi_combo_links {link_id}: not queued at answer")
+
+
+def combo_link_settle(link_id: int, status: str, reason: str, *, http_status: int | None = None,
+                      error_code: str | None = None, conn: psycopg.Connection | None = None) -> bool:
+    """refused or failed, with a reason: once (False if it was already settled)."""
+    if status not in ("refused", "failed"):
+        raise ValueError(f"combo_link_settle: {status!r} is not refused or failed")
+    with _brief_conn(conn) as c, c.transaction():
+        return c.execute(COMBO_LINK_SETTLE_SQL, {
+            "id": link_id, "status": status, "reason": reason[:500], "http_status": http_status,
+            "error_code": error_code[:100] if error_code else None}).rowcount == 1
+
+
 #: P2.1 §6 (owner, 2026-11-24): a parlay leg's start as the board knows it now
 #: (kalshi_board_events.starts_at: the linked schedule game, else Kalshi's
 #: milestone). The close re-reads it to follow a postponed leg. Read only; an

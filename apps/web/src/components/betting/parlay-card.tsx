@@ -159,13 +159,15 @@ function Ring({ cleared, total, out, pre }: { cleared: number; total: number; ou
   );
 }
 
-export function TicketCard({ t, games, live, now, onDetails, selected }: {
+export function TicketCard({ t, games, live, now, onDetails, selected, placed = false }: {
   t: ParlayTicket;
   games: Record<string, ParlayGame>;
   live: Record<string, GameLive>;
   now: number;
   onDetails: (id: number) => void;
   selected?: boolean;
+  /** The owner marked it placed on Kalshi (db/104). */
+  placed?: boolean;
 }) {
   const [all, setAll] = useState(false);
   const st = stage(t, now);
@@ -193,6 +195,7 @@ export function TicketCard({ t, games, live, now, onDetails, selected }: {
           <span className="text-sm text-text-muted">{where}</span>
           <span className="label-mono rounded-tile bg-paper-bg px-1.5 text-paper-fg">PAPER</span>
           {t.fill && <span className="label-mono rounded-tile border border-on-pace px-1.5 text-on-pace">{t.fill}</span>}
+          {placed && <span data-testid="parlay-placed" className="label-mono rounded-tile border border-accent-ink px-1.5 text-accent-ink">Placed</span>}
         </p>
         {t.outcome
           ? <span data-testid="parlay-result" className={`label-mono rounded-pill px-2.5 py-1 ${
