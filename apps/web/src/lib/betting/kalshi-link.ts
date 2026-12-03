@@ -33,12 +33,16 @@ export function legKalshiUrl(eventTicker: string): string {
   return kalshiUrl(seriesOf(eventTicker), eventTicker);
 }
 
-/** The combo's page: Kalshi's combo builder with the combo's market ticker, which loads every leg
- *  and side into the slip (read Dec 3, 2026, on link 151). The event page (`/markets/<series>/…`)
- *  opens one leg only, so the worker's stored `url` (db/104's CHECK allows that form alone) is not
+/** The combo's page, in the Kalshi app's own share form (an owner's shared link, Dec 3, 2026):
+ *  `/markets/<series>/<slug>/<EVENT>?marketTicker=<MARKET>`. It opens every leg and side in the app
+ *  (owner's phone, link 151) and in the website's combo slip. Without `marketTicker` it shows one
+ *  leg, and `/combos?marketTicker=` opens the app's Combos tab empty. The series stands in for the
+ *  game slug we don't have. The worker's stored `url` (db/104's CHECK allows no query string) is not
  *  what the button opens. */
-export function comboKalshiUrl(marketTicker: string): string {
-  return `https://kalshi.com/combos?marketTicker=${encodeURIComponent(marketTicker)}`;
+export function comboKalshiUrl(eventTicker: string, marketTicker: string): string {
+  const series = seriesOf(eventTicker).toLowerCase();
+  return `https://kalshi.com/markets/${encodeURIComponent(series)}/${encodeURIComponent(series)}/`
+    + `${encodeURIComponent(eventTicker)}?marketTicker=${encodeURIComponent(marketTicker)}`;
 }
 
 function amount(raw: string): number | null | undefined {

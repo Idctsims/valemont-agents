@@ -14,14 +14,18 @@ test("a leg's series and its kalshi.com page", () => {
   expect(legKalshiUrl("KXABC")).toBe("https://kalshi.com/markets/kxabc/kxabc/kxabc");
 });
 
-// Kalshi's own "copy this combo" form (read Dec 3 on link 151: it loads all 4 legs
-// with their sides into the combo slip, logged out too). The event page
-// /markets/<series>/<series>/<event> opens one leg only. The ticker is case-sensitive.
-test("a combo's kalshi.com page: the combo builder with its market ticker", () => {
-  expect(comboKalshiUrl("KXMVECROSSCATEGORY-S2026YH6ND6PF5JOS2ILT-27XLECBVN")).toBe(
-    "https://kalshi.com/combos?marketTicker=KXMVECROSSCATEGORY-S2026YH6ND6PF5JOS2ILT-27XLECBVN",
-  );
-  expect(comboKalshiUrl("KXMVETEST-S1-M1&x=1")).toBe("https://kalshi.com/combos?marketTicker=KXMVETEST-S1-M1%26x%3D1");
+// The Kalshi app's own share form for a combo (an owner's shared link, Dec 3):
+// /markets/<series>/<slug>/<EVENT>?marketTicker=<MARKET>. Tapped on the owner's
+// phone it opened link 151's 4 legs in the Kalshi app; on the website it lands on
+// the combo builder with all 4 in the slip. Without marketTicker the app showed one
+// leg, and /combos?marketTicker= opened the app's Combos tab empty. We have no game
+// slug, so the series stands in (the app and the site ignore it). Tickers keep case.
+test("a combo's kalshi.com page: the app's share form, with its market ticker", () => {
+  expect(comboKalshiUrl("KXMVECROSSCATEGORY-S2026YH6ND6PF5JOS2ILT", "KXMVECROSSCATEGORY-S2026YH6ND6PF5JOS2ILT-27XLECBVN"))
+    .toBe("https://kalshi.com/markets/kxmvecrosscategory/kxmvecrosscategory/KXMVECROSSCATEGORY-S2026YH6ND6PF5JOS2ILT"
+      + "?marketTicker=KXMVECROSSCATEGORY-S2026YH6ND6PF5JOS2ILT-27XLECBVN");
+  expect(comboKalshiUrl("KXMVETEST-S1", "KXMVETEST-S1-M1&x=1"))
+    .toBe("https://kalshi.com/markets/kxmvetest/kxmvetest/KXMVETEST-S1?marketTicker=KXMVETEST-S1-M1%26x%3D1");
 });
 
 test("the placed amounts: both optional, stake $0.01 to $10,000, payout more than the stake", () => {

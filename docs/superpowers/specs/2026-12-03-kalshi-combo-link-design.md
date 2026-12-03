@@ -223,5 +223,5 @@ Kalshi cannot enforce it, so these layers do:
 - The reserve reading in §4.
 - The table names, the job name and the variable names.
 
-**As built, Dec 3 (link 151):** the stored `url` (`/markets/<series>/<series>/<event>`, the only form db/104's CHECK allows) opens ONE leg on kalshi.com. The button now opens Kalshi's combo builder, `https://kalshi.com/combos?marketTicker=<combo market ticker>`, built by the web from `combo_market_ticker` (`comboKalshiUrl`); read in a logged-out browser, it loads all 4 legs with their sides into the slip. The stored column is unchanged (no migration).
+**As built, Dec 3 (link 151):** the stored `url` (`/markets/<series>/<series>/<event>`, the only form db/104's CHECK allows) opens ONE leg. The button opens the Kalshi app's own combo share form instead (from a link the owner shared from the app): `https://kalshi.com/markets/<series>/<series>/<COMBO EVENT>?marketTicker=<COMBO MARKET>`, built by the web from `combo_event_ticker` and `combo_market_ticker` (`comboKalshiUrl`; the series stands in for the app's game slug). Tapped on the owner's phone it opened all 4 legs in the Kalshi app; on the website it lands on the combo builder with all 4 in the slip. `https://kalshi.com/combos?marketTicker=…` works on the website but opens the app's Combos tab empty. The stored column is unchanged (no migration).
 
