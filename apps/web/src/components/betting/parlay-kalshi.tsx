@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { markNotPlaced, markPlaced, pollKalshiLink, requestKalshiLink } from "@/app/(app)/betting/parlays/actions";
-import { legKalshiUrl, placedText, type KalshiLink, type Placement } from "@/lib/betting/kalshi-link";
+import { canAsk, legKalshiUrl, placedText, type KalshiLink, type Placement } from "@/lib/betting/kalshi-link";
 import type { ParlayDetails } from "@/lib/betting/parlay-data";
 import { splitLabel } from "@/lib/betting/parlays";
 
@@ -85,13 +85,13 @@ function LinkButton({ ticketId, initial }: { ticketId: number; initial: KalshiLi
   }
   const reason = phase.kind === "error" ? phase.message
     : link && (link.status === "refused" || link.status === "failed") ? link.reason ?? "" : null;
-  const canAsk = !link || link.status === "failed" || phase.kind === "error";
+  const again = canAsk(link) || phase.kind === "error";
   return (
     <div>
       {reason !== null && <p role="alert" data-testid="kalshi-reason" className="mb-2 text-sm text-danger">{reason}</p>}
-      {canAsk && (
+      {again && (
         <button type="button" onClick={ask} data-testid="kalshi-get" className={primary}>
-          {link?.status === "failed" || phase.kind === "error" ? "Try again" : "Get Kalshi link"}
+          {link || phase.kind === "error" ? "Try again" : "Get Kalshi link"}
         </button>
       )}
     </div>

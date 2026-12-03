@@ -36,6 +36,10 @@ log = logging.getLogger("valemont.consensus.combo_link")
 OWNER_TZ = ZoneInfo("America/Chicago")
 COLLECTIONS_PATH = "/multivariate_event_collections"
 MAX_PAGES = 10
+#: A retry (or a worker that died between the record and the settle) finds a
+#: recorded call: Kalshi is never asked twice for one link. The owner's next
+#: tap is a new link.
+ASKED_ONCE = "Kalshi was asked once but its answer wasn't saved; tap Try again"
 _cache: dict[date, list[Mapping[str, Any]]] = {}
 
 
@@ -47,9 +51,9 @@ def _chicago_today() -> date:
     return datetime.now(OWNER_TZ).date()
 
 
-def collections(client: _Client, today: date) -> list[Mapping[str, Any]]:
-    """Kalshi's open combo collections, read once per Chicago day (public, no key)."""
-    if today in _cache:
+def collections(client: _Client, today: date, *, fresh: bool = False) -> list[Mapping[str, Any]]:
+    """Kalshi's open combo collections, read once per Chicago day (public, no key); `fresh` re-reads."""
+    if today in _cache and not fresh:
         return _cache[today]
     out: list[Mapping[str, Any]] = []
     params: dict[str, Any] = {"status": "open"}
@@ -116,16 +120,21 @@ def link_job(payload: Mapping[str, Any], *, signer_factory: Callable[[], ComboSi
         raise
     if signer is None:
         return settle("refused", "Kalshi key not set")
+    if ledger.combo_link_calls(link_id, **db):
+        return settle("failed", ASKED_ONCE)
     legs = [ComboLeg(l["market_ticker"], l["event_ticker"], l["side"]) for l in req.legs]  # type: ignore[arg-type]
     try:
         if client is None:
             from venues.kalshi.client import KalshiClient
             client = KalshiClient()
-        listed = collections(client, today())
+        day = today()
+        cached = day in _cache
+        collection, why = combo_link.pick_collection(collections(client, day), legs)
+        if collection is None and cached:  # Kalshi lists events during the day: re-read once before refusing
+            collection, why = combo_link.pick_collection(collections(client, day, fresh=True), legs)
     except Exception as exc:
         settle("failed", f"could not read Kalshi's combo collections: {describe(exc)}")
         raise
-    collection, why = combo_link.pick_collection(listed, legs)
     if collection is None:
         return settle("refused", why or combo_link.NO_COLLECTION)
     try:
@@ -139,8 +148,12 @@ def link_job(payload: Mapping[str, Any], *, signer_factory: Callable[[], ComboSi
         settle("failed", describe(exc))
         raise
     run.collection, run.url = collection, combo_link.kalshi_url(answer.event_ticker)
-    ledger.combo_link_answer(link_id, collection=collection, event=answer.event_ticker, market=answer.market_ticker,
-                             url=run.url, http_status=answer.http_status, **db)
+    try:
+        ledger.combo_link_answer(link_id, collection=collection, event=answer.event_ticker,
+                                 market=answer.market_ticker, url=run.url, http_status=answer.http_status, **db)
+    except Exception as exc:
+        settle("failed", f"Kalshi answered but the link could not be saved: {describe(exc)}")
+        raise
     run.outcome = "answered"
     log.info("%s", run.job_note)
     return run

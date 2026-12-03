@@ -50,10 +50,11 @@ class LinkJob(unittest.TestCase):
         job._cache.clear()
         self.client = FakeClient()
 
-    def patch(self, *, status: str = "queued", is_test: bool = False, legs=LEGS, request=True):
+    def patch(self, *, status: str = "queued", is_test: bool = False, legs=LEGS, request=True, calls: int = 0):
         req = ledger.ComboLinkRequest(7, status, is_test, list(legs)) if request else None
         fns = {"combo_link_request": mock.Mock(return_value=req), "combo_link_record_call": mock.Mock(),
-               "combo_link_answer": mock.Mock(), "combo_link_settle": mock.Mock(return_value=True)}
+               "combo_link_answer": mock.Mock(), "combo_link_settle": mock.Mock(return_value=True),
+               "combo_link_calls": mock.Mock(return_value=calls)}
         for name, fn in fns.items():
             p = mock.patch.object(ledger, name, fn)
             p.start()
@@ -156,6 +157,39 @@ class LinkJob(unittest.TestCase):
                 for name in ("combo_link_settle", "combo_link_answer", "combo_link_record_call"):
                     fns[name].assert_not_called()
                 self.assertEqual((run.outcome, self.client.calls), ("skipped", []))
+
+    def test_a_retry_after_a_recorded_call_never_signs_again(self) -> None:
+        """A retry, or a worker that died between the record and the settle: one signed call per link, ever."""
+        fns = self.patch(calls=1)
+        signer = FakeSigner()
+        run = self.run_job(signer)
+        self.assertEqual(signer.calls, [])
+        fns["combo_link_record_call"].assert_not_called()
+        fns["combo_link_settle"].assert_called_once_with(7, "failed", job.ASKED_ONCE)
+        self.assertEqual((run.outcome, self.client.calls), ("failed", []))
+
+    def test_an_answer_that_cannot_be_saved_settles_failed_and_raises(self) -> None:
+        fns = self.patch()
+        fns["combo_link_answer"].side_effect = RuntimeError("check constraint kalshi_combo_links_url")
+        with self.assertRaises(RuntimeError):
+            self.run_job(FakeSigner())
+        args = fns["combo_link_settle"].call_args.args
+        self.assertEqual(args[:2], (7, "failed"))
+        self.assertIn("Kalshi answered but the link could not be saved", args[2])
+
+    def test_a_refusal_from_the_cached_list_rereads_it_once(self) -> None:
+        """Kalshi adds events to its collections during the day: a cached list that misses re-reads before refusing."""
+        self.patch()
+        stale = {"multivariate_contracts": [dict(c, associated_events=[e for e in c["associated_events"]
+                                                                       if e["ticker"] != LEGS[1]["event_ticker"]])
+                                            for c in COLLECTIONS["multivariate_contracts"]]}
+        self.client = FakeClient(stale)
+        self.run_job(FakeSigner(), today=date(2026, 12, 3))  # caches the stale list (and refuses)
+        self.client.body = COLLECTIONS
+        signer = FakeSigner()
+        run = self.run_job(signer)
+        self.assertEqual((run.outcome, len(self.client.calls)), ("answered", 2))
+        self.assertEqual(signer.calls[0][0], SPORTS)
 
     def test_collections_cached_per_chicago_day(self) -> None:
         self.patch()

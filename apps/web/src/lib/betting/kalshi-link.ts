@@ -15,6 +15,13 @@ export type KalshiLink = {
 /** The owner's latest "placed on Kalshi" mark, as the sheet shows it. */
 export type Placement = { stake: number | null; payout: number | null; afterStart: boolean };
 
+/** Whether the owner may ask again: never while a link is queued or answered (it is reused); after a
+ *  refusal or a failure, yes (the key set later, a 429, a list that missed pass on a new tap; db/104
+ *  bounds it at 20 in 10 minutes). */
+export function canAsk(link: KalshiLink | null): boolean {
+  return !link || link.status === "refused" || link.status === "failed";
+}
+
 /** A Kalshi event ticker's series: everything before its first "-". */
 export function seriesOf(eventTicker: string): string {
   const i = eventTicker.indexOf("-");

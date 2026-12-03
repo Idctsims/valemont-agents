@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { legKalshiUrl, parsePlaced, placedText, seriesOf } from "../src/lib/betting/kalshi-link";
+import { canAsk, legKalshiUrl, parsePlaced, placedText, seriesOf } from "../src/lib/betting/kalshi-link";
 
 // Opening a parlay on Kalshi (db/104): each leg's market page, and the owner's
 // "placed on Kalshi" amounts. No page, no server.
@@ -37,4 +37,13 @@ test("the placed line", () => {
   expect(placedText({ stake: 1250, payout: 9000.5, afterStart: false })).toBe(
     "Placed on Kalshi · $1,250.00 to pay $9,000.50",
   );
+});
+
+test("asking again: never while one is queued or answered; after a refusal or a failure, yes", () => {
+  expect(canAsk(null)).toBe(true);
+  expect(canAsk({ id: 1, status: "queued" })).toBe(false);
+  expect(canAsk({ id: 1, status: "answered", url: "https://kalshi.com/markets/a/a/a" })).toBe(false);
+  // "Kalshi key not set" before the owner sets the key, a 429, a list that missed: all pass later.
+  expect(canAsk({ id: 1, status: "refused", reason: "Kalshi key not set" })).toBe(true);
+  expect(canAsk({ id: 1, status: "failed", reason: "key revoked or invalid" })).toBe(true);
 });

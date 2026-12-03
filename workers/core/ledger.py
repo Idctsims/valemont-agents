@@ -6428,6 +6428,7 @@ COMBO_LINK_REQUEST_SQL: Final = """
 COMBO_LINK_RECORD_CALL_SQL: Final = """
     INSERT INTO kalshi_signed_calls (link_id, method, path) VALUES (%(id)s, %(method)s, %(path)s)
 """
+COMBO_LINK_CALLS_SQL: Final = "SELECT count(*) FROM kalshi_signed_calls WHERE link_id = %(id)s"
 COMBO_LINK_ANSWER_SQL: Final = """
     UPDATE kalshi_combo_links
        SET status = 'answered', collection_ticker = %(collection)s, combo_event_ticker = %(event)s,
@@ -6466,6 +6467,12 @@ def combo_link_record_call(link_id: int, method: str, path: str, is_test: bool, 
         raise RuntimeError(f"kalshi_combo_links {link_id}: a test link never reaches a signed call")
     with _brief_conn(conn) as c, c.transaction():
         c.execute(COMBO_LINK_RECORD_CALL_SQL, {"id": link_id, "method": method, "path": path})
+
+
+def combo_link_calls(link_id: int, *, conn: psycopg.Connection | None = None) -> int:
+    """How many signed calls were recorded for this link (one per link, ever: a retry checks first)."""
+    with _brief_conn(conn) as c:
+        return int(c.execute(COMBO_LINK_CALLS_SQL, {"id": link_id}).fetchone()[0])
 
 
 def combo_link_answer(link_id: int, *, collection: str, event: str, market: str, url: str,

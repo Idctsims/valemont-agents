@@ -225,6 +225,10 @@ class Worker(ComboLinkSqlCase):
             method, path, is_test = conn.execute(
                 "SELECT method, path, is_test FROM kalshi_signed_calls WHERE link_id = %s", (lid,)).fetchone()
             self.assertEqual((method, path, is_test), ("POST", CALL_PATH, True))
+            self.assertEqual(ledger.combo_link_calls(lid, conn=conn), 1)
+            # db/105: one signed call per link, ever (a retry or a second worker cannot sign again).
+            with self.assertRaises(errors.UniqueViolation), conn.transaction():
+                ledger.combo_link_record_call(lid, "POST", CALL_PATH, False, conn=conn)
             with self.assertRaises(RuntimeError):  # a test link never reaches a signed call through the worker
                 ledger.combo_link_record_call(lid, "POST", CALL_PATH, True, conn=conn)
             ledger.combo_link_answer(lid, collection="KXMVETEST-R", event="KXMVETEST-S1", market="KXMVETEST-S1-M1",
