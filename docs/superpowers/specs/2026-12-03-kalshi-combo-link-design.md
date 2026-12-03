@@ -222,3 +222,6 @@ Kalshi cannot enforce it, so these layers do:
 - The button shown even after a leg starts; Kalshi decides.
 - The reserve reading in §4.
 - The table names, the job name and the variable names.
+
+**As built, Dec 3 (link 151):** the stored `url` (`/markets/<series>/<series>/<event>`, the only form db/104's CHECK allows) opens ONE leg on kalshi.com. The button now opens Kalshi's combo builder, `https://kalshi.com/combos?marketTicker=<combo market ticker>`, built by the web from `combo_market_ticker` (`comboKalshiUrl`); read in a logged-out browser, it loads all 4 legs with their sides into the slip. The stored column is unchanged (no migration).
+

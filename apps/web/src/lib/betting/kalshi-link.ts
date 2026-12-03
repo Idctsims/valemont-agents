@@ -33,6 +33,14 @@ export function legKalshiUrl(eventTicker: string): string {
   return kalshiUrl(seriesOf(eventTicker), eventTicker);
 }
 
+/** The combo's page: Kalshi's combo builder with the combo's market ticker, which loads every leg
+ *  and side into the slip (read Dec 3, 2026, on link 151). The event page (`/markets/<series>/…`)
+ *  opens one leg only, so the worker's stored `url` (db/104's CHECK allows that form alone) is not
+ *  what the button opens. */
+export function comboKalshiUrl(marketTicker: string): string {
+  return `https://kalshi.com/combos?marketTicker=${encodeURIComponent(marketTicker)}`;
+}
+
 function amount(raw: string): number | null | undefined {
   const s = raw.trim().replace(/^\$/, "").replaceAll(",", "");
   if (s === "") return null;
