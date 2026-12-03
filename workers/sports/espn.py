@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import time
 from dataclasses import asdict, dataclass, field, replace
@@ -25,6 +26,29 @@ from typing import Any, Callable, Mapping, Sequence
 BASE = "https://site.api.espn.com/apis/site/v2/sports/"
 #: ESPN's core API: a golf tournament's courses (the scoreboard has none).
 CORE = "https://sports.core.api.espn.com/v2/sports/"
+#: The passthrough (owner, 2026-12-03; infra/espn-proxy): ESPN answers 403 to
+#: Railway's addresses since 17:40 UTC Dec 2. With ESPN_BASE_URL set, both
+#: hosts are reached through it (<base>/apis/site/v2/sports/...,
+#: <base>/core/v2/sports/...) carrying ESPN_PROXY_SECRET in PROXY_HEADER.
+#: Unset: ESPN directly, as before.
+BASE_ENV, SECRET_ENV, PROXY_HEADER = "ESPN_BASE_URL", "ESPN_PROXY_SECRET", "x-valemont-proxy"
+
+
+class ProxyMisconfigured(RuntimeError):
+    """ESPN_BASE_URL is set without a usable ESPN_PROXY_SECRET, or is not https."""
+
+
+def endpoints(env: Mapping[str, str] | None = None) -> tuple[str, str, dict[str, str]]:
+    """(scoreboard base, core base, extra headers) for this process. Refuses
+    loudly on a half-configured proxy rather than calling ESPN directly."""
+    env = os.environ if env is None else env
+    base = (env.get(BASE_ENV) or "").strip().rstrip("/")
+    if not base:
+        return BASE, CORE, {}
+    secret = env.get(SECRET_ENV) or ""
+    if not base.startswith("https://") or len(secret) < 32:
+        raise ProxyMisconfigured(f"{BASE_ENV} needs an https URL and {SECRET_ENV} of 32+ characters")
+    return f"{base}/apis/site/v2/sports/", f"{base}/core/v2/sports/", {PROXY_HEADER: secret}
 #: A failed course lookup is tried again after this long (never every minute).
 COURSE_RETRY = timedelta(hours=6)
 TIMEOUT_S = 20
@@ -616,7 +640,8 @@ Http = Callable[[str, Mapping[str, str]], Resp]
 def httpx_get() -> tuple[Http, Callable[[], None]]:
     import httpx
 
-    client = httpx.Client(timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+    _, _, extra = endpoints()
+    client = httpx.Client(timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT, **extra})
 
     def get(url: str, params: Mapping[str, str]) -> Resp:
         r = client.get(url, params=dict(params))
@@ -662,6 +687,7 @@ class Espn:
         self.wire_bytes = 0
         self.courses = COURSES if courses is None else courses
         self.clock = clock
+        self.base, self.core, _ = endpoints()
 
     def course(self, lg: League, event_id: str) -> str | None:
         """The tournament's course (golf), or None. NEVER raises: a missing,
@@ -673,7 +699,7 @@ class Espn:
         if hit is not None and (hit.name is not None or now - hit.at < COURSE_RETRY.total_seconds()):
             return hit.name
         sport, _, league = lg.path.partition("/")
-        url = f"{CORE}{sport}/leagues/{league}/events/{event_id}"
+        url = f"{self.core}{sport}/leagues/{league}/events/{event_id}"
         name: str | None = None
         problem: str | None = None
         try:
@@ -698,7 +724,7 @@ class Espn:
 
     def scoreboard(self, lg: League, days: Sequence[date]) -> Any:
         params = dict(lg.params, dates=dates_param(days))
-        url = BASE + lg.path + "/scoreboard"
+        url = self.base + lg.path + "/scoreboard"
         last = ""
         for attempt in (1, 2):
             self.calls += 1
