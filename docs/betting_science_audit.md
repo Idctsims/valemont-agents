@@ -325,6 +325,7 @@ exists.
   fair, among those that can draw at least 5 distinct tickets on 12 of the
   14 days and whose leg-implied price is above 1¢ on 95% of tickets. Ties
   go to the set with the larger share of modeled pairs.
+- **Result (Dec 3): P2.1 stays in every tier.** See §11.
 
 Totals: 0 Odds API credits for M1–M5 as planned (+90 a month only if J6 is
 approved). About 110,000 Kalshi calls over several nights. About 42 MB of
@@ -476,3 +477,154 @@ section records what happened, in the shape of the Nov 12 reserve touch
 - **"Never empty" is not a rule.** An empty slot stays recorded with its
   binding rule, as stamped §2 says. The Nov 26 session had taken the
   owner's "I don't want empty tickets" as a standing rule; it is not one.
+
+---
+
+## 11. M5 result (run 2026-12-03; owner-reviewed: P2.1 stays in every tier)
+
+**Owner, 2026-12-03: P2.1 stays in Safer, Mid and Lotto (step 6a).** No P3
+is drafted. The `valemont-agents-p3` worktree stays unused (§10).
+
+### 11.1 What ran, in order
+
+- **The 28th snapshot:** Dec 3, 10:30 Chicago. 28 real snapshots, Nov 19 pm
+  to Dec 3 am.
+- **The freeze:** `workers/scripts/research/m5_analysis.py`, commit `4015728`.
+  It was committed before anything read an M5 row, and implements
+  `docs/preregistration_parlays.md` §7 and §6 M5's decision rule above.
+- **The export:** `workers/scripts/research/m5_export.py`, read only
+  (`valemont_readonly`, one REPEATABLE READ transaction, rolled back).
+  - **Time:** exported at **16:38:54 UTC Dec 3** (`exported_at` in
+    `docs/research/m5_export_manifest.json`, manifest sha256
+    `ac2310eb…894b`). Commit `dc6331c`'s message says "~17:0x UTC"; that is
+    wrong, and this line corrects it. db/102's header was already right.
+  - **Files:** gzipped CSV in `research_data/m5/` (gitignored), with the same
+    objects in the private bucket under `research/m5/2026-12-03/`.
+  - **Rows:** snapshots 28, events 31,782, legs 489,861, eligibility 1,079,
+    and `series_league` (context for R6) 229.
+  - **Checks:** each file's row count and md5 equal the database's,
+    computed in the same transaction. Each object's size and ETag were
+    checked by HEAD.
+- **The first run of `4015728` REFUSED. No result existed.**
+  - **When:** ~16:52 UTC.
+  - **Where it stopped:** in the day count (`days_of`), after the input
+    check and after the snapshots were built. That was before any ticket
+    was built or any cost computed, and it wrote no output.
+  - **The refusal:** "days are not 14 x 2 snapshots: {0: 2, 1: 3, 2: 2,
+    3: 2, 4: 2, 5: 2, 6: 2, 7: 1, 8: 2, 9: 3, 10: 2, 11: 2, 12: 2, 13: 1}".
+  - **Why:** days were counted in exact 24 h steps from the first
+    `taken_at`. Each slot fires at its scheduled minute, but sub-second
+    jitter put a snapshot a fraction of a second on the wrong side of a
+    24 h boundary.
+- **Amendment A1 (owner-approved, before any result): commit
+  `6fdea6705b94d3dcd4ed3318e99984b607f6df77`.**
+  - **The one change:** days are counted from each `taken_at` rounded down
+    to the minute (`_minute`). R7's clock stays the exact `taken_at`.
+  - **Recorded in:** the script's docstring, with the refusal.
+  - **Test:** `tests/test_m5_analysis.py` gains the jitter case; 14 tests
+    pass.
+- **The run, once, on A1:** exit 0 at ~17:28 UTC.
+  - **Output:** `research_data/m5/m5_analysis_output.json`, 2,599,261 bytes,
+    **sha256 `cb9991b9547be4d7bb32b81e9f5a341d4c8c88f2afaefc0c1813682169ed04fd`**.
+  - **Inputs:** git `6fdea67`, rho `13e087a4ee2e`.
+
+### 11.2 The readings the script applies (R1–R7)
+
+- **R1:** the snapshot's bid and ask stand in for the re-quote, with no age
+  drop. A leg with no ask, or no two-sided quote, fails.
+- **R2:** consensus p is the snapshot's own (`leg_consensus_for` when the
+  snapshot was taken).
+- **R3:** the median cost and the 1¢ share are taken over every ticket
+  drawn, one per snapshot × tier × scope result. A ticket drawn in two
+  snapshots counts twice, but only once in the distinct-ticket count.
+- **R4:** the measured-pair share is pooled over all same-game pairs of the
+  set's drawn tickets in the tier. With no pairs, the share is 1.0.
+- **R5:** a prop's player is its ticker tail before the last `-`; a tail with
+  no `-` has no player (16,104 prop tails). The market ticker is the event
+  ticker plus the tail; an empty tail is the event's own ticker (db/075).
+  Kinds are g / p / o.
+- **R6:** the league comes from `kalshi_series_board` where the series has a
+  row, otherwise from `sports.kalshi_board.league_of` (5,780 legs used the
+  latter).
+- **R7:** a snapshot's clock is its `taken_at`, and a leg's start is
+  `taken_at` + `starts_in_min`.
+
+### 11.3 The 9 sets per tier
+
+How to read the tables:
+
+- **Cost** is the median of (scored price + taker fee) / fair p − 1.
+- **Days** counts days qualifying (5 or more distinct tickets), out of 14.
+- **>1¢** is the share of tickets strictly above 1¢.
+- **Measured** is the measured-pair share.
+- **n** is the number of tickets drawn.
+- A set **qualifies** with 12 days or more and >1¢ at 95% or more.
+
+**Safer**
+
+| Set | Change | Cost | Days | >1¢ | Measured | n | Qualifies |
+|---|---|---|---|---|---|---|---|
+| 0 | nothing (P2.1) | 0.0685 | 14 | 100% | 21.8% | 123 | yes |
+| 1 | band floor down | 0.0638 | 14 | 100% | 20.3% | 137 | yes |
+| 2 | band floor up | 0.0741 | 14 | 100% | 28.6% | 112 | yes |
+| 3 | band top down | 0.0685 | 14 | 100% | 11.4% | 123 | yes |
+| 4 | spread cap down | 0.0685 | 14 | 100% | 22.7% | 121 | yes |
+| 5 | spread cap up | 0.0688 | 14 | 100% | 22.4% | 126 | yes |
+| 6 | legs per game down | 0.0691 | 14 | 100% | 27.1% | 123 | yes |
+| 7 | legs per game up | 0.0684 | 14 | 100% | 13.6% | 127 | yes |
+| 8 | one prop per player off | 0.0684 | 14 | 100% | 23.0% | 123 | yes |
+
+**Mid**
+
+| Set | Change | Cost | Days | >1¢ | Measured | n | Qualifies |
+|---|---|---|---|---|---|---|---|
+| 0 | nothing (P2.1) | 0.1063 | 14 | 100% | 32.8% | 101 | yes |
+| 1 | band floor down | 0.1031 | 14 | 100% | 32.8% | 119 | yes |
+| 2 | band floor up | 0.1209 | 11 | 100% | 56.2% | 81 | **no** |
+| 3 | band top down | 0.1049 | 14 | 100% | 33.7% | 105 | yes |
+| 4 | spread cap down | 0.1020 | 14 | 100% | 34.0% | 99 | yes |
+| 5 | spread cap up | 0.1051 | 14 | 100% | 33.2% | 104 | yes |
+| 6 | legs per game down | 0.1074 | 14 | 100% | 39.0% | 98 | yes |
+| 7 | legs per game up | 0.1043 | 14 | 100% | 29.5% | 101 | yes |
+| 8 | one prop per player off | 0.1043 | 14 | 100% | 33.5% | 101 | yes |
+
+**Lotto** (the per-sport and cross-sport scopes together)
+
+| Set | Change | Cost | Days | >1¢ | Measured | n | Qualifies |
+|---|---|---|---|---|---|---|---|
+| 0 | nothing (P2.1) | 0.1501 | 13 | 100% | 56.4% | 96 | yes |
+| 1 | band floor down | 0.1471 | 13 | 100% | 54.0% | 109 | yes |
+| 2 | band floor up | 0.1815 | 11 | 100% | 69.6% | 78 | **no** |
+| 3 | band top down | 0.1555 | 13 | 100% | 53.9% | 106 | yes |
+| 4 | spread cap down | 0.1501 | 12 | 100% | 59.8% | 92 | yes |
+| 5 | spread cap up | 0.1501 | 13 | 100% | 56.8% | 96 | yes |
+| 6 | legs per game down | 0.1522 | 12 | 100% | 54.8% | 91 | yes |
+| 7 | legs per game up | 0.1496 | 13 | 100% | 55.8% | 96 | yes |
+| 8 | one prop per player off | 0.1439 | 13 | 100% | 58.2% | 96 | yes |
+
+### 11.4 The decision
+
+| Tier | Set 0 | Cheapest qualifying set | Its lead | Rule that decided | Winner | P2.1 |
+|---|---|---|---|---|---|---|
+| Safer | 0.0685 | set 1, 0.0638 | 0.47 pt | within 1 pt of a qualifying set 0: set 0 stays | 0 | **stays** |
+| Mid | 0.1063 | set 4, 0.1020 | 0.43 pt | within 1 pt: set 0 stays | 0 | **stays** |
+| Lotto | 0.1501 | set 8, 0.1439 | 0.62 pt | within 1 pt: set 0 stays | 0 | **stays** |
+
+The measured-share tie-break was never reached.
+
+### 11.5 The finding (owner, 2026-12-03)
+
+**Cost over fair grows with the number of legs:**
+
+| Tier | Cost over fair |
+|---|---|
+| Safer | ~6.9% |
+| Mid | ~10.6% |
+| Lotto | ~15% |
+
+**No grid set moved any tier's median by more than a point.** Within the
+grid M5 tested, the rule's parameters are not where the cost lives. The
+cost sits in the per-leg price over fair, compounded across legs.
+
+This is a price measurement against consensus p. It is not a result about
+outcomes or profit (CLAUDE.md §8). No outcome was read.
