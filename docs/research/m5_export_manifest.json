@@ -1,0 +1,137 @@
+{
+ "exported_at": "2026-12-03T16:38:54.912325+00:00",
+ "files": {
+  "research_board_eligibility": {
+   "bytes": 7871,
+   "columns": [
+    "snapshot_id",
+    "sport",
+    "hours_band",
+    "events",
+    "eligible_events",
+    "markets",
+    "eligible_markets"
+   ],
+   "file": "research_board_eligibility.csv.gz",
+   "md5": "1cd7d4bd74ab58eca46e310bdb818aa9",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "research/m5/2026-12-03/research_board_eligibility.csv.gz",
+    "size": 7871
+   },
+   "order_by": "t.snapshot_id, t.sport COLLATE \"C\", t.hours_band",
+   "rows": 1079,
+   "sha256": "cf6a4871abed63966bf6f04d12db492563ffbef00f787cfbdb0f2db82337f273"
+  },
+  "research_board_snapshot_events": {
+   "bytes": 342197,
+   "columns": [
+    "snapshot_id",
+    "idx",
+    "event_ticker",
+    "game_ticker",
+    "series_ticker",
+    "sport",
+    "starts_in_min",
+    "combo_size_max",
+    "combo_yes_only",
+    "mutually_exclusive",
+    "kalshi_age_s"
+   ],
+   "file": "research_board_snapshot_events.csv.gz",
+   "md5": "45924f393fc13dc7a22e78f088f7e8c5",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "research/m5/2026-12-03/research_board_snapshot_events.csv.gz",
+    "size": 342197
+   },
+   "order_by": "t.snapshot_id, t.idx",
+   "rows": 31782,
+   "sha256": "6f56f1b002a7cb85ae6fc77b15ee8c1ecaa4e69a538e142abc05e049f6f8c3b6"
+  },
+  "research_board_snapshot_legs": {
+   "bytes": 4338247,
+   "columns": [
+    "snapshot_id",
+    "event_idx",
+    "tail",
+    "kind",
+    "stat",
+    "team",
+    "line",
+    "yes_bid",
+    "yes_ask",
+    "fee_yes",
+    "fee_no",
+    "p",
+    "tier"
+   ],
+   "file": "research_board_snapshot_legs.csv.gz",
+   "md5": "299393e5d8e584e04cf0919ffd0271ba",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "research/m5/2026-12-03/research_board_snapshot_legs.csv.gz",
+    "size": 4338247
+   },
+   "order_by": "t.snapshot_id, t.event_idx, t.tail COLLATE \"C\"",
+   "rows": 489861,
+   "sha256": "1bcf0a1eead083623a25a664f8f63c6bb0587ef63dad30e1ff50ba30d0f2eaeb"
+  },
+  "research_board_snapshots": {
+   "bytes": 1062,
+   "columns": [
+    "id",
+    "slot",
+    "slot_date",
+    "taken_at",
+    "board_at",
+    "events",
+    "legs",
+    "bytes",
+    "ms",
+    "is_test"
+   ],
+   "file": "research_board_snapshots.csv.gz",
+   "md5": "9a7c18cd586fabac6ed3aba643b75957",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "research/m5/2026-12-03/research_board_snapshots.csv.gz",
+    "size": 1062
+   },
+   "order_by": "t.id",
+   "rows": 28,
+   "sha256": "0695cf85876cc7f94fff3cac653b11cf60f5d2e3daa1dcd106c07a459e736367"
+  },
+  "series_league": {
+   "bytes": 992,
+   "columns": [
+    "series_ticker",
+    "league"
+   ],
+   "file": "series_league.csv.gz",
+   "md5": "a5b811120f318dbeb94e397c307e8dde",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "research/m5/2026-12-03/series_league.csv.gz",
+    "size": 992
+   },
+   "order_by": "t.series_ticker COLLATE \"C\"",
+   "rows": 229,
+   "sha256": "af75f9cb3acd3a50584861770f1d618f51295681f1304c07b20c7e6e4fb0be2b"
+  }
+ },
+ "md5_rule": "md5(string_agg(concat_ws(E'\\x1f', coalesce(col::text, '\\N'), ...), E'\\n' ORDER BY order_by)); a boolean column as CASE WHEN c THEN 't' WHEN NOT c THEN 'f' END (COPY's form)",
+ "role": "valemont_readonly",
+ "session": [
+  "SET LOCAL TimeZone = 'UTC'",
+  "SET LOCAL DateStyle = 'ISO, MDY'",
+  "SET LOCAL extra_float_digits = 1"
+ ],
+ "study": "M5",
+ "written_at": "2026-12-03T16:39:18.257092+00:00"
+}
