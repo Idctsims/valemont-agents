@@ -243,6 +243,24 @@ class Worker(ComboLinkSqlCase):
                                          url="https://kalshi.com/markets/a/a/a", http_status=200, conn=conn)
 
 
+    def test_a_stranded_link_is_requeued_once(self) -> None:
+        """A queued link whose job died (Dec 3: the old worker had no handler) gets one new job; nothing else does."""
+        with _rolled_back() as conn:
+            lid = self.link(conn, self.ticket(conn, legs=LEGS))
+            jobs = "SELECT count(*) FROM job_queue WHERE kind = 'kalshi_combo_link' AND (payload ->> 'link_id')::bigint = %s"
+            self.assertIsNone(ledger.combo_link_requeue(lid, conn=conn))  # its own job is still queued
+            conn.execute("UPDATE job_queue SET status = 'failed', finished_at = now(), last_error = 'no handler' "
+                         "WHERE kind = 'kalshi_combo_link' AND (payload ->> 'link_id')::bigint = %s", (lid,))
+            self.assertIsNotNone(ledger.combo_link_requeue(lid, conn=conn))
+            self.assertIsNone(ledger.combo_link_requeue(lid, conn=conn))  # once: the new one is pending
+            self.assertEqual(conn.execute(jobs, (lid,)).fetchone()[0], 2)
+            self.settle(conn, lid)
+            conn.execute("UPDATE job_queue SET status = 'failed', finished_at = now(), last_error = 'x' "
+                         "WHERE kind = 'kalshi_combo_link' AND (payload ->> 'link_id')::bigint = %s "
+                         "AND status = 'queued'", (lid,))
+            self.assertIsNone(ledger.combo_link_requeue(lid, conn=conn))  # settled: never again
+
+
 class Grants(ComboLinkSqlCase):
     def test_grants(self) -> None:
         cases = {

@@ -6475,6 +6475,27 @@ def combo_link_calls(link_id: int, *, conn: psycopg.Connection | None = None) ->
         return int(c.execute(COMBO_LINK_CALLS_SQL, {"id": link_id}).fetchone()[0])
 
 
+#: A queued link whose job ended without settling it (Dec 3: the old worker had no
+#: handler) gets ONE new job; a settled link, or one with a job still pending, none.
+COMBO_LINK_REQUEUE_SQL: Final = """
+    INSERT INTO job_queue (kind, payload)
+    SELECT 'kalshi_combo_link', jsonb_build_object('link_id', l.id)
+      FROM kalshi_combo_links l
+     WHERE l.id = %(id)s AND l.status = 'queued'
+       AND NOT EXISTS (SELECT 1 FROM job_queue q
+                        WHERE q.kind = 'kalshi_combo_link' AND (q.payload ->> 'link_id')::bigint = l.id
+                          AND q.status IN ('queued', 'running'))
+    RETURNING id
+"""
+
+
+def combo_link_requeue(link_id: int, *, conn: psycopg.Connection | None = None) -> int | None:
+    """The new job's id, or None when the link is settled or already has a pending job (scripts.kalshi_link_requeue)."""
+    with _brief_conn(conn) as c, c.transaction():
+        row = c.execute(COMBO_LINK_REQUEUE_SQL, {"id": link_id}).fetchone()
+    return None if row is None else int(row[0])
+
+
 def combo_link_answer(link_id: int, *, collection: str, event: str, market: str, url: str,
                       http_status: int | None, conn: psycopg.Connection | None = None) -> None:
     with _brief_conn(conn) as c, c.transaction():
