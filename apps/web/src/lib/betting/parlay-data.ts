@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { KalshiLink, Placement } from "./kalshi-link";
+import { comboKalshiUrl, type KalshiLink, type Placement } from "./kalshi-link";
 import type { ParlayDay, ParlayDayEntry, ParlayRecord } from "./parlays";
 
 // The Parlays page's reads (db/091): one RPC each, through the owner's session
@@ -61,11 +61,14 @@ export async function e2eParlayDay(supabase: SupabaseClient): Promise<string | n
 // RLS, and db/104's guards decide (a parlay ticket only, the rate limit; the
 // worker settles a link). A guard's refusal comes back as its own words.
 
-type LinkRow = { id: number; status: KalshiLink["status"]; url: string | null; reason: string | null };
-const LINK_COLS = "id, status, url, reason";
+// The button opens the combo builder from the combo's market ticker (comboKalshiUrl); the
+// stored `url` is the event page, which shows one leg only.
+type LinkRow = { id: number; status: KalshiLink["status"]; combo_market_ticker: string | null; reason: string | null };
+const LINK_COLS = "id, status, combo_market_ticker, reason";
 
 function asLink(r: LinkRow): KalshiLink {
-  return { id: Number(r.id), status: r.status, ...(r.url ? { url: r.url } : {}), ...(r.reason ? { reason: r.reason } : {}) };
+  const url = r.status === "answered" && r.combo_market_ticker ? comboKalshiUrl(r.combo_market_ticker) : null;
+  return { id: Number(r.id), status: r.status, ...(url ? { url } : {}), ...(r.reason ? { reason: r.reason } : {}) };
 }
 
 /** The ticket's newest link row, or null. */
