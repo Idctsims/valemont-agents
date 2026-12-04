@@ -223,16 +223,22 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
     if (res.ok) setSettledLegs(res.legs);
   }, [begun]);
 
+  // The tickets through a ref, never a dependency: refresh sets settledLegs, which makes new tickets,
+  // which would make a new refresh, which the open effect runs again. That loop (Dec 4) kept a server
+  // action in flight, and Next holds a navigation behind one, so the day arrows and menu did nothing.
+  const ticketsRef = useRef(tickets);
+  ticketsRef.current = tickets;
   const refresh = useCallback(async (onlyLive: boolean) => {
     void refreshSettled();
-    const req = requests(tickets, day.games, onlyLive ? (t) => stage(t, Math.floor(Date.now() / 1000)) === "live" : undefined);
+    const req = requests(ticketsRef.current, day.games,
+      onlyLive ? (t) => stage(t, Math.floor(Date.now() / 1000)) === "live" : undefined);
     if (!req.length) return;
     const res = await pollParlays(req);
     if (res.ok) {
       setLive((prev) => ({ ...prev, ...res.games }));
       setLiveError(null);
     } else setLiveError(res.error);
-  }, [tickets, day.games, refreshSettled]);
+  }, [day.games, refreshSettled]);
 
   // Once on open (photos and finals), then every 30 s while a ticket's game is on.
   useEffect(() => { if (poll) void refresh(false); }, [refresh, poll]);
