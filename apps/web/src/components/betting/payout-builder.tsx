@@ -4,7 +4,9 @@ import { X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
 import { askPayout, payoutStatus } from "@/app/(app)/betting/actions";
+import { requestPayoutKalshiLink } from "@/app/(app)/betting/parlays/actions";
 import { useBetting } from "@/components/betting/betting-store";
+import { Checklist, LinkButton, type ChecklistLeg } from "@/components/betting/parlay-kalshi";
 import {
   chanceWords, dollars, expText, parseAmounts, ticketLegs, warns, type PayoutState, type PayoutTicket,
 } from "@/lib/betting/payout";
@@ -14,7 +16,9 @@ import { cents, rowWords } from "@/lib/betting/singles";
 // the Props tab. The worker (db/094's build_payout job) answers with up to 3
 // tickets that pay back at least the target (or the nearest it can reach),
 // each with its chance to hit and its expected return; Load into slip puts one
-// in the slip, whose Price it re-quotes it live. A suggestion: nothing bets.
+// in the slip, whose Price it re-quotes it live. Open on Kalshi (db/106) gets
+// the combo's page from the worker, or lists each leg's Kalshi page. A
+// suggestion: nothing bets; the owner buys on Kalshi, or not, by hand.
 
 const POLL_MS = 1500;
 const GIVE_UP_S = 90;
@@ -23,10 +27,38 @@ type Phase =
   | { kind: "idle" }
   | { kind: "asking" }
   | { kind: "building"; id: number; since: number; stake: number; payout: number }
-  | { kind: "done"; state: PayoutState; stake: number; payout: number }
+  | { kind: "done"; id: number; state: PayoutState; stake: number; payout: number }
   | { kind: "error"; message: string };
 
-function Ticket({ t, stake, onLoad }: { t: PayoutTicket; stake: number; onLoad: () => void }) {
+/** Open the ticket on Kalshi (db/106): the one-tap combo when it fits one, and the leg checklist always. */
+function OnKalshi({ t, requestId, index }: { t: PayoutTicket; requestId: number; index: number }) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" data-testid="payout-kalshi-open" onClick={() => setOpen(true)}
+              className="tap mt-2 inline-flex w-full items-center justify-center rounded-pill border border-border px-4 font-semibold text-text">
+        Open on Kalshi
+      </button>
+    );
+  }
+  const legs: ChecklistLeg[] = t.legs.map((l) => {
+    const w = rowWords({ ...l, fee: 0, mult: 0, combo: l.yo ? "yes_only" : undefined });
+    return { m: l.m, side: l.side, e: l.e, label: `${w.title}${w.detail ? `: ${w.detail}` : ""}` };
+  });
+  return (
+    <div className="mt-3" data-testid="payout-kalshi">
+      {t.legs.length < 2 ? null
+        : t.combo === "fits"
+          ? <LinkButton request={() => requestPayoutKalshiLink(requestId, index)} initial={null} />
+          : <p className="text-sm text-on-pace">{t.combo_reason ?? "Won't go in as one Kalshi combo"}: build it leg by leg.</p>}
+      <Checklist legs={legs} title={legs.length < 2 ? "Its market on Kalshi" : undefined} />
+    </div>
+  );
+}
+
+function Ticket({ t, stake, onLoad, requestId, index }: {
+  t: PayoutTicket; stake: number; onLoad: () => void; requestId: number; index: number;
+}) {
   return (
     <li data-testid="payout-ticket" data-legs={t.k} className="rounded-inner border border-border bg-surface p-4">
       <div className="flex items-baseline justify-between gap-3">
@@ -64,6 +96,7 @@ function Ticket({ t, stake, onLoad }: { t: PayoutTicket; stake: number; onLoad: 
               className="tap mt-3 inline-flex w-full items-center justify-center rounded-pill bg-accent px-4 font-semibold text-on-accent">
         Load into slip
       </button>
+      <OnKalshi t={t} requestId={requestId} index={index} />
     </li>
   );
 }
@@ -86,7 +119,7 @@ function usePayout() {
         if (stop) return;
         if (!res.ok) { setPhase({ kind: "error", message: res.error }); return; }
         if (res.state.status !== "queued") {
-          setPhase({ kind: "done", state: res.state, stake: building.stake, payout: building.payout });
+          setPhase({ kind: "done", id: building.id, state: res.state, stake: building.stake, payout: building.payout });
           return;
         }
         if ((Date.now() - building.since) / 1000 > GIVE_UP_S) {
@@ -186,7 +219,7 @@ export function PayoutBuilder() {
                 </p>
                 <ul className="mt-3 flex flex-col gap-3">
                   {a.tickets.map((t, i) => (
-                    <Ticket key={i} t={t} stake={phase.stake}
+                    <Ticket key={`${phase.id}-${i}`} t={t} stake={phase.stake} requestId={phase.id} index={i}
                             onLoad={() => { load(ticketLegs(t)); sheet.current?.close(); }} />
                   ))}
                 </ul>

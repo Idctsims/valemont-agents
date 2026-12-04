@@ -143,9 +143,13 @@ class Stored(unittest.TestCase):
         self.assertEqual(j["contracts"], payout.contracts(D(10), ans.picks[0].priced.scored_price))
         self.assertAlmostEqual(j["exp"], round((j["fair"] * j["contracts"] - 10) / 10, 4))
         leg = j["legs"][0]
-        for key in ("m", "side", "k", "label", "who", "stat", "game", "sport", "start", "ask", "p", "tier", "age"):
+        for key in ("m", "e", "side", "k", "label", "who", "stat", "game", "sport", "start", "ask", "p", "tier", "age"):
             self.assertIn(key, leg)
         self.assertEqual(leg["age"], 300)
+        # The event ticker the Kalshi link and the leg checklist need (db/106).
+        by_ticker = {m.market_ticker: m.event_ticker for m in BOARD}
+        for leg in j["legs"]:
+            self.assertEqual(leg["e"], by_ticker[leg["m"]])
 
 
 if __name__ == "__main__":

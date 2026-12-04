@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { markNotPlaced, markPlaced, pollKalshiLink, requestKalshiLink } from "@/app/(app)/betting/parlays/actions";
+import type { ActionResult } from "@/lib/action-result";
 import { canAsk, legKalshiUrl, placedText, type KalshiLink, type Placement } from "@/lib/betting/kalshi-link";
 import type { ParlayDetails } from "@/lib/betting/parlay-data";
 import { splitLabel } from "@/lib/betting/parlays";
@@ -25,7 +26,10 @@ type Phase =
   | { kind: "slow"; id: number }
   | { kind: "error"; message: string };
 
-function useKalshiLink(ticketId: number, initial: KalshiLink | null) {
+/** How a ticket asks for its link: a parlay's commitment, or a payout ticket's place in its answer. */
+type AskLink = () => Promise<ActionResult<{ link: KalshiLink }>>;
+
+function useKalshiLink(request: AskLink, initial: KalshiLink | null) {
   const [link, setLink] = useState<KalshiLink | null>(initial);
   const [phase, setPhase] = useState<Phase>(() =>
     initial?.status === "queued" ? { kind: "polling", id: initial.id, since: Date.now() } : { kind: "idle" });
@@ -52,7 +56,7 @@ function useKalshiLink(ticketId: number, initial: KalshiLink | null) {
 
   const ask = async () => {
     setPhase({ kind: "asking" });
-    const res = await requestKalshiLink(ticketId);
+    const res = await request();
     if (!res.ok) { setPhase({ kind: "error", message: res.error }); return; }
     setLink(res.link);
     setPhase(res.link.status === "queued" ? { kind: "polling", id: res.link.id, since: Date.now() } : { kind: "idle" });
@@ -61,8 +65,8 @@ function useKalshiLink(ticketId: number, initial: KalshiLink | null) {
   return { link, phase, ask, checkAgain };
 }
 
-function LinkButton({ ticketId, initial }: { ticketId: number; initial: KalshiLink | null }) {
-  const { link, phase, ask, checkAgain } = useKalshiLink(ticketId, initial);
+export function LinkButton({ request, initial }: { request: AskLink; initial: KalshiLink | null }) {
+  const { link, phase, ask, checkAgain } = useKalshiLink(request, initial);
   const primary = "tap inline-flex w-full items-center justify-center rounded-inner bg-accent px-4 font-semibold text-on-accent";
 
   if (link?.status === "answered" && link.url) {
@@ -98,10 +102,13 @@ function LinkButton({ ticketId, initial }: { ticketId: number; initial: KalshiLi
   );
 }
 
-function Checklist({ legs }: { legs: ParlayDetails["legs"] }) {
+/** A leg as the checklist needs it: market, side, the words to show and its Kalshi event. */
+export type ChecklistLeg = { m: string; side: "yes" | "no"; label?: string | null; e?: string | null };
+
+export function Checklist({ legs, title = "Or build it on Kalshi leg by leg" }: { legs: ChecklistLeg[]; title?: string }) {
   return (
     <div className="mt-4" data-testid="kalshi-checklist">
-      <h3 className="label-mono text-text-muted">Or build it on Kalshi leg by leg</h3>
+      <h3 className="label-mono text-text-muted">{title}</h3>
       <ol className="mt-1">
         {legs.map((l) => {
           const [label] = splitLabel(l.label ?? l.m);
@@ -200,7 +207,7 @@ export function KalshiPanel({ ticketId, legs, link, placement: initial, onPlaced
   }
   return (
     <div className="mt-3" data-testid="kalshi-panel">
-      <LinkButton ticketId={ticketId} initial={link} />
+      <LinkButton request={() => requestKalshiLink(ticketId)} initial={link} />
       <Checklist legs={legs} />
       {form ? (
         <PlaceForm ticketId={ticketId} onCancel={() => setForm(false)}

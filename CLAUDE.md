@@ -46,7 +46,9 @@ explicitly flips one bot to live.**
     `write::trade` only, Ed25519 or RSA (Kalshi offers both; RSA signs RSA-PSS),
     on Railway only, used solely by
     `venues/kalshi/combo_signer.py` to create or find a combo market for a
-    parlay ticket the owner tapped. It never places, quotes or reads an order.
+    parlay ticket or a Bet $X to win $Y ticket the owner tapped (the second
+    added by the owner, 2026-12-04, db/106; the request itself unchanged).
+    It never places, quotes or reads an order.
     `tests/test_kalshi_key_guard.py` and `kalshi_signed_calls` (db/104)
     enforce and record it. The owner revokes it on kalshi.com. Kalshi has no
     combos-only scope, so the limits are this code, the guard tests and the

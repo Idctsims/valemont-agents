@@ -5,9 +5,10 @@
 import type { ComboLeg } from "./combo";
 import { toLeg, type SingleRow } from "./singles";
 
-/** One leg as consensus/payout.py ticket_json writes it. */
+/** One leg as consensus/payout.py ticket_json writes it. `e`, the Kalshi event, from Dec 4 (answers before
+ *  then have none: the checklist shows that leg without its link). */
 export type PayoutLeg = {
-  m: string; side: "yes" | "no"; k: string; label?: string; who?: string; stat?: string; line?: number;
+  m: string; e?: string; side: "yes" | "no"; k: string; label?: string; who?: string; stat?: string; line?: number;
   team?: string; per?: string; game?: string; sport?: string; start?: number; ask: number; p: number;
   tier: "books" | "espn" | "kalshi"; ya?: number; na?: number; yo?: boolean; age?: number;
 };

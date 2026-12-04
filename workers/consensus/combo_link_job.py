@@ -1,15 +1,17 @@
 """The kalshi_combo_link queue job (db/104): one "Get Kalshi link" tap.
 
-The web inserts a kalshi_combo_links row for a parlay ticket; its trigger queues
-ONE job_queue row `kalshi_combo_link` {link_id}; the 10 s poller runs this. It
-reads the ticket's legs, picks the Kalshi combo collection that takes them
+The web inserts a kalshi_combo_links row for a parlay ticket (db/104) or a Bet
+$X to win $Y ticket (db/106); its trigger queues ONE job_queue row
+`kalshi_combo_link` {link_id}; the 10 s poller runs this. It reads the ticket's
+legs, picks the Kalshi combo collection that takes them
 (combo_link.py, from Kalshi's public collection list, read once a Chicago day),
 and asks the one signer (venues/kalshi/combo_signer.py) to find or create the
 combo. The answer is the combo's kalshi.com page; the owner buys there, or not,
 by hand. Nothing here bets (CLAUDE.md §1's one exception, scoped to this call).
 
 Settles once:
-*   refused: a test ticket (Kalshi is never called for one), the key not set,
+*   refused: a test ticket (Kalshi is never called for one), a leg missing its
+    market, event or side, the key not set,
     no collection takes the legs, or Kalshi refused the combination;
 *   failed: the key revoked or invalid (not a worker fault: no raise), or
     anything else, which raises after settling so job_health and the queue see
@@ -40,6 +42,9 @@ MAX_PAGES = 10
 #: recorded call: Kalshi is never asked twice for one link. The owner's next
 #: tap is a new link.
 ASKED_ONCE = "Kalshi was asked once but its answer wasn't saved; tap Try again"
+#: A leg without its market, event or side (db/106's guard refuses one on a
+#: payout ticket; this is the job's own check, before any call).
+LEGS_UNREADABLE = "the ticket's legs could not be read; build it on Kalshi leg by leg"
 _cache: dict[date, list[Mapping[str, Any]]] = {}
 
 
@@ -110,6 +115,9 @@ def link_job(payload: Mapping[str, Any], *, signer_factory: Callable[[], ComboSi
 
     if req.is_test:
         return settle("refused", "test ticket: Kalshi is not called")
+    if not req.legs or any(not l.get("market_ticker") or not l.get("event_ticker") or l.get("side") not in ("yes", "no")
+                           for l in req.legs):
+        return settle("refused", LEGS_UNREADABLE)
     try:
         signer = signer_factory()
     except ValueError as exc:  # the signer's own, plain words ("... is not an Ed25519 key"); never the key

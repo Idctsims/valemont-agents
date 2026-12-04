@@ -6407,22 +6407,25 @@ def payout_prune(*, conn: psycopg.Connection | None = None) -> int:
 
 
 # ---------------------------------------------------------------- Kalshi combo links
-# "Get Kalshi link" on a parlay ticket (db/104; consensus/combo_link_job.py;
+# "Get Kalshi link" on a parlay ticket (db/104) or a Bet $X to win $Y ticket
+# (db/106; consensus/combo_link_job.py;
 # docs/superpowers/specs/2026-12-03-kalshi-combo-link-design.md). The web
 # inserts a kalshi_combo_links row (its trigger queues one kalshi_combo_link
-# job); the worker reads the ticket's legs from its commitment, records the one
-# signed call it is about to make (committed first: no record, no call), and
-# settles the row once. Nothing here bets.
+# job); the worker reads the ticket's legs (a parlay's from its commitment, a
+# payout ticket's from the copy db/106's guard made from the answer), records
+# the one signed call it is about to make (committed first: no record, no
+# call), and settles the row once. Nothing here bets.
 
 KALSHI_COMBO_LINK_KIND: Final = "kalshi_combo_link"
 
 COMBO_LINK_REQUEST_SQL: Final = """
     SELECT l.id, l.status, l.is_test,
-           coalesce((SELECT jsonb_agg(jsonb_build_object('market_ticker', g ->> 'market_ticker',
+           coalesce(l.legs,
+                    (SELECT jsonb_agg(jsonb_build_object('market_ticker', g ->> 'market_ticker',
                                                          'event_ticker', g ->> 'event_ticker',
                                                          'side', g ->> 'side') ORDER BY i)
                        FROM jsonb_array_elements(c.payload -> 'legs') WITH ORDINALITY AS t(g, i)), '[]'::jsonb)
-      FROM kalshi_combo_links l JOIN commitments c ON c.id = l.commitment_id
+      FROM kalshi_combo_links l LEFT JOIN commitments c ON c.id = l.commitment_id
      WHERE l.id = %(id)s
 """
 COMBO_LINK_RECORD_CALL_SQL: Final = """
@@ -6447,7 +6450,8 @@ class ComboLinkRequest:
     id: int
     status: str
     is_test: bool
-    #: Each leg as {market_ticker, event_ticker, side}, from the commitment's payload.
+    #: Each leg as {market_ticker, event_ticker, side}: a parlay's from the commitment's payload, a
+    #: payout ticket's from the link's own copy (db/106).
     legs: list[dict[str, str]]
 
 
