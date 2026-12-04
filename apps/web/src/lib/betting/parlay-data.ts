@@ -75,9 +75,17 @@ function asLink(r: LinkRow): KalshiLink {
   return { id: Number(r.id), status: r.status, ...(url ? { url } : {}), ...(r.reason ? { reason: r.reason } : {}) };
 }
 
-/** The ticket's newest link row, or null. */
-export async function loadLatestKalshiLink(supabase: SupabaseClient, commitmentId: number): Promise<KalshiLink | null> {
-  const { data, error } = await supabase.from("kalshi_combo_links").select(LINK_COLS).eq("commitment_id", commitmentId)
+/** What a link is for: a parlay ticket (db/104), or ticket 0-2 of a Bet $X to win $Y answer (db/106, whose
+ *  guard copies that ticket's legs from the answer: the client names the ticket, never its legs). */
+export type LinkSource = { commitment_id: number } | { payout_request_id: number; payout_ticket: number };
+
+/** The ticket's newest link row, or null (a number is a parlay ticket's commitment id). */
+export async function loadLatestKalshiLink(supabase: SupabaseClient, source: number | LinkSource
+): Promise<KalshiLink | null> {
+  const s: LinkSource = typeof source === "number" ? { commitment_id: source } : source;
+  let q = supabase.from("kalshi_combo_links").select(LINK_COLS);
+  for (const [col, v] of Object.entries(s)) q = q.eq(col, v);
+  const { data, error } = await q
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(`kalshi_combo_links: ${error.message}`);
   return data ? asLink(data as LinkRow) : null;
@@ -91,15 +99,16 @@ export async function loadKalshiLink(supabase: SupabaseClient, id: number): Prom
 
 /** A queued or answered link is reused; otherwise a new queued row. A tap that loses a race
  *  (db/104's one-open index) reads the winner back. */
-export async function requestKalshiLinkRow(supabase: SupabaseClient, commitmentId: number
+export async function requestKalshiLinkRow(supabase: SupabaseClient, source: number | LinkSource
 ): Promise<{ link: KalshiLink } | { refused: string }> {
-  const latest = await loadLatestKalshiLink(supabase, commitmentId);
+  const s: LinkSource = typeof source === "number" ? { commitment_id: source } : source;
+  const latest = await loadLatestKalshiLink(supabase, s);
   if (latest && (latest.status === "queued" || latest.status === "answered")) return { link: latest };
-  const { data, error } = await supabase.from("kalshi_combo_links").insert({ commitment_id: commitmentId })
-    .select(LINK_COLS).single();
+  const row: Record<string, number> = { ...s };
+  const { data, error } = await supabase.from("kalshi_combo_links").insert(row).select(LINK_COLS).single();
   if (error) {
     if (error.code === "23505") {
-      const again = await loadLatestKalshiLink(supabase, commitmentId);
+      const again = await loadLatestKalshiLink(supabase, s);
       if (again) return { link: again };
     }
     const m = /kalshi_combo_links: (.*)/.exec(error.message);

@@ -90,6 +90,18 @@ class LinkJob(unittest.TestCase):
         fns["combo_link_record_call"].assert_not_called()
         self.assertEqual((run.outcome, self.client.calls), ("refused", []))
 
+    def test_a_leg_without_its_event_never_calls_kalshi(self) -> None:
+        for legs in ([], [LEGS[0], dict(LEGS[1], event_ticker=None)], [dict(LEGS[0], side="maybe")],
+                     [dict(LEGS[0], market_ticker="")]):
+            with self.subTest(legs=legs):
+                fns = self.patch(legs=legs)
+                factory = mock.Mock()
+                run = self.run_job(factory=factory)
+                fns["combo_link_settle"].assert_called_once_with(7, "refused", job.LEGS_UNREADABLE)
+                factory.assert_not_called()
+                fns["combo_link_record_call"].assert_not_called()
+                self.assertEqual((run.outcome, self.client.calls), ("refused", []))
+
     def test_key_not_set(self) -> None:
         fns = self.patch()
         run = self.run_job(None)

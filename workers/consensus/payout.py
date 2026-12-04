@@ -207,7 +207,7 @@ def ticket_json(p: Pick, stake: Decimal, periods: Mapping[str, str | None], at: 
         m, q = c.m, c.leg.quote
         assert q is not None
         legs.append({k: v for k, v in {
-            "m": m.market_ticker, "side": c.leg.side, "k": m.market_kind, "label": m.label, "who": m.subject,
+            "m": m.market_ticker, "e": m.event_ticker, "side": c.leg.side, "k": m.market_kind, "label": m.label, "who": m.subject,
             "stat": m.stat, "line": _n(m.line, 2), "team": m.team, "per": periods.get(m.series_ticker),
             "game": m.game_title, "sport": m.sport, "start": int(m.starts_at.timestamp()),
             "ask": _n(c.ask, 4), "p": _n(c.p), "tier": m.tier, "ya": _n(q.yes_ask, 4),

@@ -18,8 +18,8 @@ import { createClient } from "@/lib/supabase/server";
 // The Parlays page's server actions (Phase 4.5): the live count (every 30 s
 // while a ticket's game is on, and once on open for the photos), and one
 // ticket's Details on open. Opening a ticket on Kalshi (db/104): "Get Kalshi
-// link" asks the worker to find or create the combo, and the owner's "placed
-// on Kalshi" mark. Nothing here bets (CLAUDE.md §1): the owner buys on
+// link" asks the worker to find or create the combo (on a Bet $X to win $Y
+// ticket too, db/106), and the owner's "placed on Kalshi" mark (parlays only). Nothing here bets (CLAUDE.md §1): the owner buys on
 // Kalshi, or not, by hand.
 
 function ticketId(id: number): number {
@@ -74,6 +74,21 @@ export async function requestKalshiLink(commitmentId: number): Promise<ActionRes
   return settle(async () => {
     await requireOwner();
     const r = await requestKalshiLinkRow(await createClient(), ticketId(commitmentId));
+    if ("refused" in r) throw new Refusal(sentence(r.refused));
+    return { link: r.link };
+  }, "Couldn't ask Kalshi.");
+}
+
+/** "Get Kalshi link" on a Bet $X to win $Y ticket (db/106): the request and the ticket's place in its answer;
+ *  the database copies the legs from the answer. */
+export async function requestPayoutKalshiLink(requestId: number, ticket: number
+): Promise<ActionResult<{ link: KalshiLink }>> {
+  return settle(async () => {
+    await requireOwner();
+    if (!Number.isSafeInteger(requestId) || requestId <= 0 || !Number.isInteger(ticket) || ticket < 0 || ticket > 2) {
+      throw new Refusal("No ticket to open.");
+    }
+    const r = await requestKalshiLinkRow(await createClient(), { payout_request_id: requestId, payout_ticket: ticket });
     if ("refused" in r) throw new Refusal(sentence(r.refused));
     return { link: r.link };
   }, "Couldn't ask Kalshi.");

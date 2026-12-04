@@ -51,7 +51,7 @@ test.describe("owner", () => {
     await expect(page.getByTestId("payout-build")).toBeDisabled();
   });
 
-  test("$10 to $20: the worker answers; the ticket pays at least $20, worded, with its chance; it loads into the slip", async () => {
+  test("$10 to $20: the worker answers; the ticket pays at least $20, worded, with its chance, its Kalshi page; it loads into the slip", async () => {
     test.setTimeout(120_000);
     await page.getByTestId("payout-back").fill("20");
     await expect(page.getByTestId("payout-warn")).toHaveCount(0);
@@ -65,6 +65,12 @@ test.describe("owner", () => {
     expect(pays).toBeLessThanOrEqual(22);
     await expect(first.getByTestId("payout-chance")).toHaveText(/^about \d+ in \d+$/);
     await expect(first).not.toContainText("E2ETEST");
+    // Open on Kalshi (db/106): a single bet lists its market's page, with no combo to ask for.
+    await first.getByTestId("payout-kalshi-open").click();
+    const kalshi = first.getByTestId("payout-kalshi");
+    await expect(kalshi.getByTestId("kalshi-leg")).toHaveCount(1);
+    await expect(kalshi.getByTestId("kalshi-get")).toHaveCount(0);
+    await expect(kalshi.getByRole("link", { name: /on Kalshi$/ })).toHaveAttribute("href", /^https:\/\/kalshi\.com\/markets\//);
     await first.getByTestId("payout-load").click();
     await expect(page.getByTestId("payout-sheet")).not.toBeVisible();
     await expect(page.getByTestId("slip-head")).toContainText("1 leg");

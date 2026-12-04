@@ -261,6 +261,92 @@ class Worker(ComboLinkSqlCase):
             self.assertIsNone(ledger.combo_link_requeue(lid, conn=conn))  # settled: never again
 
 
+PAYOUT_TICKETS = [
+    {"k": 2, "legs": [{"m": LEGS[0]["market_ticker"], "e": LEGS[0]["event_ticker"], "side": "yes"},
+                      {"m": LEGS[1]["market_ticker"], "e": LEGS[1]["event_ticker"], "side": "no"}]},
+    {"k": 1, "legs": [{"m": "KXTNOWHERE-26DEC03-Z", "side": "yes"}]},
+]
+
+
+class PayoutLinks(ComboLinkSqlCase):
+    """db/106: a link on a Bet $X to win $Y ticket, its legs copied from the answer."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        with _rolled_back() as conn:
+            if conn.execute("SELECT 1 FROM information_schema.columns WHERE table_name = 'kalshi_combo_links' "
+                            "AND column_name = 'legs'").fetchone() is None:
+                raise unittest.SkipTest("db/106 not pasted")
+
+    def payout(self, conn: psycopg.Connection) -> int:
+        """A TEST payout request of the owner, answered with PAYOUT_TICKETS (the worker's write, as db/094's)."""
+        self.as_owner(conn)
+        rid = int(conn.execute("INSERT INTO payout_requests (stake, payout, is_test) VALUES (10, 100, true) "
+                               "RETURNING id").fetchone()[0])
+        conn.execute("INSERT INTO payout_answers (request_id, tickets, nearest, target_price, candidates, rho_version, "
+                     "compute_ms) VALUES (%s, %s::jsonb, false, 0.1, 10, %s, 5)",
+                     (rid, json.dumps(PAYOUT_TICKETS), "a" * 64))
+        conn.execute("UPDATE payout_requests SET status = 'answered' WHERE id = %s", (rid,))
+        return rid
+
+    def payout_link(self, conn: psycopg.Connection, rid: int, ticket: int, **cols: object) -> int:
+        self.as_owner(conn)
+        names = ["payout_request_id", "payout_ticket", *cols]
+        marks = ", ".join(["%s"] * len(names))
+        return int(conn.execute(f"INSERT INTO kalshi_combo_links ({', '.join(names)}) VALUES ({marks}) RETURNING id",
+                                (rid, ticket, *cols.values())).fetchone()[0])
+
+    def test_the_legs_come_from_the_answer_and_the_worker_reads_them(self) -> None:
+        with _rolled_back() as conn:
+            rid = self.payout(conn)
+            evil = json.dumps([{"market_ticker": "KXEVIL", "event_ticker": "KXEVIL", "side": "yes"}])
+            lid = self.payout_link(conn, rid, 0, legs=evil, is_test=False)
+            row = conn.execute("SELECT status, is_test, commitment_id, legs FROM kalshi_combo_links WHERE id = %s",
+                               (lid,)).fetchone()
+            want = [{k: l[k] for k in ("market_ticker", "event_ticker", "side")} for l in LEGS]
+            self.assertEqual(row, ("queued", True, None, want))
+            jobs = conn.execute("SELECT count(*) FROM job_queue WHERE kind = 'kalshi_combo_link' "
+                                "AND (payload ->> 'link_id')::bigint = %s", (lid,)).fetchone()[0]
+            self.assertEqual(jobs, 1)
+            req = ledger.combo_link_request(lid, conn=conn)
+            self.assertEqual((req.status, req.is_test, req.legs), ("queued", True, want))
+            # One open link per payout ticket.
+            self.refused(conn, "INSERT INTO kalshi_combo_links (payout_request_id, payout_ticket) VALUES (%s, 0)",
+                         (rid,), errors.UniqueViolation)
+            never = mock.Mock(side_effect=AssertionError("Kalshi touched for a test ticket"))
+            run = combo_link_job.link_job({"link_id": lid}, signer_factory=never, client=never, conn=conn)
+            self.assertEqual((run.outcome, run.reason), ("refused", "test ticket: Kalshi is not called"))
+            self.assertGreater(self.payout_link(conn, rid, 0), lid)  # a settled one frees the ticket
+
+    def test_refusals(self) -> None:
+        with _rolled_back() as conn:
+            rid = self.payout(conn)
+            self.as_owner(conn)
+            insert = "INSERT INTO kalshi_combo_links (payout_request_id, payout_ticket) VALUES (%s, %s)"
+            exc = self.refused(conn, insert, (rid, 1), errors.RaiseException)
+            self.assertIn("kalshi_combo_links: a leg is no longer on the Kalshi board", str(exc))
+            for bad in ((rid, 2), (-1, 0)):
+                with self.subTest(bad=bad):
+                    exc = self.refused(conn, insert, bad, errors.RaiseException)
+                    self.assertIn("kalshi_combo_links: not a payout ticket", str(exc))
+            c = self.ticket(conn)
+            self.refused(conn, "INSERT INTO kalshi_combo_links (commitment_id, payout_request_id, payout_ticket) "
+                         "VALUES (%s, %s, 0)", (c, rid), errors.CheckViolation)
+            lid = self.payout_link(conn, rid, 0)
+            exc = self.refused(conn, "UPDATE kalshi_combo_links SET legs = '[]'::jsonb, status = 'failed', reason = 'x' "
+                               "WHERE id = %s", (lid,), errors.RaiseException)
+            self.assertIn("ticket and identity never change", str(exc))
+
+    def test_the_link_outlives_the_prune(self) -> None:
+        with _rolled_back() as conn:
+            rid = self.payout(conn)
+            lid = self.payout_link(conn, rid, 0)
+            conn.execute("DELETE FROM payout_requests WHERE id = %s", (rid,))  # payout_prune's own DELETE
+            self.assertEqual(ledger.combo_link_request(lid, conn=conn).legs[0]["market_ticker"],
+                             LEGS[0]["market_ticker"])
+
+
 class Grants(ComboLinkSqlCase):
     def test_grants(self) -> None:
         cases = {
