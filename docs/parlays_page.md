@@ -211,3 +211,13 @@ reports yesterday's two slots and what settled since yesterday's brief.
 - Each tier's figure is its own (CLAUDE.md §9.2): never a total across tiers.
 - The provider returns NULL (no section) while every parlay agent is
   disabled.
+
+## 8. Ready push and Lost early (owner, Dec 3)
+
+- **The ready push** (`parlay_ready_push`, every 5 min; `consensus/parlay_watch.py`). Once per slot, 3 minutes to 3 hours after the :45 commit, it sends "Parlays ready: 10:45" with the slot's paper tickets by tier ("12 paper tickets · Safer 4 · Mid 4 · Lotto 3 · Lotto cross-sport 1"), linking to `/betting/parlays?day=<day>&slot=am|pm`.
+  - It is sent once per slot: the job sends nothing if a sent notification of kind `parlay_ready` already has that deep link.
+  - An empty slot sends nothing; a lost slot has its own push.
+- **Lost early.** The page asks Kalshi's public `GET /markets?tickers=...` which legs of its open, started tickets have settled (`lib/betting/kalshi-settled.ts`, 60 s cache, nothing stored).
+  - A leg Kalshi settled against its side marks the ticket **Lost**: a red pill and "a leg lost on Kalshi · settles after the last game". The ticket moves to the settled group and counts under Missed.
+  - This is display only. The ticket's outcome, pnl and Record still come from its resolution, after its last leg's expected expiration (P2.1 §5, unchanged).
+  - **Why:** a soccer ticket spans a median 22.6 h from its first game to its last (51 of 60 span more than one day; read Dec 3), so a lost ticket waited a day to show it.

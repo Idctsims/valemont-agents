@@ -199,6 +199,9 @@
     parlay_hit_push  5 min   one push per ticket settled as a hit in the last
                              12 h, recorded once in parlay_hit_pushes
                              (consensus/parlay_watch.py; Chat 8 Phase 4.5).
+    parlay_ready_push 5 min  one push per slot once its tickets are made, 3 min
+                             to 3 h after the :45 commit, never twice, nothing
+                             for an empty slot (consensus/parlay_watch.py).
 
 Alerts go through core/push.py with deep link /settings/health.
 """
@@ -963,6 +966,9 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
                   IntervalTrigger(seconds=parlay_watch.CAPTURE_INTERVAL_S), parlay_watch.capture_job),
         SystemJob(parlay_watch.HIT_JOB, parlay_watch.HIT_INTERVAL_S,
                   IntervalTrigger(seconds=parlay_watch.HIT_INTERVAL_S), parlay_watch.hit_push_job),
+        # One push per slot once its tickets are made (owner, Dec 3).
+        SystemJob(parlay_watch.READY_JOB, parlay_watch.READY_INTERVAL_S,
+                  IntervalTrigger(seconds=parlay_watch.READY_INTERVAL_S), parlay_watch.ready_push_job),
     ]
     if env.get("HEALTH_DRILL", "").strip().lower() == "true":
         log.warning("HEALTH_DRILL=true: scheduling health_drill, which always fails")

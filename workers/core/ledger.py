@@ -6592,6 +6592,42 @@ def parlay_hit_pushed(commitment_id: int, notification_id: int | None, *,
     with _brief_conn(conn) as c, c.transaction():
         c.execute(PARLAY_HIT_PUSHED_SQL, (commitment_id, notification_id))
 
+
+@dataclass(frozen=True)
+class SlotCount:
+    tier: str
+    scope: str
+    n: int
+
+
+#: Real paper parlay tickets committed in [start, end), by tier and scope (the ready push).
+PARLAY_SLOT_COUNTS_SQL: Final = """
+    SELECT c.payload->>'tier', coalesce(c.payload->>'scope', 'sport'), count(*)
+      FROM commitments c
+      JOIN agents a ON a.id = c.agent_id
+     WHERE a.slug IN ('parlay_safer', 'parlay_mid', 'parlay_lotto') AND NOT a.is_test AND c.mode = 'paper'
+       AND c.committed_at >= %(start)s AND c.committed_at < %(end)s
+     GROUP BY 1, 2
+"""
+
+
+def parlay_slot_counts(start: datetime, end: datetime, *, conn: psycopg.Connection | None = None) -> list[SlotCount]:
+    with _brief_conn(conn) as c, c.transaction():
+        rows = c.execute(PARLAY_SLOT_COUNTS_SQL, {"start": start, "end": end}).fetchall()
+        return [SlotCount(str(t), str(s), int(n)) for t, s, n in rows]
+
+
+#: A push of this kind and deep link that went out (a failed send may be retried).
+NOTIFICATION_SENT_SQL: Final = """
+    SELECT EXISTS (SELECT 1 FROM notifications
+                    WHERE kind = %(kind)s AND deep_link = %(link)s AND status <> 'failed')
+"""
+
+
+def notification_sent(kind: str, deep_link: str, *, conn: psycopg.Connection | None = None) -> bool:
+    with _brief_conn(conn) as c, c.transaction():
+        return bool(c.execute(NOTIFICATION_SENT_SQL, {"kind": kind, "link": deep_link}).fetchone()[0])
+
 # ----------------------------------------------------------------- fit lab
 # Fit Lab Phase 6.1 (db/096; docs/fitlab_phase61.md). /api/inbox writes an
 # inbox_items row through inbox_receive() and, for an image, ONE job_queue row

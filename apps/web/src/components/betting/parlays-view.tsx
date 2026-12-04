@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { pollParlays } from "@/app/(app)/betting/parlays/actions";
+import { pollParlays, pollSettled } from "@/app/(app)/betting/parlays/actions";
 import { TicketCard } from "@/components/betting/parlay-card";
 import { TicketDetails } from "@/components/betting/parlay-details";
 import { Segmented } from "@/components/betting/segmented";
 import {
   STATUS_FILTERS, STATUS_NAME, TIER_FILTERS, TIER_NAME, dayLabel, dayOption, emptySlots, filterCounts, inferLeg, legKey,
-  matchesStatus, matchesTier, menuDays, sortTickets, stage,
+  matchesStatus, matchesTier, menuDays, sortTickets, stage, withSettled,
   type GameLive, type ParlayDay, type ParlayDayEntry, type ParlayTicket, type StatusFilter, type TierFilter,
 } from "@/lib/betting/parlays";
 
@@ -186,7 +186,10 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
   const [liveError, setLiveError] = useState<string | null>(null);
   const sheet = useRef<HTMLDialogElement>(null);
 
-  const tickets = useMemo(() => sortTickets(day.tickets), [day.tickets]);
+  // Kalshi's settled legs on open tickets (display only: "Lost" as soon as a leg loses).
+  const [settledLegs, setSettledLegs] = useState<Record<string, (number | null)[]>>({});
+  const tickets = useMemo(() => sortTickets(day.tickets).map((t) => withSettled(t, settledLegs[String(t.id)])),
+    [day.tickets, settledLegs]);
   const shown = tickets.filter((t) => matchesTier(t, tier) && matchesStatus(t, status));
   const counts = filterCounts(tickets, tier, status);
   // The filters ride in the URL (a reload or Back keeps them), without a navigation.
@@ -210,7 +213,18 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
     return () => mq.removeEventListener("change", on);
   }, []);
 
+  // The open tickets with a leg under way or over: the ones Kalshi may have settled a leg of.
+  const begunKey = day.tickets.filter((t) => !t.outcome && t.legs.some((l) => l.start !== undefined && l.start <= now))
+    .map((t) => t.id).join(",");
+  const begun = useMemo(() => (begunKey ? begunKey.split(",").map(Number) : []), [begunKey]);
+  const refreshSettled = useCallback(async () => {
+    if (!begun.length) return;
+    const res = await pollSettled(begun);
+    if (res.ok) setSettledLegs(res.legs);
+  }, [begun]);
+
   const refresh = useCallback(async (onlyLive: boolean) => {
+    void refreshSettled();
     const req = requests(tickets, day.games, onlyLive ? (t) => stage(t, Math.floor(Date.now() / 1000)) === "live" : undefined);
     if (!req.length) return;
     const res = await pollParlays(req);
@@ -218,7 +232,7 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
       setLive((prev) => ({ ...prev, ...res.games }));
       setLiveError(null);
     } else setLiveError(res.error);
-  }, [tickets, day.games]);
+  }, [tickets, day.games, refreshSettled]);
 
   // Once on open (photos and finals), then every 30 s while a ticket's game is on.
   useEffect(() => { if (poll) void refresh(false); }, [refresh, poll]);

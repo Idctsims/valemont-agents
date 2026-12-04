@@ -245,3 +245,35 @@ class LegGameTicker095(unittest.TestCase):
                                 self.assertNotIn("gk", leg)
                             else:
                                 self.assertEqual(leg.get("gk"), games[str(t["id"])][i])
+
+
+class ReadyPushSql(unittest.TestCase):
+    """The ready push's two reads (consensus/parlay_watch.py; owner, Dec 3), against real rows."""
+
+    def test_a_slot_s_counts_match_a_direct_count_of_its_tickets(self) -> None:
+        with _rolled_back() as conn:
+            at = conn.execute(f"""
+                SELECT min(c.committed_at) FROM commitments c JOIN agents a ON a.id = c.agent_id
+                 WHERE a.slug IN {PARLAYS} AND NOT a.is_test
+                   AND c.committed_at > now() - interval '3 days'""").fetchone()[0]
+            if at is None:
+                self.skipTest("no parlay ticket in 3 days")
+            start, end = at - timedelta(minutes=1), at + timedelta(minutes=30)
+            got = ledger.parlay_slot_counts(start, end, conn=conn)
+            want = conn.execute(f"""
+                SELECT c.payload->>'tier', coalesce(c.payload->>'scope', 'sport'), count(*)
+                  FROM commitments c JOIN agents a ON a.id = c.agent_id
+                 WHERE a.slug IN {PARLAYS} AND NOT a.is_test AND c.mode = 'paper'
+                   AND c.committed_at >= %s AND c.committed_at < %s GROUP BY 1, 2""", (start, end)).fetchall()
+        self.assertTrue(got)
+        self.assertEqual({(c.tier, c.scope, c.n) for c in got}, {(t, s, int(n)) for t, s, n in want})
+
+    def test_a_sent_notification_is_found_and_an_unknown_link_is_not(self) -> None:
+        with _rolled_back() as conn:
+            row = conn.execute("SELECT kind, deep_link FROM notifications WHERE status = 'sent' AND deep_link IS NOT NULL "
+                               "ORDER BY id DESC LIMIT 1").fetchone()
+            if row is None:
+                self.skipTest("no sent notification")
+            self.assertTrue(ledger.notification_sent(row[0], row[1], conn=conn))
+            self.assertFalse(ledger.notification_sent(row[0], row[1] + "&never=1", conn=conn))
+            self.assertFalse(ledger.notification_sent("parlay_ready", "/betting/parlays?day=1999-01-01&slot=am", conn=conn))

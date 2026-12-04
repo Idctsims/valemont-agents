@@ -9,6 +9,7 @@ import {
   createPlacement, loadKalshiLink, loadLatestKalshiLink, loadParlayDetails, loadPlacement, requestKalshiLinkRow,
   type ParlayDetails,
 } from "@/lib/betting/parlay-data";
+import { SETTLED_TICKETS_MAX, loadSettledLegs } from "@/lib/betting/kalshi-settled";
 import { LIVE_GAMES_MAX, loadParlayLive, type LiveRequest } from "@/lib/betting/parlay-live";
 import type { GameLive } from "@/lib/betting/parlays";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
@@ -38,6 +39,16 @@ export async function pollParlays(req: LiveRequest[]): Promise<ActionResult<{ ga
     if (req.length === 0) return { games: {} };
     return { games: await loadParlayLive(await createClient(), req.slice(0, LIVE_GAMES_MAX)) };
   }, "Couldn't refresh the live counts.");
+}
+
+/** Kalshi's settled legs for the open tickets on screen (display only: "Lost" as soon as a leg loses). */
+export async function pollSettled(ids: number[]): Promise<ActionResult<{ legs: Record<string, (number | null)[]> }>> {
+  return settle(async () => {
+    await requireOwner();
+    if (!Array.isArray(ids)) throw new Refusal("No tickets to check.");
+    const ok = ids.filter((i) => Number.isSafeInteger(i) && i > 0).slice(0, SETTLED_TICKETS_MAX);
+    return { legs: await loadSettledLegs(await createClient(), ok) };
+  }, "Couldn't check Kalshi's settlements.");
 }
 
 export async function parlayDetails(id: number): Promise<ActionResult<{

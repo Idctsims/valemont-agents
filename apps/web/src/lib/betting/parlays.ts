@@ -58,6 +58,8 @@ export type ParlayTicket = {
   fill?: string;
   combo?: string;
   legs: ParlayLeg[];
+  /** Display only (withSettled): a leg Kalshi has settled as lost, before the ticket's own settlement. */
+  lost?: boolean;
 };
 
 export type GameTeam = { id?: string; abbr?: string; loc?: string; nick?: string; name?: string; logo?: string; color?: string };
@@ -511,8 +513,18 @@ export function legLive(raw: ParlayLeg, game: ParlayGame | undefined, live: Game
 
 export type TicketStage = "live" | "pre" | "done";
 
+/** Kalshi's settled legs (sideValues, in leg order) on an open ticket: a leg the record has not
+ *  settled takes Kalshi's value, and a 0 marks the ticket lost (owner, Dec 3: "Lost" as soon as a
+ *  leg loses). Display only. A settled ticket is the record's and comes back unchanged. */
+export function withSettled(t: ParlayTicket, vals: (number | null)[] | undefined): ParlayTicket {
+  if (t.outcome || !vals) return t;
+  const legs = t.legs.map((l, i) => (typeof l.res === "number" || typeof vals[i] !== "number" ? l : { ...l, res: vals[i] as number }));
+  const lost = legs.some((l) => l.res === 0);
+  return { ...t, legs, ...(lost ? { lost } : {}) };
+}
+
 export function stage(t: ParlayTicket, now: number): TicketStage {
-  if (t.outcome) return "done";
+  if (t.outcome || t.lost) return "done";
   return t.legs.some((l) => l.start !== undefined && l.start <= now) ? "live" : "pre";
 }
 
@@ -589,14 +601,16 @@ export function asStatus(x: string | undefined): StatusFilter {
 export function matchesTier(t: Pick<ParlayTicket, "tier">, f: TierFilter): boolean {
   return f === "all" || t.tier === f;
 }
-export function matchesStatus(t: Pick<ParlayTicket, "outcome">, f: StatusFilter): boolean {
+/** A ticket lost early (withSettled) is Missed, not Open. */
+export function matchesStatus(t: Pick<ParlayTicket, "outcome" | "lost">, f: StatusFilter): boolean {
   if (f === "all") return true;
-  if (f === "open") return !t.outcome;
+  if (f === "open") return !t.outcome && !t.lost;
+  if (f === "miss") return t.outcome === "miss" || (!t.outcome && !!t.lost);
   return t.outcome === f;
 }
 
 /** Each bar's counts with the OTHER bar's choice applied, so a count is what a tap would show. */
-export function filterCounts(ts: Pick<ParlayTicket, "tier" | "outcome">[], tier: TierFilter, status: StatusFilter) {
+export function filterCounts(ts: Pick<ParlayTicket, "tier" | "outcome" | "lost">[], tier: TierFilter, status: StatusFilter) {
   const tiers = Object.fromEntries(TIER_FILTERS.map((f) =>
     [f, ts.filter((t) => matchesTier(t, f) && matchesStatus(t, status)).length])) as Record<TierFilter, number>;
   const statuses = Object.fromEntries(STATUS_FILTERS.map((f) =>
