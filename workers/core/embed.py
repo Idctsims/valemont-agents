@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from typing import Any, Callable, Sequence
 
@@ -105,8 +106,25 @@ def _config() -> tuple[str, str]:
     return url, token
 
 
+#: Removed before sending: zero-width and byte-order characters. JavaScript's
+#: trim() empties U+FEFF while Python's split() keeps it, so a text of only
+#: such characters passed here and the function answered 400 (Dec 5 2026:
+#: feed_ingest failed three runs on one Yahoo CFB title).
+_INVISIBLE = re.compile("[­​-‍⁠﻿]")
+
+
 def _clean(text: str) -> str:
-    t = " ".join(str(text).split())[:MAX_CHARS]
+    """Checked as the function checks it: non-empty, and at most MAX_CHARS
+    UTF-16 units (JavaScript's length: a character outside the BMP counts 2),
+    cut between characters, never inside a pair."""
+    t = " ".join(_INVISIBLE.sub("", str(text)).split())
+    units = 0
+    for i, ch in enumerate(t):
+        units += 2 if ord(ch) > 0xFFFF else 1
+        if units > MAX_CHARS:
+            t = t[:i]
+            break
+    t = t.strip()
     if not t:
         raise EmbedError("an empty text cannot be embedded")
     return t

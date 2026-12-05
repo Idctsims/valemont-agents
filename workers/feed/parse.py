@@ -26,6 +26,10 @@ MAX_ITEMS = 50
 _TRACKING = re.compile(r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid)$", re.I)
 _TAG = re.compile(r"<[^>]+>")
 _WS = re.compile(r"\s+")
+#: Zero-width and byte-order characters: invisible, and not whitespace to
+#: Python, so a title made of them looked real here while the embed function
+#: (JavaScript trim, which empties U+FEFF) refused it (Dec 5 2026).
+INVISIBLE = re.compile("[­​-‍⁠﻿]")
 
 
 class ParseFailed(ValueError):
@@ -49,7 +53,7 @@ class RawItem:
 def strip_html(text: str | None, limit: int) -> str | None:
     if not text:
         return None
-    out = _WS.sub(" ", html.unescape(_TAG.sub(" ", text))).strip()
+    out = _WS.sub(" ", INVISIBLE.sub("", html.unescape(_TAG.sub(" ", text)))).strip()
     if not out:
         return None
     return out if len(out) <= limit else out[: limit - 1].rstrip() + "…"
