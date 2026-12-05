@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 
-import type { Background, Placed } from "./board";
+import type { Background, InspoImage, Placed } from "./board";
 import { piecesByIds, rackPieces, type PieceImage } from "./rack";
 
 // Fits' reads (Fit Lab 6.3, db/099), through the owner's session (RLS). A
@@ -42,8 +42,21 @@ export type FitSummary = {
   season: string[];
   archived: boolean;
   updated_at: string;
+  /** db/107: the Inspo image this fit is compared against, or null. */
+  inspo_extraction_id: number | null;
   latest: FitVersion;
 };
+
+/** An Inspo image a fit may be compared against (db/107's rule: a stored Inspo image, this side), signed. */
+export async function inspoImage(extractionId: number, tests: boolean): Promise<InspoImage | null> {
+  const supabase = await createClient();
+  const { data: e, error } = await supabase.from("extractions").select("id, storage_path, width, height, is_test, schema")
+    .eq("id", extractionId).maybeSingle();
+  if (error) throw new Error(`inspo ${extractionId}: ${error.message}`);
+  if (!e || e.is_test !== tests || e.schema !== "scene_items" || !e.storage_path) return null;
+  const { data: link } = await supabase.storage.from("fitlab").createSignedUrl(e.storage_path, 10 * 60);
+  return { id: e.id, url: link?.signedUrl ?? null, width: e.width, height: e.height };
+}
 
 async function withCutouts(cards: Awaited<ReturnType<typeof rackPieces>>, tests: boolean): Promise<BoardPiece[]> {
   if (cards.length === 0) return [];
@@ -84,7 +97,7 @@ const version = (r: VersionRow): FitVersion => ({
 
 export async function fitList(tests: boolean): Promise<{ fits: FitSummary[]; pieces: BoardPiece[] }> {
   const supabase = await createClient();
-  const { data: fits, error } = await supabase.from("fits").select("id, name, occasion, season, archived, updated_at")
+  const { data: fits, error } = await supabase.from("fits").select("id, name, occasion, season, archived, updated_at, inspo_extraction_id")
     .eq("is_test", tests).order("updated_at", { ascending: false }).limit(200);
   if (error) throw new Error(`fits: ${error.message}`);
   if (!fits?.length) return { fits: [], pieces: [] };
@@ -100,10 +113,10 @@ export async function fitList(tests: boolean): Promise<{ fits: FitSummary[]; pie
 }
 
 export async function fitDetail(id: number, tests: boolean, want?: number): Promise<{
-  fit: Omit<FitSummary, "latest">; shown: FitVersion; versions: FitVersion[]; pieces: BoardPiece[];
+  fit: Omit<FitSummary, "latest">; shown: FitVersion; versions: FitVersion[]; pieces: BoardPiece[]; inspo: InspoImage | null;
 } | null> {
   const supabase = await createClient();
-  const { data: fit, error } = await supabase.from("fits").select("id, name, occasion, season, archived, updated_at, is_test")
+  const { data: fit, error } = await supabase.from("fits").select("id, name, occasion, season, archived, updated_at, inspo_extraction_id, is_test")
     .eq("id", id).maybeSingle();
   if (error) throw new Error(`fit ${id}: ${error.message}`);
   if (!fit || fit.is_test !== tests) return null;
@@ -115,5 +128,9 @@ export async function fitDetail(id: number, tests: boolean, want?: number): Prom
   const shown = versions.find((v) => v.version === want) ?? versions[0];
   const { is_test: _t, ...rest } = fit;
   void _t;
-  return { fit: rest, shown, versions, pieces: await layoutPieces(shown.layout.map((l) => l.piece_id), tests) };
+  const [pieces, inspo] = await Promise.all([
+    layoutPieces(shown.layout.map((l) => l.piece_id), tests),
+    fit.inspo_extraction_id === null ? Promise.resolve(null) : inspoImage(fit.inspo_extraction_id, tests),
+  ]);
+  return { fit: rest, shown, versions, pieces, inspo };
 }

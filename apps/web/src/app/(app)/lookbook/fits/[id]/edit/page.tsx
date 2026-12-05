@@ -28,6 +28,7 @@ export default async function EditFitPage({ params }: PageProps<"/lookbook/fits/
       <FitBoard palette={all} start={{
         fitId: id, name: d.fit.name, occasion: d.fit.occasion, season: d.fit.season,
         layout: d.shown.layout.map(({ slot: _slot, ...p }) => { void _slot; return p; }), background: d.shown.background,
+        inspo: d.inspo,
       }} />
     </>
   );

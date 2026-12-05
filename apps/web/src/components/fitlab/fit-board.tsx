@@ -5,14 +5,15 @@ import { useRef, useState, useTransition } from "react";
 
 import { prepareCutout, registerCutout, saveFit } from "@/app/(app)/lookbook/fits/actions";
 import { button, chip } from "@/components/ui/button";
-import { BACKGROUNDS, SEASONS, nextSpot, parseOccasions, place, type Background, type Placed } from "@/lib/fitlab/board";
+import { BACKGROUNDS, SEASONS, nextSpot, parseOccasions, place, type Background, type InspoImage, type Placed } from "@/lib/fitlab/board";
 import type { BoardPiece } from "@/lib/fitlab/fits";
 import { SLOTS, SLOT_LABEL, type Slot } from "@/lib/fitlab/match";
 import { createClient } from "@/lib/supabase/client";
 
 import { ColourPanel } from "./colour-panel";
-import { exportFit, makeCutout, shareOrDownload } from "./fit-image";
+import { exportCompare, exportFit, makeCutout, shareOrDownload } from "./fit-image";
 import { BG_CLASS, BG_LABEL, PieceArt, placedStyle } from "./fit-table";
+import { InspoCompare } from "./inspo-compare";
 
 // The board (Fit Lab 6.3; owner §0.14: B, the table / flat lay). Tap a piece
 // from the Rack to lay it on the table; drag it to move it; the bar under the
@@ -31,7 +32,11 @@ export type BoardStart = {
   season: string[];
   layout: Placed[];
   background: Background;
+  /** db/107: the Inspo image shown beside the table to compare against, or null. */
+  inspo: InspoImage | null;
 };
+
+const TABLE_SIZE: React.CSSProperties = { maxWidth: "min(36rem, calc(62svh * 4 / 5))" };
 
 export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: BoardStart | null }) {
   const router = useRouter();
@@ -133,17 +138,22 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
       setError(null);
       const res = await saveFit({
         fitId: start?.fitId ?? null, name, occasion: parseOccasions(occasion), season, layout, background,
+        // A new fit keeps its inspo; an edit leaves the fit's link as it is (changed on the fit's page).
+        inspoId: start?.fitId ? null : start?.inspo?.id ?? null,
       });
       if (!res.ok) return setError(res.error);
       router.push(`/lookbook/fits/${res.fitId}`);
     });
   }
 
-  function exportImage() {
+  function exportImage(withInspo: boolean) {
     run(async () => {
       setError(null);
       try {
-        await shareOrDownload(await exportFit(layout, pieces, background), name || "fit");
+        const blob = withInspo && start?.inspo?.url
+          ? await exportCompare(start.inspo.url, layout, pieces, background)
+          : await exportFit(layout, pieces, background);
+        await shareOrDownload(blob, name || "fit");
       } catch (e) {
         setError((e as Error).message || "Couldn't make the image.");
       }
@@ -153,10 +163,11 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
   return (
     <div className="flex flex-col gap-6 lg:flex-row" aria-busy={busy}>
       <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
+        <InspoCompare inspo={start?.inspo ?? null} frameStyle={TABLE_SIZE}>
         <div ref={table} data-testid="fit-board" onPointerMove={move} onPointerUp={() => (drag.current = null)}
              onPointerCancel={() => (drag.current = null)}
              className={`relative mx-auto aspect-4/5 w-full max-w-xl touch-none overflow-hidden rounded-inner ${BG_CLASS[background]}`}
-             style={{ maxWidth: "min(36rem, calc(62svh * 4 / 5))" }}>
+             style={TABLE_SIZE}>
           {layout.length === 0 && (
             <p className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm text-text-muted">
               Tap pieces from your Rack to lay them out here.
@@ -175,6 +186,7 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
             );
           })}
         </div>
+        </InspoCompare>
 
         {chosen && sel !== null && (
           <div role="toolbar" aria-label="The chosen piece" data-testid="fit-tools" className="flex flex-wrap justify-center gap-2">
@@ -253,9 +265,16 @@ export function FitBoard({ palette, start }: { palette: BoardPiece[]; start: Boa
             <button type="button" data-testid="fit-save" className={button.primary} disabled={busy || layout.length === 0} onClick={save}>
               {start?.fitId ? "Save a new version" : "Save the fit"}
             </button>
-            <button type="button" data-testid="fit-export" className={button.secondary} disabled={busy || layout.length === 0} onClick={exportImage}>
+            <button type="button" data-testid="fit-export" className={button.secondary} disabled={busy || layout.length === 0}
+                    onClick={() => exportImage(false)}>
               Export image
             </button>
+            {start?.inspo?.url && (
+              <button type="button" data-testid="fit-export-compare" className={button.secondary} disabled={busy || layout.length === 0}
+                      onClick={() => exportImage(true)}>
+                Export beside the inspo
+              </button>
+            )}
           </div>
           {error && <p role="alert" data-testid="fit-error" className="text-sm text-danger">{error}</p>}
         </section>

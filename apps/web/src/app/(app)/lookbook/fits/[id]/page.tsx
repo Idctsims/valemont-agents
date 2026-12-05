@@ -6,6 +6,8 @@ import { AskWagsFit } from "@/components/fitlab/ask-wags";
 import { ColourPanel } from "@/components/fitlab/colour-panel";
 import { FitControls } from "@/components/fitlab/fit-controls";
 import { FitTable } from "@/components/fitlab/fit-table";
+import { InspoCompare } from "@/components/fitlab/inspo-compare";
+import { InspoPicker } from "@/components/fitlab/inspo-picker";
 import { money } from "@/components/fitlab/piece-image";
 import { button } from "@/components/ui/button";
 import { LookbookHeader } from "@/components/fitlab/lookbook-header";
@@ -19,6 +21,8 @@ export const metadata: Metadata = { title: "Fit" };
 
 // One fit (Fit Lab 6.3, db/099): a version's table (the latest, or ?v=), its
 // pieces with the slot each filled when saved, its total, and every version.
+// With an inspo (db/107) the table sits beside it, and any Inspo image can be
+// picked to compare against.
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" })
@@ -44,18 +48,24 @@ export default async function FitPage({ params, searchParams }: PageProps<"/look
         <div className="flex flex-wrap items-center gap-2">
           {latest && <Link href={`/lookbook/fits/${id}/edit`} data-testid="fit-edit" className={button.primary}>Edit</Link>}
           <AskWagsFit label={d.fit.name} slug={String(id)} />
-          <FitControls fitId={id} name={d.fit.name} archived={d.fit.archived} layout={d.shown.layout} pieces={d.pieces} background={d.shown.background} />
+          <FitControls fitId={id} name={d.fit.name} archived={d.fit.archived} layout={d.shown.layout} pieces={d.pieces}
+                       background={d.shown.background} inspoUrl={d.inspo?.url ?? null} />
         </div>
       </LookbookHeader>
 
-      <div className="flex flex-col gap-8 lg:flex-row">
-        <div className="w-full lg:max-w-xl lg:shrink-0">
+      <div className={`flex flex-col gap-8 ${d.inspo ? "" : "lg:flex-row"}`}>
+        <div className={d.inspo ? "w-full" :"w-full lg:max-w-xl lg:shrink-0"}>
           {!latest && (
             <p className="mb-3 text-sm text-text-muted">
               An earlier version. <Link href={`/lookbook/fits/${id}`} className="text-accent-ink underline">See the latest</Link>
             </p>
           )}
-          <FitTable layout={d.shown.layout} pieces={d.pieces} background={d.shown.background} />
+          <InspoCompare inspo={d.inspo} frameStyle={{ maxWidth: "min(36rem, calc(70svh * 4 / 5))" }}>
+            <FitTable layout={d.shown.layout} pieces={d.pieces} background={d.shown.background} />
+          </InspoCompare>
+          <div className="mt-4">
+            <InspoPicker fitId={id} currentId={d.fit.inspo_extraction_id} />
+          </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-8 lg:flex-1">

@@ -33,7 +33,7 @@ export default async function InspoDetailPage({ params }: PageProps<"/lookbook/i
         summary={`Shared ${when}. Tap a box or a chip to see what was read from it.`}
       />
       <ReferenceActions extractionId={id} inboxItemId={ref.inboxItemId} isRef={ref.isRef} latestBuild={ref.latestBuild}
-                        buildable={buildableItems(detail.items).length} />
+                        buildable={buildableItems(detail.items).length} stored={detail.stored} />
       <InspoViewer detail={detail} />
       <p className="mt-10">
         <Link href="/lookbook/inspo" className="tap inline-flex items-center text-sm text-accent-ink underline underline-offset-4">

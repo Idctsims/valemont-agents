@@ -599,5 +599,63 @@ class Things101(FitlabSqlCase):
             self.assertFalse(conn.execute("SELECT has_function_privilege('anon', %s, 'EXECUTE')", (fn,)).fetchone()[0])
 
 
+class Compare107(FitlabSqlCase):
+    """db/107: a fit compared against an Inspo image. Rolled back, read by id."""
+
+    J = staticmethod(psycopg.types.json.Json)
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        with _rolled_back() as conn:
+            if not conn.execute("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'"
+                                " AND table_name = 'fits' AND column_name = 'inspo_extraction_id')").fetchone()[0]:
+                raise unittest.SkipTest("db/107 not pasted")
+
+    def inspo(self, conn, schema: str = "scene_items") -> int:
+        path = f"uploads/{uuid.uuid4()}.jpg"
+        up = conn.execute("SELECT inbox_upload(%s, 724, 1568, %s)", (path, SIGNED)).fetchone()[0]
+        return conn.execute(
+            "INSERT INTO extractions (source, inbox_item_id, storage_path, width, height, schema, model, result, item_count)"
+            " VALUES ('inbox', %s, %s, 724, 1568, %s, 'x', '{}', 0) RETURNING id", (up, path, schema)).fetchone()[0]
+
+    def test_a_fit_keeps_its_inspo_and_the_owner_changes_it(self) -> None:
+        with _rolled_back() as conn:
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(self.owner),))
+            piece = conn.execute("SELECT piece_save(%s::jsonb, '[]', '{\"step\": \"manual\"}')", (self.J(
+                {"source": "link", "kind": "clothing", "slot": "outer", "category": "coat", "domain": "tests-live.invalid",
+                 "url": f"https://tests-live.invalid/{uuid.uuid4()}"}),)).fetchone()[0]
+            lay = self.J([{"piece_id": piece, "x": 500, "y": 500, "w": 400}])
+            a, b = self.inspo(conn), self.inspo(conn)
+            fit = conn.execute("SELECT fit_save(NULL, 'tests_live compare', '{}', '{}', %s::jsonb, 'wood', NULL, %s)",
+                               (lay, a)).fetchone()[0]["fit_id"]
+            link = lambda: conn.execute("SELECT inspo_extraction_id FROM fits WHERE id = %s", (fit,)).fetchone()[0]  # noqa: E731
+            self.assertEqual(link(), a)
+            conn.execute("SELECT fit_save(%s, 'tests_live compare', '{}', '{}', %s::jsonb, 'bg')", (fit, lay))
+            self.assertEqual(link(), a, "an edit without an inspo keeps it")
+            conn.execute("UPDATE fits SET inspo_extraction_id = %s WHERE id = %s", (b, fit))
+            self.assertEqual(link(), b)
+            conn.execute("UPDATE fits SET inspo_extraction_id = NULL WHERE id = %s", (fit,))
+            self.assertIsNone(link())
+            slip = self.inspo(conn, "slip")
+            for bad in (slip, -1):
+                with self.assertRaises(psycopg.errors.RaiseException, msg=bad):
+                    with conn.transaction():
+                        conn.execute("UPDATE fits SET inspo_extraction_id = %s WHERE id = %s", (bad, fit))
+
+    def test_grants(self) -> None:
+        with _rolled_back() as conn:
+            col = lambda role, p: conn.execute(  # noqa: E731
+                "SELECT has_column_privilege(%s, 'public.fits', 'inspo_extraction_id', %s)", (role, p)).fetchone()[0]
+            self.assertTrue(col("authenticated", "UPDATE"))
+            self.assertTrue(col("valemont_readonly", "SELECT"))
+            self.assertFalse(col("anon", "SELECT"))
+            fn = "public.fit_save(bigint, text, text[], text[], jsonb, text, text, bigint)"
+            self.assertFalse(conn.execute("SELECT has_function_privilege('anon', %s, 'EXECUTE')", (fn,)).fetchone()[0])
+            self.assertTrue(conn.execute("SELECT has_function_privilege('authenticated', %s, 'EXECUTE')", (fn,)).fetchone()[0])
+            self.assertEqual(conn.execute("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
+                                          " WHERE n.nspname = 'public' AND p.proname = 'fit_save'").fetchone()[0], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 "use client";
 
 import { cutoutUsable, floodRemove } from "@/lib/fitlab/cutout";
-import type { Background, Placed } from "@/lib/fitlab/board";
+import { containIn, type Background, type Placed } from "@/lib/fitlab/board";
 import type { BoardPiece } from "@/lib/fitlab/fits";
 
 // The browser's image work for Fits (6.3): the flood-fill cutout of one piece
@@ -89,6 +89,24 @@ async function drawTable(layout: Placed[], pieces: BoardPiece[], background: Bac
 /** The whole table as a PNG, drawn the way the page draws it. */
 export async function exportFit(layout: Placed[], pieces: BoardPiece[], background: Background): Promise<Blob> {
   return toBlob(await drawTable(layout, pieces, background, EXPORT_W, EXPORT_H));
+}
+
+/** db/107: the inspo and the table side by side (inspo left, each 4:5), as one PNG. */
+export async function exportCompare(inspoUrl: string, layout: Placed[], pieces: BoardPiece[], background: Background): Promise<Blob> {
+  const GAP = 48;
+  const [img, tableCanvas] = await Promise.all([load(inspoUrl), drawTable(layout, pieces, background, EXPORT_W, EXPORT_H)]);
+  const canvas = document.createElement("canvas");
+  canvas.width = EXPORT_W * 2 + GAP;
+  canvas.height = EXPORT_H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser can't draw the image.");
+  const css = getComputedStyle(document.documentElement);
+  ctx.fillStyle = css.getPropertyValue("--vm-surface").trim() || "transparent";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const box = containIn(img.naturalWidth, img.naturalHeight, EXPORT_W, EXPORT_H);
+  ctx.drawImage(img, box.x, box.y, box.w, box.h);
+  ctx.drawImage(tableCanvas, EXPORT_W + GAP, 0);
+  return toBlob(canvas);
 }
 
 /** 6.5: the table as a small JPEG for the colour check, base64 without the data-URL prefix. Never stored. */
