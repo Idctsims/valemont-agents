@@ -121,6 +121,15 @@ class Parsing(unittest.TestCase):
         self.assertEqual(len(strip_html("<p>" + "word " * 300 + "</p>", 500)), 500)
         self.assertIsNone(strip_html("<br/> ", 500))
 
+    def test_invisible_characters_are_not_a_title(self) -> None:
+        # Dec 5 2026: a Yahoo CFB entry's title reached the embed function as
+        # text JavaScript's trim() empties (U+FEFF), and every ingest failed.
+        self.assertIsNone(strip_html("﻿", 500))
+        self.assertIsNone(strip_html("&#65279; &#8203;", 500))
+        self.assertEqual(strip_html("Big​ Ten﻿ title", 500), "Big Ten title")
+        feed = rss(rss_item("&#65279;", "https://a.example/blank"), rss_item("Real", "https://a.example/r"))
+        self.assertEqual([i.title for i in parse_feed(feed)], ["Real"])
+
     def test_categories(self) -> None:
         it = parse_feed(rss(rss_item("x", "https://a.example/x", cats=("Business",))))[0]
         self.assertTrue(keeps_category(it, ("business", "Media")))
@@ -896,6 +905,22 @@ class EmbedClient(unittest.TestCase):
             embed.embed(["a"], post=lambda *a: (200, {"embeddings": [[0.1] * 10]}), sleep=self.sleeps.append)
         with self.assertRaisesRegex(embed.EmbedError, "vectors for 2"):
             embed.embed(["a", "b"], post=lambda *a: (200, {"embeddings": [unit(0)]}), sleep=self.sleeps.append)
+
+    def test_texts_are_checked_as_the_function_checks_them(self) -> None:
+        """The function counts UTF-16 units and trims JavaScript's whitespace
+        (U+FEFF included): what the worker sends must pass that check."""
+        sent: list[str] = []
+
+        def _post(url, payload, headers, timeout):
+            sent.extend(payload["texts"])
+            return 200, {"embeddings": [unit(i) for i in range(len(payload["texts"]))]}
+
+        embed.embed(["\U0001F3C8" * 1500, "a﻿b​c"], post=_post, sleep=self.sleeps.append)
+        self.assertLessEqual(len(sent[0].encode("utf-16-le")) // 2, embed.MAX_CHARS)
+        self.assertFalse(any("\ud800" <= ch <= "\udfff" for ch in sent[0]))  # never half a pair
+        self.assertEqual(sent[1], "abc")
+        with self.assertRaisesRegex(embed.EmbedError, "empty"):
+            embed.embed(["﻿ ​"], post=_post, sleep=self.sleeps.append)
 
     def test_missing_config_fails_loudly(self) -> None:
         with mock.patch.dict(os.environ, {"EMBED_URL": ""}):
