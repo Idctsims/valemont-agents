@@ -10,7 +10,19 @@ export const SEASONS = ["spring", "summer", "fall", "winter", "any"] as const;
 
 export type Placed = { piece_id: number; x: number; y: number; w: number; rot: number; z: number; cutout: boolean };
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** The Inspo image a fit is compared against (db/107): its extraction, a signed link (null if it couldn't be signed). */
+export type InspoImage = { id: number; url: string | null; width: number; height: number };
+
+/** Where the side-by-side export puts the inspo: contained in a W x H panel, centred. */
+export function containIn(w: number, h: number, W: number, H: number): { x: number; y: number; w: number; h: number } {
+  if (w <= 0 || h <= 0) return { x: 0, y: 0, w: 0, h: 0 };
+  const s = Math.min(W / w, H / h);
+  const dw = w * s;
+  const dh = h * s;
+  return { x: (W - dw) / 2, y: (H - dh) / 2, w: dw, h: dh };
+}
+
+const clamp =(v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function place(p: Placed): Placed {
   return {

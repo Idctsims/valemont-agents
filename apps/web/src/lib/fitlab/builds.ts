@@ -86,7 +86,8 @@ export async function buildItem(buildId: number, itemId: number, tests: boolean)
   return { build: buildId, item: itemId, slot: i.slot as Slot, kind: i.kind as ForBuild["kind"], category: i.category };
 }
 
-/** A new board laid out with the build's chosen pieces (unticked rows left out). */
+/** A new board laid out with the build's chosen pieces (unticked rows left out), its reference
+ *  beside the table to compare against (db/107). */
 export async function boardStartFromBuild(id: number, tests: boolean): Promise<BoardStart | null> {
   const view = await buildView(id, tests);
   if (!view) return null;
@@ -94,5 +95,7 @@ export async function boardStartFromBuild(id: number, tests: boolean): Promise<B
   for (const r of view.rows) {
     if (!r.effective.excluded && r.effective.pieceId !== null) layout.push(nextSpot(layout, r.effective.pieceId));
   }
-  return { fitId: null, name: "", occasion: [], season: [], layout, background: "surface-2" };
+  const d = view.detail;
+  const inspo = d.stored ? { id: view.extractionId, url: d.imageUrl, width: d.width, height: d.height } : null;
+  return { fitId: null, name: "", occasion: [], season: [], layout, background: "surface-2", inspo };
 }

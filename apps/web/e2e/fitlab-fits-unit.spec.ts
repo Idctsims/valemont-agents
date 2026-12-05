@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { nextSpot, parseOccasions, place } from "../src/lib/fitlab/board";
+import { containIn, nextSpot, parseOccasions, place } from "../src/lib/fitlab/board";
 import { cutoutUsable, floodRemove, groundColour } from "../src/lib/fitlab/cutout";
 import {
   FLOOR,
@@ -126,4 +126,14 @@ test.describe("the finder", () => {
     expect(quotaRefusal(FLOOR)).toContain("stops at 25");
     expect(quotaRefusal(null)).toContain("won't search");
   });
+});
+
+test("the side-by-side export contains the inspo in its panel, centred (db/107)", () => {
+  // A tall phone screenshot in a 4:5 panel: full height, centred across.
+  expect(containIn(724, 1568, 1200, 1500)).toEqual({ x: (1200 - 724 * (1500 / 1568)) / 2, y: 0, w: 724 * (1500 / 1568), h: 1500 });
+  // A wide image: full width, centred down.
+  expect(containIn(2000, 1000, 1200, 1500)).toEqual({ x: 0, y: 450, w: 1200, h: 600 });
+  // Exactly the panel's shape fills it; a broken image draws nothing.
+  expect(containIn(800, 1000, 1200, 1500)).toEqual({ x: 0, y: 0, w: 1200, h: 1500 });
+  expect(containIn(0, 0, 1200, 1500)).toEqual({ x: 0, y: 0, w: 0, h: 0 });
 });
