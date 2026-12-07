@@ -1,0 +1,66 @@
+import { expect, test } from "@playwright/test";
+
+import { SHARE_MAX, shareText, togglePick, wantsLink } from "../src/lib/betting/parlay-share";
+import type { ParlayGame, ParlayLeg, ParlayTicket } from "../src/lib/betting/parlays";
+
+// Sharing several parlays (docs/superpowers/specs/2026-12-07-parlays-share-design.md):
+// the message text and the pick cap. No page, no server.
+
+const NBA: ParlayGame = {
+  lg: "nba", st: "pre",
+  away: { abbr: "DET", loc: "Detroit", nick: "Pistons" },
+  home: { abbr: "ORL", loc: "Orlando", nick: "Magic" },
+};
+const prop = (o: Partial<ParlayLeg> = {}): ParlayLeg => ({
+  side: "yes", label: "Jalen Suggs: 1+ threes (DET Pistons at ORL Magic)", kind: "prop", who: "Jalen Suggs",
+  stat: "threes", line: 0.5, team: "ORL", sd: "home", g: 1, start: 1000, ...o,
+});
+const ticket = (o: Partial<ParlayTicket> = {}): ParlayTicket => ({
+  id: 1, tier: "safer", scope: "sport", sport: "NBA", rv: "P2.1", slot: "10:45", at: 0,
+  stake: 41.34, pays: 120.5, combo: "fits", legs: [prop()], ...o,
+});
+const URL1 = "https://kalshi.com/markets/x/x/E?marketTicker=M";
+
+test.describe("the share message", () => {
+  test("a header, one block per ticket, legs in the app's words, the link or none", () => {
+    const text = shareText("2026-12-07",
+      [ticket({ id: 1, tier: "mid" }), ticket({ id: 2, tier: "lotto", combo: "too_many" })],
+      { "1": NBA }, { 1: URL1 });
+    expect(text.split("\n")[0]).toBe("Valemont parlays · Mon Dec 7");
+    expect(text).toContain("1) Mid · NBA · 1 leg · ×");
+    expect(text).toContain("• Jalen Suggs: 1+ threes (Detroit at Orlando)");
+    expect(text).toContain(URL1);
+    expect(text).toContain("2) Lotto · NBA · 1 leg");
+    expect(text).toContain("Not one Kalshi combo: add the legs by hand");
+  });
+
+  test("never money, paper or a stake", () => {
+    const text = shareText("2026-12-07", [ticket({ outcome: "hit", paid: 120.5, pnl: 1.9 })], { "1": NBA }, {});
+    expect(text).not.toMatch(/\$|PAPER|paper|stake|to win/i);
+  });
+
+  test("a cross-sport ticket says so, and several legs count as legs", () => {
+    const text = shareText("2026-12-07", [ticket({ scope: "cross_sport", sport: undefined, legs: [prop(), prop({ line: 2.5 })] })],
+      { "1": NBA }, {});
+    expect(text).toContain("1) Safer · Cross-sport · 2 legs · ×");
+    expect(text).toContain("• Jalen Suggs: 3+ threes (Detroit at Orlando)");
+  });
+});
+
+test.describe("picking", () => {
+  test("stops at the cap and toggles off", () => {
+    let s = new Set<number>();
+    for (let i = 1; i <= SHARE_MAX + 1; i++) s = togglePick(s, i);
+    expect(SHARE_MAX).toBe(20);
+    expect(s.size).toBe(20);
+    expect(s.has(21)).toBe(false);
+    expect(togglePick(s, 5).has(5)).toBe(false);
+    expect(s.has(5)).toBe(true);
+  });
+
+  test("only a ticket that fits as one combo asks Kalshi", () => {
+    expect(wantsLink(ticket({ combo: "fits" }))).toBe(true);
+    expect(wantsLink(ticket({ combo: "too_many" }))).toBe(false);
+    expect(wantsLink(ticket({ combo: undefined }))).toBe(false);
+  });
+});
