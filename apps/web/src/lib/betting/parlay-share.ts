@@ -3,7 +3,7 @@
 // and the pick cap. Pure: no I/O. Nothing here carries money or the record:
 // the friend gets the legs, the multiple, and each ticket's Kalshi combo link.
 
-import { TIER_NAME, legGame, legWords, multText, type GameLive, type ParlayGame, type ParlayTicket } from "./parlays";
+import { TIER_NAME, legGame, legWords, multText, stage, type GameLive, type ParlayGame, type ParlayTicket } from "./parlays";
 
 /** At most 20 tickets a share: Kalshi links are capped at 20 in any 10 minutes (db/104). */
 export const SHARE_MAX = 20;
@@ -16,9 +16,22 @@ export function togglePick(picked: ReadonlySet<number>, id: number): Set<number>
   return next;
 }
 
-/** Only a ticket that fits as one Kalshi combo asks for a link (the guard refuses the rest). */
-export function wantsLink(t: ParlayTicket): boolean {
-  return t.combo === "fits";
+/** Only a ticket that fits as one Kalshi combo and has not started asks for a link: the "Get Kalshi
+ *  link" button's own rule (parlay-details.tsx), so a share never signs a request the button would not. */
+export function wantsLink(t: ParlayTicket, now: number): boolean {
+  return t.combo === "fits" && stage(t, now) === "pre";
+}
+
+/** The bar once the picture is made: how many asked-for links didn't come back. */
+export function readyText(asked: number, got: number): string {
+  return got >= asked ? "Ready to send." : `Ready. ${asked - got} of ${asked} Kalshi links didn't come back.`;
+}
+
+/** The bar after Send; null when the sheet was closed without sending (stay ready to send again). */
+export function sendStatus(outcome: "shared" | "cancelled" | "downloaded"): string | null {
+  return outcome === "cancelled" ? null
+    : outcome === "downloaded" ? "Picture downloaded, message copied."
+    : "Sent. If the links didn't go, copy the message.";
 }
 
 const DAY_FMT = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -45,7 +58,8 @@ export function shareText(day: string, tickets: ParlayTicket[], games: Record<st
       const w = legWords(l, legGame(l, games, live));
       return `• ${w.title}${w.detail ? `: ${w.detail}` : ""}${w.game ? ` (${w.game})` : ""}`;
     });
-    const link = links[t.id] ?? "Not one Kalshi combo: add the legs by hand";
+    const link = links[t.id]
+      ?? (t.combo === "fits" ? "No Kalshi link this time: add the legs by hand" : "Not one Kalshi combo: add the legs by hand");
     return [head, ...legs, link].join("\n");
   });
   return [`Valemont parlays · ${dayWords(day)}`, ...blocks].join("\n\n");

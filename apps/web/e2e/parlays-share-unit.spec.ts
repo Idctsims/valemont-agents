@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { SHARE_MAX, shareText, togglePick, wantsLink } from "../src/lib/betting/parlay-share";
+import { SHARE_MAX, readyText, sendStatus, shareText, togglePick, wantsLink } from "../src/lib/betting/parlay-share";
 import type { ParlayGame, ParlayLeg, ParlayTicket } from "../src/lib/betting/parlays";
 import { buildCsp } from "../src/lib/csp";
 
@@ -35,6 +35,12 @@ test.describe("the share message", () => {
     expect(text).toContain("Not one Kalshi combo: add the legs by hand");
   });
 
+  test("a fitting ticket whose link didn't come back is not called 'not one combo'", () => {
+    const text = shareText("2026-12-07", [ticket({ combo: "fits" })], { "1": NBA }, {});
+    expect(text).not.toContain("Not one Kalshi combo");
+    expect(text).toContain("No Kalshi link this time: add the legs by hand");
+  });
+
   test("never money, paper or a stake", () => {
     const text = shareText("2026-12-07", [ticket({ outcome: "hit", paid: 120.5, pnl: 1.9 })], { "1": NBA }, {});
     expect(text).not.toMatch(/\$|PAPER|paper|stake|to win/i);
@@ -45,6 +51,20 @@ test.describe("the share message", () => {
       { "1": NBA }, {});
     expect(text).toContain("1) Safer · Cross-sport · 2 legs · ×");
     expect(text).toContain("• Jalen Suggs: 3+ threes (Detroit at Orlando)");
+  });
+});
+
+test.describe("the bar's words", () => {
+  test("ready says how many links didn't come back", () => {
+    expect(readyText(3, 3)).toBe("Ready to send.");
+    expect(readyText(5, 3)).toBe("Ready. 2 of 5 Kalshi links didn't come back.");
+    expect(readyText(0, 0)).toBe("Ready to send.");
+  });
+
+  test("a cancelled sheet stays ready; a download says so", () => {
+    expect(sendStatus("cancelled")).toBeNull();
+    expect(sendStatus("shared")).toBe("Sent. If the links didn't go, copy the message.");
+    expect(sendStatus("downloaded")).toBe("Picture downloaded, message copied.");
   });
 });
 
@@ -69,8 +89,14 @@ test.describe("picking", () => {
   });
 
   test("only a ticket that fits as one combo asks Kalshi", () => {
-    expect(wantsLink(ticket({ combo: "fits" }))).toBe(true);
-    expect(wantsLink(ticket({ combo: "too_many" }))).toBe(false);
-    expect(wantsLink(ticket({ combo: undefined }))).toBe(false);
+    expect(wantsLink(ticket({ combo: "fits" }), 500)).toBe(true);
+    expect(wantsLink(ticket({ combo: "too_many" }), 500)).toBe(false);
+    expect(wantsLink(ticket({ combo: undefined }), 500)).toBe(false);
+  });
+
+  test("a ticket under way or settled never asks Kalshi (the Get Kalshi link button's rule)", () => {
+    expect(wantsLink(ticket({ combo: "fits" }), 1000)).toBe(false);
+    expect(wantsLink(ticket({ combo: "fits", outcome: "miss" }), 500)).toBe(false);
+    expect(wantsLink(ticket({ combo: "fits", lost: true }), 500)).toBe(false);
   });
 });

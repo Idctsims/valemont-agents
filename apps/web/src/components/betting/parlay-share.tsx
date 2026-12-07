@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { pollKalshiLink, requestKalshiLink } from "@/app/(app)/betting/parlays/actions";
 import { TicketCard } from "@/components/betting/parlay-card";
 import type { KalshiLink } from "@/lib/betting/kalshi-link";
-import { SHARE_MAX, shareHeader, shareText, wantsLink } from "@/lib/betting/parlay-share";
+import { SHARE_MAX, readyText, sendStatus, shareHeader, shareText, wantsLink } from "@/lib/betting/parlay-share";
 import type { GameLive, ParlayGame, ParlayTicket } from "@/lib/betting/parlays";
 import { captureCards } from "@/lib/betting/share-image";
 import { shareFiles } from "@/lib/share";
@@ -24,8 +24,8 @@ type Phase =
   | { kind: "idle" }
   | { kind: "links"; done: number; of: number }
   | { kind: "picture" }
-  | { kind: "ready"; blob: Blob; text: string }
-  | { kind: "sent"; text: string }
+  | { kind: "ready"; blob: Blob; text: string; note: string }
+  | { kind: "sent"; text: string; note: string }
   | { kind: "error"; message: string };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -71,7 +71,7 @@ export function ShareBar({ day, tickets, games, live, now, onDone }: {
     const started = key;
     const setPhase = (p: Phase) => { if (keyRef.current === started) setPhaseNow(p); };
     try {
-      const asking = tickets.filter(wantsLink);
+      const asking = tickets.filter((t) => wantsLink(t, Math.floor(Date.now() / 1000)));
       setPhase({ kind: "links", done: 0, of: asking.length });
       const deadline = Date.now() + WAIT_MS;
       const links: Record<number, string | undefined> = {};
@@ -86,7 +86,8 @@ export function ShareBar({ day, tickets, games, live, now, onDone }: {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       if (!stage.current) throw new Error("Couldn't make the picture.");
       const blob = await captureCards(stage.current);
-      setPhase({ kind: "ready", blob, text: shareText(day, tickets, games, links, live) });
+      const got = asking.filter((t) => links[t.id]).length;
+      setPhase({ kind: "ready", blob, text: shareText(day, tickets, games, links, live), note: readyText(asking.length, got) });
     } catch (e) {
       setPhase({ kind: "error", message: (e as Error).message || "Couldn't get them ready." });
     }
@@ -94,8 +95,9 @@ export function ShareBar({ day, tickets, games, live, now, onDone }: {
 
   const send = async (blob: Blob, text: string) => {
     try {
-      await shareFiles(blob, `parlays-${day}`, text);
-      setPhase({ kind: "sent", text });
+      const note = sendStatus(await shareFiles(blob, `parlays-${day}`, text));
+      // Closed without sending: stay ready, the same picture and message.
+      if (note) setPhase({ kind: "sent", text, note });
     } catch (e) {
       setPhase({ kind: "error", message: (e as Error).message || "Couldn't open sharing." });
     }
@@ -121,8 +123,8 @@ export function ShareBar({ day, tickets, games, live, now, onDone }: {
         <p role="status" aria-live="polite" className="text-sm text-text-muted">
           {phase.kind === "links" ? `Getting Kalshi links… ${phase.done} of ${phase.of}`
             : phase.kind === "picture" ? "Making the picture…"
-            : phase.kind === "ready" ? "Ready to send."
-            : phase.kind === "sent" ? (copied ? "Message copied." : "Sent. If the links didn't go, copy the message.")
+            : phase.kind === "ready" ? phase.note
+            : phase.kind === "sent" ? (copied ? "Message copied." : phase.note)
             : phase.kind === "error" ? phase.message
             : n >= SHARE_MAX ? `${SHARE_MAX} is the most` : `${n} picked`}
         </p>
