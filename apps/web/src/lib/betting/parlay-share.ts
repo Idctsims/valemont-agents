@@ -64,3 +64,26 @@ export function shareText(day: string, tickets: ParlayTicket[], games: Record<st
   });
   return [`Valemont parlays · ${dayWords(day)}`, ...blocks].join("\n\n");
 }
+
+/** Where a picture's time went, in milliseconds (Dec 7: "still taking a while" on the phone; a diagnostic). */
+export type PictureTiming = {
+  total: number;
+  /** Loading the cards' photos and logos before the capture. */
+  photos: number;
+  /** modern-screenshot's own steps (wait, clone, fonts, embed, draw, blob). */
+  steps: Record<string, number>;
+  /** Photos that never loaded. */
+  failed: number;
+};
+
+const secs = (ms: number) => (Math.round(ms / 100) / 10).toFixed(1);
+
+/** "Picture 9.4 s: photos 7.1 · embed 1.5 · draw 0.4 · 1 photo failed": steps slowest first, any under 0.05 s left out. */
+export function timingText(t: PictureTiming): string {
+  const parts = [`photos ${secs(t.photos)}`];
+  for (const [name, ms] of Object.entries(t.steps).sort((a, b) => b[1] - a[1])) {
+    if (Math.round(ms / 100) > 0) parts.push(`${name} ${secs(ms)}`);
+  }
+  if (t.failed) parts.push(`${t.failed} photo${t.failed === 1 ? "" : "s"} failed`);
+  return `Picture ${secs(t.total)} s: ${parts.join(" · ")}`;
+}
