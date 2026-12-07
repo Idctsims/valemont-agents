@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { SHARE_MAX, readyText, sendStatus, shareText, togglePick, wantsLink } from "../src/lib/betting/parlay-share";
+import { SHARE_MAX, readyText, sendStatus, shareText, timingText, togglePick, wantsLink } from "../src/lib/betting/parlay-share";
 import type { ParlayGame, ParlayLeg, ParlayTicket } from "../src/lib/betting/parlays";
 import { buildCsp } from "../src/lib/csp";
 
@@ -65,6 +65,17 @@ test.describe("the bar's words", () => {
     expect(sendStatus("cancelled")).toBeNull();
     expect(sendStatus("shared")).toBe("Sent. If the links didn't go, copy the message.");
     expect(sendStatus("downloaded")).toBe("Picture downloaded, message copied.");
+  });
+});
+
+test.describe("where the picture's time went (Dec 7, a diagnostic)", () => {
+  test("total, then each step in seconds, slowest first, and the photos that failed", () => {
+    expect(timingText({ total: 9412, photos: 7104, steps: { fonts: 210, embed: 1500, draw: 400, wait: 30 }, failed: 1 }))
+      .toBe("Picture 9.4 s: photos 7.1 · embed 1.5 · draw 0.4 · fonts 0.2 · 1 photo failed");
+  });
+  test("steps under 0.05 s and no failures are left out", () => {
+    expect(timingText({ total: 820, photos: 600, steps: { fonts: 20, draw: 150 }, failed: 0 }))
+      .toBe("Picture 0.8 s: photos 0.6 · draw 0.2");
   });
 });
 

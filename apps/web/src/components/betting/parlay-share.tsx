@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { pollKalshiLink, requestKalshiLink } from "@/app/(app)/betting/parlays/actions";
 import { TicketCard } from "@/components/betting/parlay-card";
 import type { KalshiLink } from "@/lib/betting/kalshi-link";
-import { SHARE_MAX, readyText, sendStatus, shareHeader, shareText, wantsLink } from "@/lib/betting/parlay-share";
+import { SHARE_MAX, readyText, sendStatus, shareHeader, shareText, timingText, wantsLink } from "@/lib/betting/parlay-share";
 import type { GameLive, ParlayGame, ParlayTicket } from "@/lib/betting/parlays";
 import { captureCards } from "@/lib/betting/share-image";
 import { shareFiles } from "@/lib/share";
@@ -85,9 +85,9 @@ export function ShareBar({ day, tickets, games, live, now, onDone }: {
       await document.fonts.ready;
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       if (!stage.current) throw new Error("Couldn't make the picture.");
-      const blob = await captureCards(stage.current);
+      const { blob, timing } = await captureCards(stage.current);
       const got = asking.filter((t) => links[t.id]).length;
-      setPhase({ kind: "ready", blob, text: shareText(day, tickets, games, links, live), note: readyText(asking.length, got) });
+      setPhase({ kind: "ready", blob, text: shareText(day, tickets, games, links, live), note: `${readyText(asking.length, got)} ${timingText(timing)}` });
     } catch (e) {
       setPhase({ kind: "error", message: (e as Error).message || "Couldn't get them ready." });
     }
