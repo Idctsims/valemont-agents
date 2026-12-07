@@ -1,6 +1,7 @@
 "use client";
 
 import { cutoutUsable, floodRemove } from "@/lib/fitlab/cutout";
+import { shareFiles } from "@/lib/share";
 import { containIn, type Background, type Placed } from "@/lib/fitlab/board";
 import type { BoardPiece } from "@/lib/fitlab/fits";
 
@@ -115,21 +116,7 @@ export async function boardJpeg(layout: Placed[], pieces: BoardPiece[], backgrou
   return canvas.toDataURL("image/jpeg", 0.8).replace(/^data:image\/jpeg;base64,/, "");
 }
 
-/** Hand the image to the phone's share sheet, else download it. */
+/** Hand the image to the phone's share sheet, else download it (src/lib/share.ts). */
 export async function shareOrDownload(blob: Blob, name: string): Promise<void> {
-  const file = new File([blob], `${name.replace(/[^\w-]+/g, "-").toLowerCase() || "fit"}.png`, { type: "image/png" });
-  if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: name });
-      return;
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-    }
-  }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  await shareFiles(blob, name || "fit");
 }

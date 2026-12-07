@@ -7,7 +7,9 @@
 // half of XSS, and scripts stay locked.
 export function buildCsp(nonce: string, opts: { dev: boolean; https: boolean }): string {
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const connect = ["'self'"];
+  // ESPN's CDN: the Parlays share picture fetches headshots and logos to draw
+  // them (Dec 7, 2026; ESPN answers Access-Control-Allow-Origin: *).
+  const connect = ["'self'", "https://a.espncdn.com"];
   const img = ["'self'", "data:", "blob:", "https://image.tmdb.org", "https://a.espncdn.com"];
   if (supabase) {
     const origin = new URL(supabase).origin;

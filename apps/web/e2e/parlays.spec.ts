@@ -152,4 +152,45 @@ test.describe("owner", () => {
     await expect(page.locator('[data-testid="record-agent"][data-scope="cross_sport"]')).toContainText("extrapolated fill");
     await expect(page.getByTestId("record-cohort-P2")).toBeVisible();
   });
+
+  // Sharing several tickets (Dec 7; docs/superpowers/specs/2026-12-07-parlays-share-design.md). Only the
+  // fixtures are picked: the worker refuses a test ticket's Kalshi link without calling Kalshi, and a real
+  // ticket would make a real signed request. The share sheet is stubbed and records what it was handed.
+  test("Select, pick two fixtures, Share 2, Send: one PNG and the message; a filter keeps the picks", async () => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shared?: { files: string[]; text: string } };
+      Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: async (d: { files?: File[]; text?: string }) => {
+          w.__shared = { files: (d.files ?? []).map((f) => f.type), text: d.text ?? "" };
+        },
+      });
+    });
+    await page.goto("/betting/parlays?day=e2e");
+    await page.getByTestId("parlays-select").click();
+    await ticket("safer").getByTestId("parlay-pick").check();
+    await ticket("mid").getByTestId("parlay-pick").check();
+    await expect(page.getByTestId("parlays-share")).toHaveText("Share 2");
+    await expect(ticket("safer").getByTestId("parlay-details-open")).toHaveCount(0);
+
+    // A filter that hides one picked ticket keeps it picked.
+    await page.getByTestId("parlays-filter-mid").click();
+    await expect(page.getByTestId("parlays-share")).toHaveText("Share 2");
+    await page.getByTestId("parlays-filter-all").click();
+
+    await page.getByTestId("parlays-share").click();
+    await expect(page.getByTestId("parlays-send")).toBeVisible({ timeout: 45_000 });
+    await page.getByTestId("parlays-send").click();
+    await expect(page.getByTestId("parlays-copy")).toBeVisible();
+    const shared = await page.evaluate(() => (window as unknown as { __shared?: { files: string[]; text: string } }).__shared);
+    expect(shared?.files).toEqual(["image/png"]);
+    expect(shared?.text).toMatch(/^Valemont parlays · /);
+    expect(shared?.text).toContain("Test Player");
+    expect(shared?.text).not.toMatch(/\$|PAPER/);
+
+    await page.getByTestId("parlays-share-done").click();
+    await expect(page.getByTestId("parlays-share-bar")).toHaveCount(0);
+    await expect(page.getByTestId("parlays-select")).toHaveText("Select");
+  });
 });

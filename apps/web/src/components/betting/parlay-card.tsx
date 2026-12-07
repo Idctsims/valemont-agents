@@ -159,7 +159,7 @@ function Ring({ cleared, total, out, pre }: { cleared: number; total: number; ou
   );
 }
 
-export function TicketCard({ t, games, live, now, onDetails, selected, placed = false }: {
+export function TicketCard({ t, games, live, now, onDetails, selected, placed = false, share = false, pick }: {
   t: ParlayTicket;
   games: Record<string, ParlayGame>;
   live: Record<string, GameLive>;
@@ -168,6 +168,10 @@ export function TicketCard({ t, games, live, now, onDetails, selected, placed = 
   selected?: boolean;
   /** The owner marked it placed on Kalshi (db/104). */
   placed?: boolean;
+  /** The card as a shared picture (Dec 7): every leg, no money, no PAPER or Placed, no buttons. */
+  share?: boolean;
+  /** Picking tickets to share: a checkbox on the card. */
+  pick?: { checked: boolean; onToggle: () => void };
 }) {
   const [all, setAll] = useState(false);
   const st = stage(t, now);
@@ -184,22 +188,28 @@ export function TicketCard({ t, games, live, now, onDetails, selected, placed = 
     : t.lost ? `${signedUsd(-t.stake)} · a leg lost on Kalshi · settles after the last game`
     : st === "live" ? (out ? "a leg is out" : liveGames ? `${liveGames} game${liveGames === 1 ? "" : "s"} live` : "under way")
     : next ? `first game ${startText(next, now)}` : "";
-  const legs = t.legs.length > SHOW + 1 && !all ? t.legs.slice(0, SHOW) : t.legs;
+  const legs = t.legs.length > SHOW + 1 && !all && !share ? t.legs.slice(0, SHOW) : t.legs;
   const where = t.scope === "cross_sport" ? "Cross-sport" : t.sport ?? "";
   return (
     <article data-testid="parlay-ticket" data-id={t.id} data-tier={t.tier} data-stage={st} data-outcome={t.outcome ?? ""}
              aria-label={`${TIER_NAME[t.tier]} ${where} ticket, ${multText(t)}`}
-             className={`rounded-card border bg-surface p-4 ${selected ? "border-accent-ink" : "border-border"} ${
-               st === "live" && !out ? "border-live" : ""} ${t.outcome === "miss" || t.lost ? "opacity-80" : ""}`}>
+             className={`rounded-card border bg-surface p-4 ${selected && !share ? "border-accent-ink" : "border-border"} ${
+               st === "live" && !out && !share ? "border-live" : ""} ${t.outcome === "miss" || t.lost ? "opacity-80" : ""}`}>
       <header className="flex items-center justify-between gap-3">
         <p className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-text">{TIER_NAME[t.tier]}</span>
           <span className="text-sm text-text-muted">{where}</span>
-          <span className="label-mono rounded-tile bg-paper-bg px-1.5 text-paper-fg">PAPER</span>
-          {t.fill && <span className="label-mono rounded-tile border border-on-pace px-1.5 text-on-pace">{t.fill}</span>}
-          {placed && <span data-testid="parlay-placed" className="label-mono rounded-tile border border-accent-ink px-1.5 text-accent-ink">Placed</span>}
+          {!share && <span className="label-mono rounded-tile bg-paper-bg px-1.5 text-paper-fg">PAPER</span>}
+          {t.fill && !share && <span className="label-mono rounded-tile border border-on-pace px-1.5 text-on-pace">{t.fill}</span>}
+          {placed && !share && <span data-testid="parlay-placed" className="label-mono rounded-tile border border-accent-ink px-1.5 text-accent-ink">Placed</span>}
         </p>
-        {t.outcome
+        {pick && (
+          <label className="tap -m-2 inline-flex size-11 shrink-0 items-center justify-center">
+            <input type="checkbox" data-testid="parlay-pick" className="size-5 accent-accent" checked={pick.checked}
+                   onChange={pick.onToggle} aria-label={`Pick ${TIER_NAME[t.tier]} ${where} ticket, ${multText(t)}`} />
+          </label>
+        )}
+        {pick ? null : t.outcome
           ? <span data-testid="parlay-result" className={`label-mono rounded-pill px-2.5 py-1 ${
               t.outcome === "miss" ? "bg-danger-fill text-danger" : "bg-hit-fill text-hit"}`}>
               {t.outcome === "hit" ? "Hit" : t.outcome === "partial" ? "Partial" : "Missed"}
@@ -212,11 +222,13 @@ export function TicketCard({ t, games, live, now, onDetails, selected, placed = 
       </header>
       <div className="mt-2 flex items-baseline gap-4">
         <span data-testid="parlay-mult" className="font-display text-4xl leading-none text-text">{multText(t)}</span>
-        <span className="flex flex-col text-sm text-text-muted">
-          <span><b data-testid="parlay-stake" className="font-semibold text-text">{usd(t.stake)}</b> to win{" "}
-            <b className="font-semibold text-text">{usd(t.pays)}</b></span>
-          <span>{t.legs.length} legs{status ? ` · ${status}` : ""}</span>
-        </span>
+        {share
+          ? <span className="text-sm text-text-muted">{t.legs.length} legs</span>
+          : <span className="flex flex-col text-sm text-text-muted">
+              <span><b data-testid="parlay-stake" className="font-semibold text-text">{usd(t.stake)}</b> to win{" "}
+                <b className="font-semibold text-text">{usd(t.pays)}</b></span>
+              <span>{t.legs.length} legs{status ? ` · ${status}` : ""}</span>
+            </span>}
       </div>
       <ul className="mt-3 border-t border-border">
         {legs.map((l, i) => (
@@ -224,7 +236,7 @@ export function TicketCard({ t, games, live, now, onDetails, selected, placed = 
                   sport={t.scope === "cross_sport" ? undefined : t.sport} />
         ))}
       </ul>
-      {t.legs.length > SHOW + 1 && (
+      {t.legs.length > SHOW + 1 && !share && (
         <button type="button" onClick={() => setAll(!all)} data-testid="parlay-more"
                 className="tap mt-1 text-sm font-semibold text-accent-ink">
           {all ? "Show fewer" : `+ ${t.legs.length - SHOW} more legs`}
@@ -232,8 +244,10 @@ export function TicketCard({ t, games, live, now, onDetails, selected, placed = 
       )}
       <footer className="mt-1 flex items-center justify-between gap-3 text-sm text-text-muted">
         <span>{t.combo === "fits" ? "Fits as one Kalshi combo" : t.combo ? "Build it by hand on Kalshi" : ""}</span>
-        <button type="button" onClick={() => onDetails(t.id)} data-testid="parlay-details-open"
-                className="tap px-1 font-semibold text-accent-ink">Details</button>
+        {!share && !pick && (
+          <button type="button" onClick={() => onDetails(t.id)} data-testid="parlay-details-open"
+                  className="tap px-1 font-semibold text-accent-ink">Details</button>
+        )}
       </footer>
     </article>
   );

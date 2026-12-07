@@ -517,6 +517,15 @@
   --vm-chart-line: var(--vm-live);
 }
 
+/* The Parlays share picture's stage (Dec 7, 2026): the cards drawn off-screen
+   at a phone's width, captured to a PNG, never seen on the page. */
+@utility share-stage {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 24rem;
+}
+
 /* A share bar's fill width, set per row from a 0..1 share (--vm-share). */
 @utility w-share {
   width: calc(var(--vm-share, 0) * 100%);

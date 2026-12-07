@@ -8,12 +8,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pollParlays, pollSettled } from "@/app/(app)/betting/parlays/actions";
 import { TicketCard } from "@/components/betting/parlay-card";
 import { TicketDetails } from "@/components/betting/parlay-details";
+import { ShareBar } from "@/components/betting/parlay-share";
 import { Segmented } from "@/components/betting/segmented";
 import {
   STATUS_FILTERS, STATUS_NAME, TIER_FILTERS, TIER_NAME, dayLabel, dayOption, emptySlots, filterCounts, inferLeg, legKey,
   matchesStatus, matchesTier, menuDays, sortTickets, stage, withSettled,
   type GameLive, type ParlayDay, type ParlayDayEntry, type ParlayTicket, type StatusFilter, type TierFilter,
 } from "@/lib/betting/parlays";
+import { togglePick } from "@/lib/betting/parlay-share";
 
 // The Parlays tab (Chat 8 Phase 4.5; docs/parlays_page.md §3). One Chicago
 // day: Live now, Starts later, Settled; two filter bars, tier and status
@@ -203,6 +205,11 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
   };
   const anyLive = tickets.some((t) => stage(t, now) === "live");
   const [selected, setSelected] = useState<number | null>(() => tickets[0]?.id ?? null);
+  // Picking tickets to share (Dec 7): by id, so a ticket a filter hides stays picked.
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(() => new Set());
+  const stopPicking = () => { setPicking(false); setPicked(new Set()); };
+  const pickedTickets = tickets.filter((t) => picked.has(t.id));
   // The side panel exists on desktop only (it would fetch Details for nothing on a phone).
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -268,7 +275,8 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
         <div className="flex flex-col gap-3">
           {groups[key].map((t) => (
             <TicketCard key={t.id} t={t} games={day.games} live={live} now={now} onDetails={details}
-                        selected={selected === t.id} placed={placed.has(t.id)} />
+                        selected={selected === t.id} placed={placed.has(t.id)}
+                        pick={picking ? { checked: picked.has(t.id), onToggle: () => setPicked((p) => togglePick(p, t.id)) } : undefined} />
           ))}
         </div>
       </section>
@@ -289,6 +297,13 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
                    name={(f) => (f === "all" ? "All" : TIER_NAME[f])} onChange={setTier} />
         <Segmented label="Status" options={STATUS_FILTERS} value={status} counts={counts.statuses} testid="parlays-status"
                    name={(f) => STATUS_NAME[f]} onChange={setStatus} />
+        {tickets.length > 0 && (
+          <button type="button" data-testid="parlays-select" aria-pressed={picking}
+                  onClick={() => (picking ? stopPicking() : setPicking(true))}
+                  className="tap self-start rounded-pill border border-border px-4 py-2 text-sm font-semibold text-text lg:ml-auto">
+            {picking ? "Cancel" : "Select"}
+          </button>
+        )}
       </div>
       {liveError && <p role="status" className="mt-3 text-sm text-on-pace">{liveError}</p>}
 
@@ -305,6 +320,7 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
           {section("pre", "Starts later")}
           {section("done", "Settled")}
           <EmptySlots day={day} />
+          {picking && <div aria-hidden className="h-20" />}
         </div>
         <aside aria-label="Ticket details" className="hidden lg:sticky lg:top-4 lg:block">
           {wide && openTicket && (
@@ -314,6 +330,10 @@ export function ParlaysView({ day, today, days = null, tier: tier0 = "all", stat
           )}
         </aside>
       </div>
+
+      {picking && picked.size > 0 && (
+        <ShareBar day={day.day} tickets={pickedTickets} games={day.games} live={live} now={now} onDone={stopPicking} />
+      )}
 
       <dialog ref={sheet} aria-label="Ticket details" data-testid="parlay-sheet"
               onClick={(e) => { if (e.target === sheet.current) sheet.current?.close(); }}
