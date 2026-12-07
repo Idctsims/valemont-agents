@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { SHARE_MAX, shareText, togglePick, wantsLink } from "../src/lib/betting/parlay-share";
 import type { ParlayGame, ParlayLeg, ParlayTicket } from "../src/lib/betting/parlays";
+import { buildCsp } from "../src/lib/csp";
 
 // Sharing several parlays (docs/superpowers/specs/2026-12-07-parlays-share-design.md):
 // the message text and the pick cap. No page, no server.
@@ -44,6 +45,15 @@ test.describe("the share message", () => {
       { "1": NBA }, {});
     expect(text).toContain("1) Safer · Cross-sport · 2 legs · ×");
     expect(text).toContain("• Jalen Suggs: 3+ threes (Detroit at Orlando)");
+  });
+});
+
+test.describe("the page's rules", () => {
+  test("the CSP lets the share picture fetch ESPN's images, and only ESPN's CDN", () => {
+    const csp = buildCsp("n0nce", { dev: false, https: true });
+    const connect = /connect-src ([^;]*)/.exec(csp)?.[1] ?? "";
+    expect(connect.split(" ")).toContain("https://a.espncdn.com");
+    expect(connect).not.toMatch(/\*\.espncdn|https:\/\/\*|espn\.com/);
   });
 });
 
