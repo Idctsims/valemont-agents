@@ -28,6 +28,11 @@ function dayWords(day: string): string {
   return DAY_FMT.format(new Date(`${day}T12:00:00Z`)).replaceAll(",", "");
 }
 
+/** The picture's and the message's first line: "Valemont parlays · Mon Dec 7". */
+export function shareHeader(day: string): string {
+  return `Valemont parlays · ${dayWords(day)}`;
+}
+
 /** The message: a header, then one block per ticket with its legs and its Kalshi link, or none. */
 export function shareText(day: string, tickets: ParlayTicket[], games: Record<string, ParlayGame>,
                           links: Record<number, string | undefined>, live: Record<string, GameLive> = {}): string {
