@@ -60,6 +60,8 @@ export function PriceBox({ pick, face = "to win", big = false, testId = "ml-pick
 /** Two teams face to face, each with its price box; a third price (a tie) beneath. */
 export function Matchup({ teams, picks, big = false }: { teams: Team[]; picks: PricePick[]; big?: boolean }) {
   const [a, h] = teams;
+  // Two sides or nothing: one card missing a team must not take the whole board down.
+  if (!a || !h) return null;
   const tie = picks.slice(2);
   const name = (t: Team) => (big ? [t.city, t.nick].filter(Boolean).join(" ") : t.city);
   return (
