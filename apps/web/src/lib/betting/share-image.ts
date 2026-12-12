@@ -1,6 +1,6 @@
 "use client";
 
-import { domToBlob } from "modern-screenshot";
+import { createContext, domToBlob } from "modern-screenshot";
 
 import type { PictureTiming } from "./parlay-share";
 
@@ -14,6 +14,15 @@ import type { PictureTiming } from "./parlay-share";
 // Making the picture": 30 s per capture in WebKit and Chromium). So every image
 // is switched to eager and given a short wait first, and the capture's own
 // wait is capped.
+//
+// Dec 12, still "stuck on Making the picture": in Safari, modern-screenshot 4.7.0 redraws the whole
+// picture once more for EVERY embedded image, 100 ms apart and more (its fixSvgXmlDecode, for images
+// Safari leaves blank on the first draw). The draw step grows with picture size x images: in WebKit
+// one 13-leg ticket took 3.1 s, 40 legs 11.5 s, 100 legs 40.9 s (Chromium, which never loops: 0.5 s),
+// and an iPhone is slower still. The redraws are capped at SAFARI_REDRAWS: the workaround stays,
+// bounded. The count lives on the library's context (`drawImageCount`), so the context is made here.
+
+const SAFARI_REDRAWS = 3;
 
 const TRANSPARENT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 const IMAGE_WAIT_MS = 6000;
@@ -52,18 +61,35 @@ async function timedSteps<T>(run: () => Promise<T>): Promise<{ value: T; steps: 
   }
 }
 
+/** Safari's redraws, at most SAFARI_REDRAWS however many images the picture holds. The library counts
+ *  up as it embeds each image; it reads the count back capped. Fails loudly if 4.7.0's field moved. */
+export function capRedraws(context: { drawImageCount: number }): void {
+  if (typeof context.drawImageCount !== "number") throw new Error("Couldn't make the picture (capture library changed).");
+  let count = context.drawImageCount;
+  Object.defineProperty(context, "drawImageCount", {
+    configurable: true,
+    enumerable: true,
+    get: () => Math.min(count, SAFARI_REDRAWS),
+    set: (v: number) => { count = v; },
+  });
+}
+
 export async function captureCards(node: HTMLElement): Promise<{ blob: Blob; timing: PictureTiming }> {
   const t0 = performance.now();
   const failed = await loadImages(node);
   const photos = performance.now() - t0;
-  const { value: blob, steps } = await timedSteps(() => domToBlob(node, {
-    scale: 2,
-    // The page's own background, read at run time (tokens only; no colour in code).
-    backgroundColor: getComputedStyle(document.body).backgroundColor,
-    timeout: IMAGE_WAIT_MS,
-    fetch: { placeholderImage: TRANSPARENT },
-    debug: true,
-  }));
+  const { value: blob, steps } = await timedSteps(async () => {
+    const context = await createContext(node, {
+      scale: 2,
+      // The page's own background, read at run time (tokens only; no colour in code).
+      backgroundColor: getComputedStyle(document.body).backgroundColor,
+      timeout: IMAGE_WAIT_MS,
+      fetch: { placeholderImage: TRANSPARENT },
+      debug: true,
+    });
+    capRedraws(context);
+    return domToBlob(context);
+  });
   if (!blob) throw new Error("Couldn't make the picture.");
   return { blob, timing: { total: performance.now() - t0, photos, steps, failed } };
 }
