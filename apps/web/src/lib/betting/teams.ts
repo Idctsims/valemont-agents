@@ -91,6 +91,13 @@ export function cardTeams(c: Pick<BoardCard, "tm" | "hs" | "t" | "w">): Team[] |
   return sides.map((s, i) => ({ city: s, ...(codes[i] ? { code: codes[i] } : {}), home: i === 1 }));
 }
 
+/** No teams and no "A at B" title: the two sides named by the first two winner prices' codes, or
+ *  null when there are fewer than two (a futures event such as "Heisman Trophy Winner" has none). */
+export function priceTeams(codes: (string | undefined)[]): Team[] | null {
+  if (codes.length < 2) return null;
+  return codes.slice(0, 2).map((c, i) => ({ city: c ?? "", home: i === 1 }));
+}
+
 /** The card's title: Kalshi's, else the teams' "City Nick at City Nick". */
 export function cardTitle(c: Pick<BoardCard, "tm" | "hs" | "t" | "w" | "g">): string {
   if (c.t) return c.t;

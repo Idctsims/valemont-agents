@@ -7,7 +7,7 @@ import { ConsensusBar, Matchup, type PricePick } from "@/components/betting/matc
 import { cardPrices, type BoardCard } from "@/lib/betting/board";
 import { legFrom, sideOf } from "@/lib/betting/combo";
 import { priceText } from "@/lib/betting/price";
-import { cardBar, cardLines, cardTeams, cardTitle, type MainLine } from "@/lib/betting/teams";
+import { cardBar, cardLines, cardTeams, cardTitle, priceTeams, type MainLine } from "@/lib/betting/teams";
 
 // A game on the board, as the approved mock draws it (owner, Nov 15; db/083):
 // the start and league; each team's logo, name and Kalshi's price to win; the
@@ -59,6 +59,7 @@ export function GameCard({ card, sport }: { card: BoardCard; sport: string }) {
     t: p.t, b: p.b, a: p.a, yesOnly: card.wy === true, game: title, sport, tm: p.code,
     label: `${teams?.[i]?.city ?? p.code} to win`,
   }));
+  const sides = teams ? null : priceTeams(picks.map((p) => p.tm));
   return (
     <article data-testid="board-game" data-game={card.g} data-league={card.lg} aria-label={title}
              className="flex min-w-0 flex-col overflow-hidden rounded-inner border border-border bg-surface">
@@ -77,7 +78,7 @@ export function GameCard({ card, sport }: { card: BoardCard; sport: string }) {
       ) : (
         <div data-testid="card-ml" className="flex flex-col gap-2 px-4 pb-3.5 pt-4">
           <p className="font-display text-xl text-text">{title}</p>
-          <Matchup teams={picks.slice(0, 2).map((p, i) => ({ city: p.tm ?? "", home: i === 1 }))} picks={picks} />
+          {sides && <Matchup teams={sides} picks={picks} />}
         </div>
       )}
       {bar && teams && <ConsensusBar teams={teams} p={bar.p} source={bar.source} />}

@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { boardHeadline, boardHref, byDay, cardPrices, claimedFilter, parseFilters } from "../src/lib/betting/board";
 import { flipLeg, legFrom, loadLegs, noRefusal, requestLegs, type ComboLeg } from "../src/lib/betting/combo";
-import { cardBar, cardLines, cardTeams, cardTitle, expandTicker, logoKey, logoUrls, teamTuples } from "../src/lib/betting/teams";
+import {
+  cardBar, cardLines, cardTeams, cardTitle, expandTicker, logoKey, logoUrls, priceTeams, teamTuples,
+} from "../src/lib/betting/teams";
 import {
   OTHER_STAT, boxTitle, eventTag, isLadder, isWinnerEvent, mainIndex, marketTicker, orderBoxes, periodLabel,
   periodsOf, playerRows, rungLabel, rungWindow, sidesOf, singleLine, statLabel, tabKey, winnerConsensus,
@@ -276,6 +278,12 @@ test.describe("the mock's card: teams, logos, bar, main lines (db/083)", () => {
     expect(cardTeams({ t: "BC Neptunas Klaipeda at BC Zalgiris Kaunas", w: [["NEP", 0.1, 0.11, 0.1], ["ZAL", 0.89, 0.9, 0.9]] }))
       .toEqual([{ city: "BC Neptunas Klaipeda", code: "NEP", home: false }, { city: "BC Zalgiris Kaunas", code: "ZAL", home: true }]);
     expect(cardTeams({ t: "Tournament winner" })).toBeNull();
+    // No teams and no "A at B": the sides come from the winner prices, and only when there are two
+    // (Dec 12: "Heisman Trophy Winner" and a chess event had none, and the board threw on `home`).
+    expect(priceTeams(["NEP", "ZAL"])).toEqual([{ city: "NEP", home: false }, { city: "ZAL", home: true }]);
+    expect(priceTeams(["NEP", undefined, "TIE"])).toEqual([{ city: "NEP", home: false }, { city: "", home: true }]);
+    expect(priceTeams(["NEP"])).toBeNull();
+    expect(priceTeams([])).toBeNull();
     expect(cardTitle({ ...nba })).toBe("Milwaukee Bucks at Orlando Magic");
     expect(cardTitle({ ...nba, t: "MIL Bucks at ORL Magic" })).toBe("MIL Bucks at ORL Magic");
   });
