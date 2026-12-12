@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { SHARE_MAX, readyText, sendStatus, shareText, timingText, togglePick, wantsLink } from "../src/lib/betting/parlay-share";
 import type { ParlayGame, ParlayLeg, ParlayTicket } from "../src/lib/betting/parlays";
 import { buildCsp } from "../src/lib/csp";
+import { capRedraws } from "../src/lib/betting/share-image";
 
 // Sharing several parlays (docs/superpowers/specs/2026-12-07-parlays-share-design.md):
 // the message text and the pick cap. No page, no server.
@@ -76,6 +77,22 @@ test.describe("where the picture's time went (Dec 7, a diagnostic)", () => {
   test("steps under 0.05 s and no failures are left out", () => {
     expect(timingText({ total: 820, photos: 600, steps: { fonts: 20, draw: 150 }, failed: 0 }))
       .toBe("Picture 0.8 s: photos 0.6 · draw 0.2");
+  });
+});
+
+test.describe("Safari's redraws, capped (Dec 12, stuck on Making the picture)", () => {
+  test("the library counts every image; it reads back at most 3", () => {
+    const context = { drawImageCount: 0 };
+    capRedraws(context);
+    for (let i = 0; i < 26; i++) context.drawImageCount++;
+    expect(context.drawImageCount).toBe(3);
+    context.drawImageCount = 0;
+    context.drawImageCount++;
+    expect(context.drawImageCount).toBe(1);
+  });
+
+  test("a library without the count fails loudly", () => {
+    expect(() => capRedraws({} as { drawImageCount: number })).toThrow(/capture library changed/);
   });
 });
 
