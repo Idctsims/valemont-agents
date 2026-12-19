@@ -869,6 +869,31 @@ class FullJob(unittest.TestCase):
         self.assertTrue(w4.event_rows)
         self.assertTrue(all(r["mutually_exclusive"] is None for r in w4.event_rows))
 
+    def test_every_series_row_is_sent_again_on_a_new_chicago_day(self) -> None:
+        """The database prunes a series row unseen for 7 days with no events
+        (kalshi_board_prune); process memory never hears of it. Dec 13-19:
+        KXKHLGAME came back after its row was pruned, memory said "written",
+        the row was never re-sent, and every full pull failed on the events'
+        foreign key. So the first pull of a Chicago day sends every series
+        row; later pulls that day send only the changed ones."""
+        def sent(w: RecordingWriter) -> list[str]:
+            return [t for k, ts in w.calls if k == "series" for t in ts]
+
+        run1, w1, st = self.run_full()
+        self.assertTrue(sent(w1))
+        w2 = RecordingWriter()
+        job.full_job(client=client(FakeKalshi()), now=lambda: NOW + timedelta(hours=3), state=st, writer=w2)
+        self.assertEqual(sent(w2), [])
+        w3 = RecordingWriter()
+        # The fixture's games are gone by the next Chicago day, so the day
+        # change is simulated: memory last read the series yesterday.
+        st.series_day = "2026-11-05"
+        run3 = job.full_job(client=client(FakeKalshi()), now=lambda: NOW + timedelta(hours=3), state=st,
+                            writer=w3)
+        self.assertTrue(sent(w3))
+        self.assertEqual(sorted(sent(w3)), sorted(sent(w1)))
+        self.assertEqual(run3.series_written, run1.series_written)
+
     def test_a_dry_run_writes_nothing_and_keeps_no_state(self) -> None:
         st = job.BoardState()
         run = job.full_job(client=client(FakeKalshi()), now=lambda: NOW, state=st, dry_run=True)

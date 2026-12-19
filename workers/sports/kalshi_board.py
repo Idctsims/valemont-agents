@@ -528,6 +528,12 @@ def _full(client: KalshiClient | None, now: Callable[[], datetime], state: Board
         sport_hint = {kb.series_of(t): g.kind for t, g in window.items()}
         day = at.astimezone(OWNER_TZ).date().isoformat()
         known = state.series if state.series_day == day else {}
+        if state.series_day != day:
+            # The database prunes a series row unseen for 7 days (kalshi_board_prune)
+            # without this process knowing; the first pull of a day re-sends every
+            # series row, so one that returns is never missing under its events
+            # (KXKHLGAME, Dec 13-19: every full pull failed on the foreign key).
+            state.series_rows = {}
         series = kb.series_info(c, wanted, sport_hint, at, known)
         run.series_fetched = len(set(series) - set(known))
         # mutually_exclusive (db/073): once per Chicago day, with the series.
