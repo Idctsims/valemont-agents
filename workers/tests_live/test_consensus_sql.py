@@ -234,6 +234,16 @@ class BookLines(ConsensusSqlCase):
             self.assertEqual([float(x[0]) for x in left], [222.5])
             self.assertEqual(ledger.book_lines_prune(is_test=True, conn=conn), 0)
 
+    def test_the_real_prune_finishes_well_inside_the_statement_timeout(self) -> None:
+        """db/108: db/073's prune was quadratic in the table (a nested-loop
+        anti join re-running its keep set per row) and hit production's 2-min
+        statement_timeout on every consensus run from Dec 6. The real prune,
+        over every real row, rolled back, must finish in 30 s (db/108: ~0.1 s
+        on a copy of the Dec 19 table)."""
+        with _rolled_back() as conn:
+            conn.execute("SET LOCAL statement_timeout = '30s'")
+            self.assertGreaterEqual(ledger.book_lines_prune(conn=conn), 0)
+
 
 class Calls(ConsensusSqlCase):
     def test_a_test_call_is_logged_and_never_counted(self) -> None:
