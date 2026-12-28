@@ -183,6 +183,9 @@
                              next poll (consensus/payout_job.py, docs/payout_target.md).
     payout_prune     daily   03:25 Chicago, never at boot: payout requests and
                              their answers past 7 days.
+    kalshi_account 5 min     the owner's REAL Kalshi bets into My Bets, read with
+                             the view-only key (venues/kalshi/account_job.py).
+                             Idle without the key. Nothing bets.
     kalshi_combo_link queued one owner "Get Kalshi link" on a parlay ticket
                              (db/104): finds or creates the Kalshi combo with
                              the one signer, answered on the next poll
@@ -239,6 +242,7 @@ from screening import jobs as screening_jobs
 from screening import rec_jobs as screening_recs
 from sports import jobs as sports_jobs
 from sports import kalshi_board
+from venues.kalshi import account_job as kalshi_account
 from fitlab import detect_job as fitlab_detect
 from fitlab import style_dna as fitlab_style
 from consensus import combo_job
@@ -928,6 +932,9 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
         SystemJob(kalshi_board.REFRESH_JOB, kalshi_board.REFRESH_INTERVAL_S,
                   IntervalTrigger(seconds=kalshi_board.REFRESH_INTERVAL_S),
                   kalshi_board.refresh_job, misfire_grace=600, start_delay_s=600),
+        # My Bets (db/110): the owner's own account, view-only.
+        SystemJob(kalshi_account.JOB, kalshi_account.INTERVAL_S, IntervalTrigger(seconds=kalshi_account.INTERVAL_S),
+                  kalshi_account.account_job, misfire_grace=120, start_delay_s=120),
         # The consensus engine (db/073; consensus/job.py): 10:15 and 16:15
         # Chicago. Never at boot: a redeploy must not spend Odds API credits.
         SystemJob(consensus_job.JOB, consensus_job.INTERVAL_S,
