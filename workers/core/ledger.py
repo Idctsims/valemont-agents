@@ -6738,3 +6738,143 @@ def style_dna_write(*, summary: str, palette: Sequence[Mapping[str, str]], silho
             "staples": list(staples), "sources": Jsonb(dict(sources)), "model": model,
             "ai_usage_id": ai_usage_id}).fetchone()
     return int(row[0])
+
+
+# --------------------------------------------------------------------- My Bets
+# The owner's REAL Kalshi bets (db/110; venues/kalshi/account_job.py). Fills and
+# settlements are stored as Kalshi gave them; my_bets is worked out from them and
+# replaced in place. Never a commitment, never blended with paper.
+
+MY_BETS_STATE_SQL: Final = """
+    SELECT status, fills_from, settlements_from, backfilled_at FROM kalshi_account_state
+"""
+MY_BETS_STATUS_SQL: Final = """
+    UPDATE kalshi_account_state SET status = %(status)s, detail = %(detail)s, updated_at = now()
+     WHERE (status, detail) IS DISTINCT FROM (%(status)s::text, %(detail)s::text)
+"""
+MY_BETS_READ_SQL: Final = """
+    UPDATE kalshi_account_state
+       SET status = 'connected', detail = NULL, read_at = now(), updated_at = now(),
+           fills_from = greatest(fills_from, %(at)s), settlements_from = greatest(settlements_from, %(at)s),
+           backfilled_at = coalesce(backfilled_at, now())
+"""
+MY_BETS_FILL_SQL: Final = """
+    INSERT INTO my_bet_fills (fill_id, ticker, side, count, yes_price, no_price, fee, filled_at)
+    VALUES (%(id)s, %(ticker)s, %(side)s, %(count)s, %(yes_price)s, %(no_price)s, %(fee)s, %(at)s)
+    ON CONFLICT (fill_id) DO NOTHING
+"""
+MY_BETS_SETTLEMENT_SQL: Final = """
+    INSERT INTO my_bet_settlements (ticker, result, yes_count, no_count, revenue, fee_cost, settled_at)
+    VALUES (%(ticker)s, %(result)s, %(yes_count)s, %(no_count)s, %(revenue)s, %(fee_cost)s, %(at)s)
+    ON CONFLICT (ticker) DO NOTHING
+"""
+MY_BETS_FILLS_SQL: Final = """
+    SELECT fill_id, ticker, side, count, yes_price, no_price, fee, filled_at
+      FROM my_bet_fills WHERE ticker = ANY (%(tickers)s::text[])
+"""
+MY_BETS_SETTLEMENTS_SQL: Final = """
+    SELECT ticker, result, yes_count, no_count, revenue, settled_at
+      FROM my_bet_settlements WHERE ticker = ANY (%(tickers)s::text[])
+"""
+#: Still moving: open, or not yet explained by its trades.
+MY_BETS_UNSETTLED_SQL: Final = """
+    SELECT ticker FROM my_bets WHERE NOT is_test AND (status = 'open' OR check_note IS NOT NULL)
+"""
+MY_BETS_WRITE_SQL: Final = """
+    INSERT INTO my_bets AS b (ticker, side, status, contracts, avg_price, staked, fees, got_back, realised, profit,
+                              at_risk, to_win, opened_at, closed_at, check_note)
+    VALUES (%(ticker)s, %(side)s, %(status)s, %(contracts)s, %(avg_price)s, %(staked)s, %(fees)s, %(got_back)s,
+            %(realised)s, %(profit)s, %(at_risk)s, %(to_win)s, %(opened_at)s, %(closed_at)s, %(check)s)
+    ON CONFLICT (ticker) DO UPDATE
+       SET side = EXCLUDED.side, status = EXCLUDED.status, contracts = EXCLUDED.contracts,
+           avg_price = EXCLUDED.avg_price, staked = EXCLUDED.staked, fees = EXCLUDED.fees,
+           got_back = EXCLUDED.got_back, realised = EXCLUDED.realised, profit = EXCLUDED.profit,
+           at_risk = EXCLUDED.at_risk, to_win = EXCLUDED.to_win, opened_at = EXCLUDED.opened_at,
+           closed_at = EXCLUDED.closed_at, check_note = EXCLUDED.check_note, updated_at = now()
+     WHERE (b.side, b.status, b.contracts, b.avg_price, b.staked, b.fees, b.got_back, b.realised, b.profit,
+            b.at_risk, b.to_win, b.opened_at, b.closed_at, b.check_note)
+           IS DISTINCT FROM
+           (EXCLUDED.side, EXCLUDED.status, EXCLUDED.contracts, EXCLUDED.avg_price, EXCLUDED.staked, EXCLUDED.fees,
+            EXCLUDED.got_back, EXCLUDED.realised, EXCLUDED.profit, EXCLUDED.at_risk, EXCLUDED.to_win,
+            EXCLUDED.opened_at, EXCLUDED.closed_at, EXCLUDED.check_note)
+"""
+MY_BETS_UNDESCRIBED_SQL: Final = """
+    SELECT b.ticker FROM my_bets b
+     WHERE NOT b.is_test AND NOT EXISTS (SELECT 1 FROM my_bet_markets m WHERE m.ticker = b.ticker)
+     ORDER BY (b.status = 'open') DESC, b.closed_at DESC NULLS FIRST, b.ticker LIMIT %(limit)s
+"""
+MY_BETS_MARKET_SQL: Final = """
+    INSERT INTO my_bet_markets (ticker, event_ticker, title, yes_label, no_label, combo, legs, misses_allowed)
+    VALUES (%(ticker)s, %(event)s, %(title)s, %(yes_label)s, %(no_label)s, %(combo)s, %(legs)s, %(misses)s)
+    ON CONFLICT (ticker) DO NOTHING
+"""
+
+
+@dataclass(frozen=True)
+class MyBetsState:
+    status: str
+    fills_from: datetime | None
+    settlements_from: datetime | None
+    backfilled_at: datetime | None
+
+
+def my_bets_state(*, conn: psycopg.Connection | None = None) -> MyBetsState:
+    with _brief_conn(conn) as c:
+        row = c.execute(MY_BETS_STATE_SQL).fetchone()
+    if row is None:
+        raise RuntimeError("kalshi_account_state has no row (db/110)")
+    return MyBetsState(*row)
+
+
+def my_bets_status(status: str, detail: str | None, *, conn: psycopg.Connection | None = None) -> None:
+    """not_connected, refused or failed. 'connected' is written only by a complete read (my_bets_save)."""
+    if status not in ("not_connected", "refused", "failed"):
+        raise ValueError(f"my_bets_status: {status!r}")
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(MY_BETS_STATUS_SQL, {"status": status, "detail": detail[:300] if detail else None})
+
+
+def my_bets_save(fills: Sequence[Mapping[str, Any]], settlements: Sequence[Mapping[str, Any]], read_at: datetime,
+                 work: Callable[[set[str], Callable[[set[str]], tuple[dict[str, list[tuple[Any, ...]]],
+                                                                      dict[str, tuple[Any, ...]]]]],
+                                Sequence[Mapping[str, Any]]],
+                 *, conn: psycopg.Connection | None = None) -> tuple[int, int, int]:
+    """One complete read, all or nothing: the new trades and settlements, the bets
+    worked out again from everything stored, and only then where the next read
+    starts. work(touched tickers, load) gives my_bets rows; load(tickers) reads
+    the stored trades and settlements of those it wants. Returns (new trades, new settlements, bets changed)."""
+    with _brief_conn(conn) as c, c.transaction():
+        touched: set[str] = set()
+        new_fills = new_settlements = changed = 0
+        for f in fills:
+            if c.execute(MY_BETS_FILL_SQL, f).rowcount:
+                new_fills += 1
+                touched.add(f["ticker"])
+        for s in settlements:
+            if c.execute(MY_BETS_SETTLEMENT_SQL, s).rowcount:
+                new_settlements += 1
+                touched.add(s["ticker"])
+        touched.update(r[0] for r in c.execute(MY_BETS_UNSETTLED_SQL).fetchall())
+
+        def load(tickers: set[str]) -> tuple[dict[str, list[tuple[Any, ...]]], dict[str, tuple[Any, ...]]]:
+            args = {"tickers": sorted(tickers)}
+            by: dict[str, list[tuple[Any, ...]]] = {}
+            for r in c.execute(MY_BETS_FILLS_SQL, args).fetchall():
+                by.setdefault(r[1], []).append(r)
+            return by, {r[0]: r for r in c.execute(MY_BETS_SETTLEMENTS_SQL, args).fetchall()}
+
+        for row in work(touched, load):
+            changed += c.execute(MY_BETS_WRITE_SQL, row).rowcount
+        c.execute(MY_BETS_READ_SQL, {"at": read_at})
+    return new_fills, new_settlements, changed
+
+
+def my_bets_undescribed(limit: int, *, conn: psycopg.Connection | None = None) -> list[str]:
+    """Bets whose market has no words yet, open ones first."""
+    with _brief_conn(conn) as c:
+        return [r[0] for r in c.execute(MY_BETS_UNDESCRIBED_SQL, {"limit": limit}).fetchall()]
+
+
+def my_bets_describe(row: Mapping[str, Any], *, conn: psycopg.Connection | None = None) -> None:
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(MY_BETS_MARKET_SQL, {**row, "legs": Jsonb(list(row["legs"]))})

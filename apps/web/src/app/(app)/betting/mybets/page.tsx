@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+
+import { MyBetsView } from "@/components/betting/my-bets-view";
+import { requireOwner } from "@/lib/auth";
+import { loadMyBets } from "@/lib/betting/my-bets-data";
+import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Betting · My Bets" };
+
+// My Bets (docs/superpowers/specs/2026-12-28-my-bets-kalshi-design.md): the
+// owner's real Kalshi bets, read by the worker with the view-only key. This
+// page only shows them. Never blended with the paper tickets (CLAUDE.md §1).
+
+export default async function MyBetsRoute() {
+  await requireOwner();
+  const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
+  let page;
+  try {
+    page = await loadMyBets(await createClient(), withTests);
+  } catch (e) {
+    console.error(`my bets: ${(e as Error).message}`);
+    return (
+      <p role="alert" data-testid="my-bets-error" className="max-w-measure border-t border-border pt-4 text-lg text-text">
+        Your bets didn&apos;t load. Try again in a moment.
+      </p>
+    );
+  }
+  return <MyBetsView page={page} />;
+}
