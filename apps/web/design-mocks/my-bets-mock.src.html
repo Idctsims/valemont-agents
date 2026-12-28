@@ -85,8 +85,40 @@ h2{font:400 28px/1.1 var(--display)}
 .roll span:first-child::after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 0 3px 10px}
 .roll[aria-expanded=true] span:first-child::after{transform:rotate(225deg);margin-bottom:-1px}
 .roll.solo{color:var(--ink);min-height:56px;border:0;border-bottom:1px solid var(--line)}.roll.solo em{font-style:normal;color:var(--muted);margin-left:10px}.day{margin-top:4px}
-.legs.many{gap:1px}.lost li{display:grid;grid-template-columns:132px 1fr auto;gap:12px;align-items:center;min-height:44px;font-size:15px;border-top:1px solid var(--rest)}
-</style></head><body><main>
+.legs.many{gap:1px}
+
+/* a bet links to its own page */
+a{color:inherit;text-decoration:none}
+.go{display:flex;align-items:center;min-height:44px;color:var(--green-ink);font-weight:500;border-top:1px solid var(--line)}
+.win:hover,.bet:hover{border-color:var(--muted)}
+.lost a{display:grid;grid-template-columns:132px 1fr auto;gap:12px;align-items:center;min-height:44px;font-size:15px;border-top:1px solid var(--rest)}
+.lost a:hover{background:var(--panel)}
+/* one bet */
+[hidden]{display:none!important}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--green-ink);font-weight:500}
+.back::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
+.big{font:400 clamp(40px,11vw,64px)/1 var(--display);margin-top:8px;text-wrap:balance}
+.say{font-size:17px;margin-top:10px;max-width:46ch}
+.one .legs.full{height:16px;margin-top:18px;max-width:760px}.one .legs.full i{max-width:none}
+.pair{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;margin-top:14px}
+.pair>div{padding:14px 16px}.pair>div+div{border-left:1px solid var(--line)}
+.pair b{display:block;font:400 34px/1.1 var(--display)}.pair p{font-size:14px;color:var(--muted)}
+.verdict{background:var(--pick);border-radius:12px;padding:14px 16px;margin-top:10px;font-size:15px}
+.one h2{margin-bottom:4px}.one section+section{margin-top:32px}
+.one h3{font-size:15px;font-weight:600;color:var(--muted);margin:18px 0 0}
+#worth{display:block;width:100%;height:170px;overflow:visible}#worth text{font:13px var(--sans);fill:var(--muted)}#worth .tag{fill:var(--ink);font-weight:600}
+.two{display:grid;gap:32px;margin-top:30px}.two>div>section:first-child{margin-top:0}
+.x{color:var(--miss);background:none;box-shadow:inset 0 0 0 1.5px var(--miss)}
+.pct{text-align:end;font:600 18px var(--mono)}.pct small{display:block;font:13px var(--sans)}
+.face em{font-style:normal;font-size:13px;font-weight:600;color:var(--muted)}
+.kal{display:flex;justify-content:center;align-items:center;min-height:48px;border-radius:10px;background:var(--green);color:#fff;font-weight:500;margin-top:14px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:56px}#worth{height:220px}}
+@media(max-width:899px){.two>div{display:contents}.one section+section{margin-top:0}.first{order:-1}}
+/* the app's phone bar */
+.dock{display:none}
+@media(max-width:899px){main{padding-bottom:110px}.dock{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:4px 0 14px;font-size:12px;color:var(--muted);text-align:center}
+.dock span{min-height:48px;display:grid;place-items:center}.dock .w{font:400 24px/1 var(--display);color:var(--ink)}}
+</style></head><body><main id="list">
 <p class="head">Betting</p>
 <div class="tabs"><span>Board</span><span>Props</span><span>Parlays</span><span>Record</span><span class="on">My Bets</span></div>
 <p class="sample">Mock-up. Every bet and figure here is made up.</p>
@@ -104,6 +136,8 @@ h2{font:400 28px/1.1 var(--display)}
  <section class="hist"><h2>History</h2><div class="chips" id="chips"></div><div id="days"></div></section>
 </div>
 </main>
+<main id="one" class="one" hidden></main>
+<nav class="dock" aria-label="App"><span>Home</span><span>Goals</span><span class="w">W</span><span>Ventures</span><span>More</span></nav>
 <script>{
 const IMG=/*IMG*/{}, $=i=>document.getElementById(i);
 const usd=n=>'$'+Math.abs(n).toFixed(2), sgn=n=>(n<-.004?'−':n>.004?'+':'')+usd(n);
@@ -115,7 +149,7 @@ const days=L.map((n,i)=>{const date=new Date(2026,10,30+i);
  const lost=Array.from({length:n},()=>{const k=6+Math.floor(rnd()*9),m=1+Math.floor(rnd()*rnd()*5);return{st:'lost',stake:+(.85+rnd()*.3).toFixed(2),back:0,k,hit:k-m}});
  const up=(W[i]||[]).map(([st,stake,back,k,hit])=>({st,stake,back,k,hit}));
  if(i==28)lost.push({st:'lost',stake:1,back:0,k:50,hit:47});const all=[...up,...lost];return{date,up,lost,all,pl:all.reduce((s,b)=>s+b.back-b.stake,0)}});
-const bets=days.flatMap(d=>d.all), sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const bets=days.flatMap(d=>d.all.map(b=>(b.date=d.date,b)));bets.forEach((b,i)=>b.id=i);const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const dn=d=>d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}), md=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
 const blocks=(b,c='')=>`<div class="legs ${c} ${b.k>20?'many':''}" role="img" aria-label="${b.hit} of ${b.k} legs hit">${Array.from({length:b.k},(_,i)=>`<i class="${i<b.hit?'h':b.st=='lost'?'m':''}"></i>`).join('')}</div>`;
 
@@ -141,23 +175,22 @@ const s=$('chart');
 s.onpointermove=e=>{const i=Math.max(0,Math.min(pts.length-1,Math.floor((e.clientX-s.getBoundingClientRect().left)/geo.w*pts.length)));head(i);
  $('cur').innerHTML=`<line x1="${geo.x(i+.5)}" x2="${geo.x(i+.5)}" y1="20" y2="${s.clientHeight-24}" stroke="var(--muted)"/><circle cx="${geo.x(i+.5)}" cy="${geo.y(pts[i].v)}" r="5" fill="var(--ink)"/>`};
 s.onpointerleave=()=>{head();$('cur').innerHTML=''};
-const ro=new ResizeObserver(draw);ro.observe(s);
+const ro=new ResizeObserver(()=>{if(s.clientWidth)draw();drawWorth()});ro.observe(s);
 
 /* open bets */
-const face=(k,c)=>`<span class="face ${/_/.test(k)?'t':''}" style="--c:${c||'var(--line)'}"><img src="${IMG[k]||''}" alt=""></span>`;
-const O=[{win:24.1,k:10,legs:'hhhhh',note:'5 of 10 legs in, 3 playing now',now:6.8,stake:1,
+const face=(k,c,name='')=>`<span class="face ${/_/.test(k)?'t':''}" style="--c:${c||'var(--line)'}">${IMG[k]?`<img src="${IMG[k]}" alt="">`:`<em>${name.split(' ').map(w=>w[0]).slice(0,2).join('')}</em>`}</span>`;
+const O=[{win:24.1,k:10,legs:'hhhhh',note:'5 of 10 legs in, 3 playing now',now:6.8,stake:1,chance:.28,
  live:[['booker','Devin Booker','25+ points, 4:12 left in the 3rd',19,25,'#e56020'],['flagg','Cooper Flagg','8+ rebounds, halftime',5,8,'#0064b1'],['bane','Desmond Bane','15+ points, 9:30 left in the 4th',14,15,'#0077c0']],
  later:[['nfl_min','Minnesota to win','Tonight, 7:15 PM'],['jefferson','Justin Jefferson','50+ receiving yards, 7:15 PM','#4f2683']],hit:[['nba_det','Detroit to win','Won 118 to 104'],['giddey','Josh Giddey','6+ assists, finished with 9','#ce1141'],['nba_ind','Indiana to win','Won 109 to 101'],['randle','Julius Randle','15+ points, finished with 22','#236192'],['nba_orl','Orlando to win','Won 97 to 92']]},
- {win:11.4,k:4,legs:'',note:'4 legs, first game at 7:15 PM',stake:1,live:[],later:[['nfl_min','Minnesota to win','Tonight, 7:15 PM'],['jefferson','Justin Jefferson','50+ receiving yards, 7:15 PM','#4f2683'],['nfl_cin','Cincinnati to win','Tomorrow, 12:00 PM'],['nba_mem','Memphis to win','Tomorrow, 7:00 PM']],hit:[]}];
+ {win:11.4,k:4,legs:'',note:'4 legs, first game at 7:15 PM',stake:1,now:.96,chance:.085,live:[],later:[['nfl_min','Minnesota to win','Tonight, 7:15 PM'],['jefferson','Justin Jefferson','50+ receiving yards, 7:15 PM','#4f2683'],['nfl_cin','Cincinnati to win','Tomorrow, 12:00 PM'],['nba_mem','Memphis to win','Tomorrow, 7:00 PM']],hit:[]}];
 const row=(l,r)=>`<li class="leg">${face(l[0],l[5]||l[3])}<span><b>${l[1]}</b><small>${l[2]}</small></span>${r}</li>`;
-$('open').insertAdjacentHTML('beforeend',O.map((o,n)=>`<article class="bet"><div class="r"><h3>${usd(o.stake)} to win ${usd(o.win)}</h3></div>
+$('open').insertAdjacentHTML('beforeend',O.map((o,n)=>`<article class="bet"><h3><a href="#open-${n}">${usd(o.stake)} to win ${usd(o.win)}</a></h3>
  <div class="legs" role="img" aria-label="${o.note}">${Array.from({length:o.k},(_,i)=>i<o.hit.length?'<i class="h"></i>':o.live[i-o.hit.length]?`<i class="l" style="--w:${o.live[i-o.hit.length][3]/o.live[i-o.hit.length][4]*100}%"></i>`:'<i></i>').join('')}</div>
  <p class="muted" style="font-size:15px;margin-bottom:6px">${o.note}</p>
  <ul>${o.live.map(l=>`<li class="leg">${face(l[0],l[5])}<span><b>${l[1]}</b><small>${l[2]}</small><div class="bar"><i style="--w:${l[3]/l[4]*100}%"></i></div></span><span class="cnt">${l[3]}<small>/${l[4]}</small></span></li>`).join('')}${o.live.length?'':o.later.slice(0,2).map(l=>row(l,'')).join('')}</ul>
- <ul hidden id="x${n}">${o.later.slice(o.live.length?0:2).map(l=>row(l,'')).join('')}${o.hit.map(l=>row(l,'<span class="disc" role="img" aria-label="hit">✓</span>')).join('')}</ul>
- <button class="more" aria-expanded="false" aria-controls="x${n}" data-t="${o.live.length?'Show the other 7 legs':'Show the other 2 legs'}">${o.live.length?'Show the other 7 legs':'Show the other 2 legs'}</button>
- ${o.now?`<div class="cash"><span>Kalshi would pay you now</span><b>${usd(o.now)}</b></div>`:''}</article>`).join(''));
-$('open').onclick=e=>{const b=e.target.closest('.more');if(!b)return;const u=$(b.getAttribute('aria-controls'));u.hidden=!u.hidden;b.setAttribute('aria-expanded',!u.hidden);b.textContent=u.hidden?b.dataset.t:'Show fewer legs'};
+ <a class="go" href="#open-${n}">See all ${o.k} legs</a>
+ ${o.live.length?`<div class="cash"><span>Kalshi would pay you now</span><b>${usd(o.now)}</b></div>`:''}</article>`).join(''));
+
 
 /* what stands out */
 const of=st=>bets.filter(b=>b.st==st),close=of('lost').filter(b=>b.k-b.hit==1).length,best=bets.reduce((a,b)=>b.back-b.stake>a.back-a.stake?b:a);
@@ -170,9 +203,55 @@ function hist(){
  const ds=[...days].reverse().filter(d=>show=='all'||d.all.some(b=>b.st==show));
  $('days').innerHTML=ds.slice(0,more).map((d,i)=>{const up=d.up.filter(b=>show=='all'||b.st==show),lo=show=='all'||show=='lost'?d.lost:[];
  const solo=!up.length;return `${solo?'':`<div class="day"><span>${dn(d.date)}</span><span>${sgn(sum([...up,...lo],b=>b.back-b.stake))}</span></div>`}
- ${up.map(b=>`<div class="win"><span><b style="font-weight:600">${b.st=='won'?'Won':'Cashed out'}</b><br><small>${usd(b.stake)} became ${usd(b.back)}. ${b.st=='won'?`All ${b.k} legs hit`:`${b.hit} of ${b.k} legs were in`}</small></span><span class="amt">${sgn(b.back-b.stake)}</span>${blocks(b)}</div>`).join('')}
- ${lo.length?`<button class="roll ${solo?'solo':''}" aria-expanded="false"><span>${solo?`<b style="font-weight:600">${dn(d.date)}</b><em>${lo.length} lost</em>`:`${lo.length} lost`}</span><span class="amt">${sgn(-sum(lo,b=>b.stake))}</span></button><ul class="lost" hidden>${[...lo].sort((a,b)=>(a.k-a.hit)-(b.k-b.hit)).map(b=>`<li>${blocks(b,'sm')}<span class="muted">${b.hit} of ${b.k} hit</span><span class="amt">${sgn(-b.stake)}</span></li>`).join('')}</ul>`:''}`}).join('')+(ds.length>more?'<button class="more" id="older">Show older days</button>':'')}
+ ${up.map(b=>`<a class="win" href="#bet-${b.id}"><span><b style="font-weight:600">${b.st=='won'?'Won':'Cashed out'}</b><br><small>${usd(b.stake)} became ${usd(b.back)}. ${b.st=='won'?`All ${b.k} legs hit`:`${b.hit} of ${b.k} legs were in`}</small></span><span class="amt">${sgn(b.back-b.stake)}</span>${blocks(b)}</a>`).join('')}
+ ${lo.length?`<button class="roll ${solo?'solo':''}" aria-expanded="false"><span>${solo?`<b style="font-weight:600">${dn(d.date)}</b><em>${lo.length} lost</em>`:`${lo.length} lost`}</span><span class="amt">${sgn(-sum(lo,b=>b.stake))}</span></button><ul class="lost" hidden>${[...lo].sort((a,b)=>(a.k-a.hit)-(b.k-b.hit)).map(b=>`<li><a href="#bet-${b.id}">${blocks(b,'sm')}<span class="muted">${b.hit} of ${b.k} hit</span><span class="amt">${sgn(-b.stake)}</span></a></li>`).join('')}</ul>`:''}`}).join('')+(ds.length>more?'<button class="more" id="older">Show older days</button>':'')}
 $('chips').onclick=e=>{const b=e.target.closest('button');if(b){show=b.dataset.k;more=6;hist()}};
 $('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='older'){more+=10;hist();return}const u=b.nextElementSibling;u.hidden=!u.hidden;b.setAttribute('aria-expanded',!u.hidden)};
 hist();
+
+/* one bet's own page. Finished sample bets draw their legs from this pool. */
+const P=[['jefferson','Justin Jefferson','receiving yards',50,'#4f2683'],['booker','Devin Booker','points',25,'#e56020'],['nba_bos','Boston'],['jokic','Nikola Jokic','rebounds',10,'#0e2240'],['nfl_kc','Kansas City'],['chase','Ja\'Marr Chase','receiving yards',60,'#fb4f14'],['tatum','Jayson Tatum','points',25,'#007a33'],['nba_okc','Oklahoma City'],['edwards','Anthony Edwards','points',25,'#236192'],['kelce','Travis Kelce','receptions',4,'#e31837'],['nfl_buf','Buffalo'],['sga','Shai Gilgeous-Alexander','points',30,'#007ac1'],['curry','Stephen Curry','threes',4,'#1d428a'],['nba_cle','Cleveland'],['allen','Josh Allen','passing yards',225,'#00338d'],['doncic','Luka Doncic','assists',8,'#552583'],['nfl_bal','Baltimore'],['lamb','CeeDee Lamb','receiving yards',60,'#003594'],['giannis','Giannis Antetokounmpo','rebounds',10,'#00471b'],['nba_mil','Milwaukee'],['burrow','Joe Burrow','passing yards',225,'#fb4f14'],['nfl_phi','Philadelphia'],['durant','Kevin Durant','points',20,'#ce1141'],['lamar','Lamar Jackson','rushing yards',40,'#241773'],['nba_sac','Sacramento'],['mahomes','Patrick Mahomes','passing yards',250,'#e31837'],['nfl_dal','Dallas'],['bane','Desmond Bane','points',15,'#0077c0'],['nba_det','Detroit'],['giddey','Josh Giddey','assists',6,'#ce1141'],['nba_ind','Indiana'],['flagg','Cooper Flagg','rebounds',6,'#0064b1'],['nba_orl','Orlando'],['randle','Julius Randle','points',15,'#236192'],['nba_mem','Memphis'],['nfl_cin','Cincinnati'],['nfl_min','Minnesota']];
+function legsOf(b){return Array.from({length:b.k},(_,i)=>{const p=P[(i+b.id*5+(b.k-b.hit==1?0:3))%P.length],ok=i>=b.k-b.hit,n=(i*7+b.id)%5;
+ if(!p[2])return{p,ok,t:p[1]+' to win',s:ok?`Won ${112+n} to ${101-n}`:`Lost ${99+n} to ${108+n}`};
+ const v=ok?Math.round(p[3]*(1.12+n*.08))+(p[3]<12?1:0):Math.min(p[3]-1,Math.round(p[3]*(.88-n*.05)));
+ return{p,ok,t:p[1],s:`${p[3]}+ ${p[2]}, finished with ${v}`,short:ok?0:p[3]-v}})}
+const li=(l,right)=>`<li class="leg">${face(l.p[0],l.p[4],l.p[1])}<span><b>${l.t}</b><small>${l.s}</small></span>${right}</li>`;
+const OK='<span class="disc" role="img" aria-label="hit">✓</span>',NO='<span class="disc x" role="img" aria-label="missed">✕</span>';
+const group=(t,rows)=>rows.length?`<h3>${t}</h3><ul>${rows.join('')}</ul>`:'';
+let worth=null;
+function drawWorth(){const s=$('worth');if(!s||!worth)return;const{v,end,a,z,open}=worth,w=s.clientWidth,h=s.clientHeight,hi=Math.max(...v),x=i=>i/(v.length-1)*(w-6),y=n=>26+(hi-n)/hi*(h-52),pk=v.indexOf(hi),last=v.length-1;
+ s.innerHTML=`<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><path d="M${v.map((n,i)=>x(i).toFixed(1)+' '+y(n).toFixed(1)).join('L')}" fill="none" stroke="var(--green-ink)" stroke-width="2" stroke-linejoin="round"/>
+ <circle cx="${x(last)}" cy="${y(v[last])}" r="5" fill="var(--${v[last]?'hit':'miss'})" stroke="var(--bg)" stroke-width="2"/>
+ ${pk<last?`<circle cx="${x(pk)}" cy="${y(hi)}" r="4" fill="var(--ink)"/>`:''}<text class="tag" x="${x(pk)}" y="${y(hi)-10}" text-anchor="${pk>last*.6?'end':'middle'}">${usd(hi)}${pk<last?' at its best':open?' now':''}</text>
+ <text x="0" y="${h-6}">${a}</text><text x="${w}" y="${h-6}" text-anchor="end">${z}</text>`}
+const smooth=(stops,n=60)=>Array.from({length:n},(_,i)=>{const f=i/(n-1)*(stops.length-1),j=Math.min(stops.length-2,Math.floor(f));const base=stops[j]+(stops[j+1]-stops[j])*(f-j);const top=stops.at(-1)==Math.max(...stops)?stops.at(-1)*.985:1/0;return i==n-1?stops.at(-1):Math.max(.02,Math.min(top,base)*(1+(i>n-9&&top<1/0?-1:1)*Math.abs(Math.sin(i*2.3)*.05+Math.sin(i*.9)*.04)))});
+function page(html,w){$('one').innerHTML='<a class="back" href="#">My Bets</a>'+html;$('list').hidden=true;$('one').hidden=false;worth=w;scrollTo(0,0);drawWorth();ro.observe($('worth'))}
+const facts=a=>`<section><h2>The bet</h2><ul class="facts">${a.map(f=>`<li><span>${f[0]}</span><b>${f[1]}</b></li>`).join('')}</ul></section>`;
+const chartBox='<section><h2>What it was worth</h2><svg id="worth" role="img" aria-label="What the bet was worth over time"></svg></section>';
+const buy=(o,win)=>{const fee=o.stake*.06;return[['Placed',o.when],['You put in',usd(o.stake)],['Would pay',usd(win)],['Price',((o.stake-fee)/win*100).toFixed(1)+'¢ a contract'],['Kalshi fee',usd(fee)]]};
+function openBet(n){const o=O[n],pc=[[84,80,97],[68,63]],q=n?[68,63,71,28]:[68,63],live=o.live.length,ev=o.chance*o.win;
+ page(`<h1 class="big">${usd(o.stake)} to win ${usd(o.win)}</h1><p class="say muted">${o.note}.</p>
+ <div class="legs full" role="img" aria-label="${o.note}">${Array.from({length:o.k},(_,i)=>i<o.hit.length?'<i class="h"></i>':o.live[i-o.hit.length]?`<i class="l" style="--w:${o.live[i-o.hit.length][3]/o.live[i-o.hit.length][4]*100}%"></i>`:'<i></i>').join('')}</div>
+ <div class="two"><div><section><h2>Legs</h2>
+ ${group('Playing now',o.live.map((l,i)=>`<li class="leg">${face(l[0],l[5])}<span><b>${l[1]}, ${l[3]} of ${l[4]}</b><small>${l[2]}</small><div class="bar"><i style="--w:${l[3]/l[4]*100}%"></i></div></span><span class="pct">${pc[0][i]}%<small class="muted">to hit</small></span></li>`))}
+ ${group('Still to come',o.later.map((l,i)=>`<li class="leg">${face(l[0],l[3])}<span><b>${l[1]}</b><small>${l[2]}</small></span><span class="pct">${q[i]}%<small class="muted">to hit</small></span></li>`))}
+ ${group('Already in',o.hit.map(l=>row(l,OK)))}</section></div>
+ <div><section class="first"><h2>Cash out or hold</h2><div class="pair"><div><b>${usd(o.now)}</b><p>Kalshi would pay you now</p></div><div><b>${usd(ev)}</b><p>Fair value: ${(o.chance*100).toFixed(n?1:0)}% chance of ${usd(o.win)}</p></div></div>
+ <p class="verdict">${n?`Kalshi's offer is less than the bet is worth.`:`Kalshi's offer is about fair. Cashing out locks in ${sgn(o.now-o.stake)}.`}</p><a class="kal" href="https://kalshi.com">Open on Kalshi</a></section>
+ ${chartBox.replace('it was worth','it has been worth')}${facts(buy({stake:o.stake,when:n?'Today, 1:20 PM':'Today, 11:42 AM'},o.win))}</div></div>`,
+ {v:smooth(n?[1,.98,1.02,.96]:[1,.8,1.4,2.6,2.2,4.1,3.6,5.2,6.8]),a:n?'1:20 PM':'11:42 AM',z:'Now',open:true})}
+function doneBet(b){const L=legsOf(b),miss=L.filter(l=>!l.ok),hit=L.filter(l=>l.ok),win=b.st=='won'?b.back:b.stake*(9+b.k*1.9),pl=b.back-b.stake,peak=b.st=='lost'?b.stake*(1+b.hit*.7):0;
+ const title=b.st=='lost'?`Lost ${usd(b.stake)}`:b.st=='won'?`Won ${usd(pl)}`:`Cashed out ${sgn(pl)}`;
+ const one=miss.length==1?`${miss[0].t.replace(' to win','')} was the only leg that missed${miss[0].short?`, ${miss[0].short} short`:''}.`:`${miss.length} legs missed.`;
+ const say=b.st=='lost'?`${b.hit} of ${b.k} legs hit. ${one}`:b.st=='won'?`All ${b.k} legs hit. ${usd(b.stake)} became ${usd(b.back)}.`:`You took ${usd(b.back)} with ${b.hit} of ${b.k} legs in.`;
+ page(`<h1 class="big">${title}</h1><p class="say muted">${say}</p>${blocks(b,'full')}
+ ${b.st=='cash'?`<p class="verdict" style="max-width:760px">Held to the end, this bet would have lost. Cashing out kept ${usd(b.back)}.</p>`:''}
+ <div class="two"><div><section><h2>Legs</h2>${group(b.st=='cash'?'After you cashed out':'Missed',miss.map(l=>li(l,NO)))}${group(b.st=='cash'?'In when you cashed out':'Hit',hit.map(l=>li(l,OK)))}</section></div>
+ <div>${chartBox}${facts([...buy({stake:b.stake,when:md(b.date)+', 12:08 PM'},win),['You got back',usd(b.back)],['Result',sgn(pl)]])}</div></div>`,
+ {v:smooth(b.st=='lost'?[b.stake,b.stake*1.3,peak*.5,peak*.4,peak*.8,peak,peak*.7,0]:[b.stake,b.stake*.9,b.stake+pl*.3,b.stake+pl*.25,b.stake+pl*.6,b.back]),a:'12:08 PM',z:b.st=='cash'?'9:26 PM':'11:14 PM'})}
+let at=0;
+function route(){const m=location.hash.match(/^#(open|bet)-(\d+|lost|cash|won)$/);if(!m){$('one').hidden=true;$('list').hidden=false;worth=null;draw();scrollTo(0,at);return}
+ if(!$('list').hidden)at=scrollY;
+ if(m[1]=='open')openBet(+m[2]);else doneBet(/\d/.test(m[2])?bets[m[2]]:[...bets].filter(b=>b.st==m[2]).sort((a,b)=>b.date-a.date||(a.k-a.hit)-(b.k-b.hit))[0])}
+addEventListener('hashchange',route);route();
 }</script></body></html>
