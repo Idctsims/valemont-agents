@@ -130,7 +130,7 @@ export function MyBetsView({ page }: { page: MyBetsPage }) {
                 <p data-testid="my-bets-pl" className={`font-display text-4xl ${plColour(t.pl)}`}>{signedMoney(t.pl)}</p>
                 <p className="mt-1 text-sm text-text-muted">after {money(t.fees)} in fees</p>
                 <p className="mt-2 text-sm text-text">
-                  Staked {money(t.staked)} · Got back {money(t.back)} · {t.n} finished, {t.won} won
+                  Staked {money(t.staked)} · Got back {money(t.back)} · {t.n} finished, {t.won} made money
                 </p>
               </>
             )}

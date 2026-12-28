@@ -130,6 +130,9 @@ def work_out(fills: Sequence[Fill], settlement: Settlement | None, position: Pos
         # Archived without a settlement row: Kalshi's own realised profit is all there is.
         status, closed_at, at_risk = "settled", position.at, ZERO
         got_back = bought_cost + position.realised
+    elif position is not None and position.settled and not ordered:
+        status, closed_at = "settled", position.at
+        explained, check = False, "Kalshi no longer lists its trades"
     elif held > 0 or not ordered:
         status, closed_at = "open", None
     else:

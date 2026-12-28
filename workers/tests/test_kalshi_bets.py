@@ -120,6 +120,11 @@ class TheCheck(unittest.TestCase):
         self.assertEqual((b.status, b.profit, b.got_back, b.closed_at, b.check),
                          ("settled", D("5.83"), D(10), END, None))
 
+    def test_an_old_bet_with_no_trades_left_is_over_not_open(self) -> None:
+        b = work_out([], None, held("0", "0.17", "6.00", settled=True))
+        self.assertEqual((b.status, b.profit, b.closed_at, b.at_risk), ("settled", None, END, 0))
+        self.assertIn("trades", b.check or "")
+
     def test_nothing_at_all_is_an_error(self) -> None:
         with self.assertRaises(ValueError):
             work_out([], None, None)

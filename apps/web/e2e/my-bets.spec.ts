@@ -43,7 +43,7 @@ test.describe("owner", () => {
   test("the tab, the totals and what isn't counted", async () => {
     await expect(page.getByTestId("betting-tab-mybets")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("my-bets-pl")).toHaveText("+$16.10");
-    await expect(page.getByTestId("my-bets-total")).toContainText("Staked $27.10 · Got back $43.20 · 3 finished, 1 won");
+    await expect(page.getByTestId("my-bets-total")).toContainText("Staked $27.10 · Got back $43.20 · 3 finished, 1 made money");
     await expect(page.getByTestId("my-bets-checks")).toHaveText("1 bet doesn't match Kalshi's own figures. It isn't in the total.");
     for (const p of ["month", "all"]) {
       await page.getByTestId(`my-bets-period-${p}`).click();

@@ -110,8 +110,10 @@ const since = (at: string, now: number) => (now - Date.parse(at) < 90_000 ? "jus
 
 export function stateLine(s: AccountState, now: string): { text: string; bad: boolean } {
   const t = Date.parse(now);
-  if (s.s === "not_connected") return { text: "Kalshi isn't connected yet.", bad: false };
   const read = s.at ? `What's below was read ${since(s.at, t)}.` : "Nothing has been read yet.";
+  if (s.s === "not_connected") {
+    return s.at ? { text: `Kalshi is no longer connected. ${read}`, bad: true } : { text: "Kalshi isn't connected yet.", bad: false };
+  }
   if (s.s === "refused") return { text: `Kalshi refused the key. ${read}`, bad: true };
   if (s.s === "failed" || !s.at) return { text: `The last read of Kalshi failed. ${read}`, bad: true };
   if (t - Date.parse(s.at) > STALE_MS) {

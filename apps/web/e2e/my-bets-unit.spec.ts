@@ -79,6 +79,7 @@ test("a day reads as itself, whatever the server's zone", () => {
 test("the connection, in one sentence each", () => {
   const now = "2026-12-28T20:00:00Z", at = "2026-12-28T19:57:00Z";
   expect(stateLine({ s: "not_connected" }, now)).toEqual({ text: "Kalshi isn't connected yet.", bad: false });
+  expect(stateLine({ s: "not_connected", at }, now)).toEqual({ text: "Kalshi is no longer connected. What's below was read 3m ago.", bad: true });
   expect(stateLine({ s: "connected", at }, now)).toEqual({ text: "Kalshi, read 3m ago", bad: false });
   expect(stateLine({ s: "connected", at: now }, now).text).toBe("Kalshi, read just now");
   expect(stateLine({ s: "connected", at: "2026-12-28T17:00:00Z" }, now)).toEqual({ text: "Kalshi hasn't been read for 3h. What's below may be out of date.", bad: true });
