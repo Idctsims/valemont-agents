@@ -1,0 +1,118 @@
+{
+ "exported_at": "2026-12-28T19:49:30.312328+00:00",
+ "files": {
+  "kalshi_candles": {
+   "bytes": 1047514,
+   "columns": [
+    "id",
+    "market_id",
+    "period_minutes",
+    "end_period_ts",
+    "yes_bid_open",
+    "yes_bid_high",
+    "yes_bid_low",
+    "yes_bid_close",
+    "yes_ask_open",
+    "yes_ask_high",
+    "yes_ask_low",
+    "yes_ask_close",
+    "trade_open",
+    "trade_high",
+    "trade_low",
+    "trade_close",
+    "volume",
+    "open_interest",
+    "source",
+    "captured_at"
+   ],
+   "file": "kalshi_candles.csv.gz",
+   "md5": "8114fd642533542ccb8ddf14de4d33ca",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "2026/postgres-weeks-01-05/kalshi_candles.csv.gz",
+    "size": 1047514
+   },
+   "order_by": "t.id",
+   "rows": 110963,
+   "sha256": "2556446ee011419c432aede243a2ac0bc85b10a5dd9da56c273be6052595b861"
+  },
+  "kalshi_markets": {
+   "bytes": 283678,
+   "columns": [
+    "id",
+    "ticker",
+    "event_ticker",
+    "series_ticker",
+    "sport",
+    "game_id",
+    "kickoff",
+    "kickoff_source",
+    "floor_strike",
+    "title",
+    "captured_at"
+   ],
+   "file": "kalshi_markets.csv.gz",
+   "md5": "642abc5c3c0199490b2acf0c2edc498e",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "2026/postgres-weeks-01-05/kalshi_markets.csv.gz",
+    "size": 283678
+   },
+   "order_by": "t.id",
+   "rows": 13710,
+   "sha256": "b7512b5d83bc3aced5dc4eebfe9cb759ffbec24b9b9e956ce0ee640c404f7b15"
+  },
+  "kalshi_settlements": {
+   "bytes": 212074,
+   "columns": [
+    "id",
+    "market_id",
+    "result",
+    "settlement_value",
+    "settlement_ts",
+    "captured_at"
+   ],
+   "file": "kalshi_settlements.csv.gz",
+   "md5": "b23381e1fdd9a7b382bd07c3d58a768f",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "2026/postgres-weeks-01-05/kalshi_settlements.csv.gz",
+    "size": 212074
+   },
+   "order_by": "t.id",
+   "rows": 13710,
+   "sha256": "b9d5dde2684a397a325e12890e15b94ebe4ce7734f412b72761e9f23cacd61e0"
+  },
+  "kalshi_trades": {
+   "bytes": 2173620,
+   "columns": [
+    "id",
+    "market_id",
+    "trade_id",
+    "created_time",
+    "yes_price",
+    "count",
+    "taker_side",
+    "source",
+    "captured_at"
+   ],
+   "file": "kalshi_trades.csv.gz",
+   "md5": "5b0d42841e724748da0594fa20a30260",
+   "object": {
+    "bucket": "nfl-props-archive",
+    "etag_is_md5": true,
+    "key": "2026/postgres-weeks-01-05/kalshi_trades.csv.gz",
+    "size": 2173620
+   },
+   "order_by": "t.id",
+   "rows": 64306,
+   "sha256": "e5a7f1ad5448d36f563741eb4c787a0ccf049b3528a9d95e436a29bbc921178a"
+  }
+ },
+ "md5_rule": "md5(string_agg(concat_ws(E'\\x1f', coalesce(col::text, '\\N'), ...), E'\\n' ORDER BY id)), TimeZone UTC, DateStyle ISO, extra_float_digits 1",
+ "role": "valemont_readonly",
+ "what": "NFL props archive, weeks 1-5 (weeks 1-4 settlements only)"
+}

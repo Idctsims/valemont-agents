@@ -143,7 +143,7 @@ No migration is needed: nothing about this lives in Postgres.
    write): the job continues only if HEAD's size equals the local bytes and
    HEAD's ETag equals the local MD5. It then writes the missing line marked
    `"recovered": true`. Anything else refuses.
-6. Week range 6–18 only. Week 5 stays in Postgres. Weeks 1–4 are settlement-only
+6. Week range 6–18 only. Weeks 1–5 were in Postgres until the export of §11. Weeks 1–4 are settlement-only
    and already in Postgres.
 7. No Postgres write in this mode.
 
@@ -167,8 +167,9 @@ Each HEAD is a few hundred bytes. The upload is ingress.
 
 ## 8. How the January 2027 runner reads both
 
-- **Weeks 1–4 settlements, week 5 everything:** Postgres, as now (db/011,
-  db/014 tables), through the ledger's read path.
+- **Weeks 1–4 settlements, week 5 everything:** the four CSV files of §11,
+  each checked against its sha256 in `postgres_weeks_01_05.json` before parsing.
+  (Until db/109 they were the db/011 and db/014 tables.)
 - **Weeks 6–18:** for each week, the highest revision in the committed
   manifest. Download each of its four objects **once** (estimated 40–65 MB of
   Storage egress for 13 weeks, a one-off). Compute sha256 and refuse to read a
@@ -222,3 +223,33 @@ earliest date at 2027-01-20, on the basis that stat props settle within
 settlements could run to ~2027-01-25, after the runner's earliest date. The
 frozen text is not edited here. The week-18 archive run, plus a revision
 2 if any market is still unsettled, is what shows whether this matters.
+
+## 11. Weeks 1–5 leave Postgres (owner, 2026-11-20; exported 2026-12-28)
+
+The owner approved it on 2026-11-20: Storage, every object hash-checked
+against the source rows, then a deliberate drop. No guard is weakened.
+
+- **The export:** `scripts.props_archive_pg_export`, run once, 19:49:30 UTC on
+  2026-12-28, as `valemont_readonly`. The four tables whole, every column
+  (`id` included, so `market_id` still joins), as gzipped CSV, NULL as `\N`,
+  rows by `id`.
+- **Where:** `nfl-props-archive/2026/postgres-weeks-01-05/`, with a local copy
+  in `research_data/props_pg/` (gitignored).
+- **Checked:** each file's row count and md5, rebuilt from the file, equal the
+  database's; each object's size and ETag equal the file's. The manifest is
+  `docs/props_archive/postgres_weeks_01_05.json`.
+
+| Table | Rows | Bytes (gz) |
+|---|---|---|
+| `kalshi_markets` | 13,710 | 283,678 |
+| `kalshi_settlements` | 13,710 | 212,074 |
+| `kalshi_candles` | 110,963 | 1,047,514 |
+| `kalshi_trades` | 64,306 | 2,173,620 |
+
+- **The drop:** `db/109` recomputes every count and md5 and refuses on any
+  difference, then drops the four tables and their two pregame trigger
+  functions.
+- **The January runner** needs one parser for the CSV files beside the JSONL
+  one. The CSV carries columns the JSONL does not (`id`, `market_id`, `source`,
+  `captured_at`, open/high/low); it ignores them.
+- The store-only rule is unchanged: nothing reads either store before the run.

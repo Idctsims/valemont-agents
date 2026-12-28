@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import random
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -43,8 +45,9 @@ class KeepCandles(unittest.TestCase):
 
 
 class Scope(unittest.TestCase):
-    def test_prices_only_for_the_evaluation_weeks(self) -> None:
-        self.assertEqual([w for w in range(1, 19) if a.stores_prices(w)], list(range(5, 19)))
+    def test_storage_is_the_only_destination(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            a.main(["--week", "13"])
 
     def test_weeks_outside_the_season_are_refused(self) -> None:
         for week in (0, 19):

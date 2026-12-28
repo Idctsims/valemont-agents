@@ -26,7 +26,7 @@ LEDGER = (
 )
 APPEND_ONLY = LEDGER + (
     "model_versions", "preregistrations", "migration_log",
-    "kalshi_markets", "kalshi_candles", "kalshi_trades", "kalshi_settlements", "ai_usage",
+    "ai_usage",
 )
 
 
