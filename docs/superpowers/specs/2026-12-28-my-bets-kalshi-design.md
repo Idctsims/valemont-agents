@@ -127,6 +127,9 @@ trade against what is held closes that holding first, at that side's price; the
 rest opens a new one. If the event does not net, the total is the same, since a
 YES and a NO together pay $1.
 
+**Corrected 2026-12-28, on the first real read:** a settlement's counts include
+sold contracts, and its payout covers only what was still held.
+
 **Check (G4):** contracts, fees and realised profit are compared with Kalshi's
 positions and settlements. A difference over 1 cent marks the bet and is counted
 in the job's note. A scalar or postponed market counts at what Kalshi paid.

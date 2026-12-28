@@ -135,9 +135,10 @@ def market(ticker: str, words: str, event: str = "E", **extra: Any) -> dict:
 class JobCase(unittest.TestCase):
     def setUp(self) -> None:
         self.store = Store()
-        aj._scopes_ok_on = None
+        aj._scopes_ok_on, aj._worked_out = None, False
         for name, fn in (("my_bets_state", lambda **_: self.store.state), ("my_bets_status", self.store.status),
                          ("my_bets_save", self.store.save), ("my_bets_undescribed", self.store.undescribed),
+                         ("my_bets_settled", lambda **_: set(self.store.settlements)),
                          ("my_bets_describe", self.store.describe)):
             p = mock.patch.object(ledger, name, fn)
             p.start()
@@ -161,6 +162,15 @@ class Reading(JobCase):
         self.assertEqual(set(self.store.fills), {"a", "b"})       # the same trade from both places, once
         self.assertEqual({t: b["profit"] for t, b in self.store.bets.items()}, {"T": D("5.83"), "OLD": D("5.83")})
         self.assertEqual(self.store.state.fills_from, NOW)
+
+    def test_a_new_process_works_settled_bets_out_again_once(self) -> None:
+        self.run_job(FakeReader(fills=[fill("a")], settlements=[settled()]))
+        self.store.bets["T"] = {**self.store.bets["T"], "profit": D("-99")}
+        self.run_job(FakeReader())
+        self.assertEqual(self.store.bets["T"]["profit"], D("-99"))
+        aj._worked_out = False
+        self.assertIn("bets changed=1", self.run_job(FakeReader()))
+        self.assertEqual(self.store.bets["T"]["profit"], D("5.83"))
 
     def test_the_next_read_starts_before_the_last_one_ended(self) -> None:
         self.run_job(FakeReader())

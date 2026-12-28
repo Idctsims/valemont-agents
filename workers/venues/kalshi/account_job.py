@@ -40,6 +40,8 @@ MAX_WORD_CALLS: Final = 120
 MICRO: Final = Decimal("0.000001")
 
 _scopes_ok_on: date | None = None
+#: Settled bets are worked out again once per process, so a corrected rule reaches them.
+_worked_out = False
 
 
 class _Public(Protocol):
@@ -200,7 +202,7 @@ def _read(reader: AccountReader, state: ledger.MyBetsState, now: datetime
 
 
 def account_job(*, reader: AccountReader | None = None, client: _Public | None = None, now: datetime | None = None) -> str:
-    global _scopes_ok_on
+    global _scopes_ok_on, _worked_out
     now = now or datetime.now(UTC)
     try:
         reader = reader or AccountReader.from_env()
@@ -217,11 +219,12 @@ def account_job(*, reader: AccountReader | None = None, client: _Public | None =
         raise
 
     checks = 0
+    again = set() if _worked_out else ledger.my_bets_settled()
 
     def work(touched: set[str], load: Any) -> Sequence[Mapping[str, Any]]:
         nonlocal checks
         held = {t for t, p in positions.items() if not p.settled and p.contracts != 0}
-        tickers = touched | held
+        tickers = touched | held | again
         by, paid = load(tickers)
         rows = []
         for t in sorted(tickers):
@@ -236,6 +239,7 @@ def account_job(*, reader: AccountReader | None = None, client: _Public | None =
         return rows
 
     new_fills, new_settlements, changed = ledger.my_bets_save(fills, settlements, now, work)
+    _worked_out = True
     named, unnamed = _name_new(client or KalshiClient())
     return (f"trades={new_fills} new, settled={new_settlements} new, bets changed={changed}, check={checks}, "
             f"named={named}, unnamed={unnamed}")
