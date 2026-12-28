@@ -34,7 +34,9 @@ from typing import Any, Iterator
 from venues.kalshi.client import KalshiClient, KalshiError, ts
 
 TICKER_RE = re.compile(
-    r"^(?P<series>[A-Z0-9]+)-(?P<yy>\d{2})(?P<mon>[A-Z]{3})(?P<dd>\d{2})(?P<hhmm>\d{4})?(?P<rest>[A-Z0-9]+)$")
+    r"^(?P<series>[A-Z0-9]+)-(?P<yy>\d{2})(?P<mon>[A-Z]{3})(?P<dd>\d{2})(?P<hhmm>\d{4})?(?P<rest>[A-Z0-9]+(?:-[A-Z0-9]+)*)$")
+#: A market's code: 1-12 characters; a team's may carry a hyphen (MI-D, Michigan-Dearborn).
+CODE_RE = re.compile(r"(?=.{1,12}$)[A-Z0-9]+(?:-[A-Z0-9]+)*")
 MONTHS = {m: i for i, m in enumerate(
     ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"), start=1)}
 #: Market codes that are not a side: soccer's draw.
@@ -201,7 +203,7 @@ def parse_events_page(series: str, body: Any) -> Page:
             if not mt.startswith(ticker + "-"):
                 raise KalshiShapeError(series, f"{q}.ticker", f"{mt[:60]!r} is not under {ticker}")
             code = mt[len(ticker) + 1:]
-            if not re.fullmatch(r"[A-Z0-9]{1,12}", code):
+            if not CODE_RE.fullmatch(code):
                 raise KalshiShapeError(series, f"{q}.ticker", f"unexpected code {code[:20]!r}")
             name = req(mk, "yes_sub_title", str, series, q)
             if code not in NOT_A_SIDE:
