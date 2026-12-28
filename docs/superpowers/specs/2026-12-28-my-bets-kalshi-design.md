@@ -1,6 +1,6 @@
 # My Bets, with Kalshi connected: design
 
-Status: **draft for the owner's approval** (2026-12-28). Nothing is built.
+Status: **approved by the owner, 2026-12-28.**
 This is step 1 of 3. Steps 2 (screenshots) and 3 (live tracker) each get their
 own short design; §9 says what step 1 leaves ready for them.
 
