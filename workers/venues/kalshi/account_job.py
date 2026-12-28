@@ -34,9 +34,14 @@ OWNER_TZ: Final = ZoneInfo("America/Chicago")
 #: Each read starts this far before the last one, so nothing late is missed.
 FILLS_OVERLAP: Final = timedelta(hours=1)
 SETTLEMENTS_OVERLAP: Final = timedelta(days=1)
-#: New markets named per run, and roughly the public calls spent on it.
-WORDS_PER_RUN: Final = 60
-MAX_WORD_CALLS: Final = 120
+#: Kalshi's public data answers for this many markets in one call.
+BATCH: Final = 100
+#: Per run: bets named, legs looked up, games named; and the calls spent on markets it left out.
+WORDS_PER_RUN: Final = 500
+LEGS_PER_RUN: Final = 1000
+GAMES_PER_RUN: Final = 30
+MAX_WORD_CALLS: Final = 40
+RESULTS: Final = ("yes", "no", "scalar")
 MICRO: Final = Decimal("0.000001")
 
 _scopes_ok_on: date | None = None
@@ -114,11 +119,11 @@ def _row(ticker: str, b: Bet) -> dict[str, Any]:
 # ------------------------------------------------------------------ what a market is
 
 class _Words:
-    """Names for markets, from Kalshi's public data. Each event is asked once a run."""
+    """What markets are, from Kalshi's public data: in batches, then one by one for
+    any the batch leaves out (settled long ago, or gone)."""
 
     def __init__(self, client: _Public) -> None:
         self.client, self.calls = client, 0
-        self.events: dict[str, str | None] = {}
 
     def _ask(self, path: str, key: str) -> Mapping[str, Any] | None:
         self.calls += 1
@@ -131,50 +136,94 @@ class _Words:
             raise KalshiError(f"{path}: no {key}")
         return got
 
-    def market(self, ticker: str) -> Mapping[str, Any] | None:
-        return self._ask(f"/markets/{ticker}", "market") or self._ask(f"/historical/markets/{ticker}", "market")
+    def _batch(self, path: str, tickers: Sequence[str]) -> dict[str, Mapping[str, Any]]:
+        body = self.client.get(path, tickers=",".join(tickers), limit=1000)
+        got = body.get("markets") if isinstance(body, dict) else None
+        if not isinstance(got, list):
+            raise KalshiError(f"{path}: no markets")
+        want = set(tickers)
+        return {m["ticker"]: m for m in got if isinstance(m, dict) and m.get("ticker") in want}
 
-    def game(self, event: str | None) -> str | None:
-        if not event:
-            return None
-        if event not in self.events:
-            self.events[event] = _short((self._ask(f"/events/{event}", "event") or {}).get("title"))
-        return self.events[event]
+    def markets(self, tickers: Sequence[str]) -> dict[str, Mapping[str, Any] | None]:
+        """Up to BATCH tickers. None: Kalshi has no such market. Left out: not asked this run."""
+        found: dict[str, Mapping[str, Any] | None] = dict(self._batch("/markets", tickers))
+        old = [t for t in tickers if t not in found]
+        if old:
+            found |= self._batch("/historical/markets", old)
+        for t in old:
+            if t not in found and self.calls < MAX_WORD_CALLS:
+                found[t] = self._ask(f"/markets/{t}", "market") or self._ask(f"/historical/markets/{t}", "market")
+        return found
 
-    def describe(self, ticker: str) -> dict[str, Any]:
-        m = self.market(ticker) or {}
-        event = m.get("event_ticker") or None
-        combo = bool(m.get("mve_collection_ticker") or m.get("mve_selected_legs"))
-        legs: list[dict[str, Any]] = []
-        for leg in (m.get("mve_selected_legs") or []) if combo else []:
-            lm = self.market(leg["market_ticker"]) or {}
-            legs.append({"m": leg["market_ticker"], "e": leg.get("event_ticker"), "s": leg.get("side"),
-                         "t": _short(lm.get("yes_sub_title") or lm.get("title")), "g": self.game(leg.get("event_ticker"))})
-        misses = m.get("allowed_leg_misses")
-        return {"ticker": ticker, "event": event, "combo": combo, "legs": legs,
-                "title": None if combo else (self.game(event) or _short(m.get("title"))),
-                "yes_label": None if combo else _short(m.get("yes_sub_title")),
-                "no_label": None if combo else _short(m.get("no_sub_title")),
-                "misses": misses if combo and isinstance(misses, int) else None}
+    def game(self, event: str) -> str | None:
+        return _short((self._ask(f"/events/{event}", "event") or {}).get("title"))
+
+
+def _describe(ticker: str, m: Mapping[str, Any]) -> dict[str, Any]:
+    combo = bool(m.get("mve_collection_ticker") or m.get("mve_selected_legs"))
+    misses = m.get("allowed_leg_misses")
+    return {"ticker": ticker, "event": m.get("event_ticker") or None, "combo": combo,
+            "legs": [{"m": leg["market_ticker"], "e": leg.get("event_ticker"), "s": leg.get("side")}
+                     for leg in (m.get("mve_selected_legs") or [])] if combo else [],
+            "title": None if combo else _short(m.get("title")),
+            "yes_label": None if combo else _short(m.get("yes_sub_title")),
+            "no_label": None if combo else _short(m.get("no_sub_title")),
+            "misses": misses if combo and isinstance(misses, int) else None}
+
+
+def _leg(ticker: str, m: Mapping[str, Any]) -> dict[str, Any]:
+    """A result counts only once Kalshi has paid on it: before that it can still be disputed."""
+    over = m.get("result") in RESULTS and m.get("status") in ("finalized", "settled")
+    at = m.get("settlement_ts")
+    return {"ticker": ticker, "event": m.get("event_ticker") or None,
+            # The full title: the short label drops the stat ("Sam Carter: 4+") and the period.
+            "title": _short(m.get("title") or m.get("yes_sub_title")), "result": m["result"] if over else None,
+            "final": (_short(m.get("expiration_value")) or "")[:300] or None if over else None,
+            "at": _when(m, "settlement_ts", "market") if over and isinstance(at, str) and at else None}
 
 
 def _short(s: Any) -> str | None:
     return s.strip()[:500] or None if isinstance(s, str) else None
 
 
-def _name_new(client: _Public) -> tuple[int, int]:
-    """(named, left for next time). Never fails the read: the bet shows by its ticker meanwhile."""
-    todo = ledger.my_bets_undescribed(WORDS_PER_RUN)
-    words, named = _Words(client), 0
-    for ticker in todo:
-        if words.calls >= MAX_WORD_CALLS:
-            break
+def _name_new(words: _Words) -> tuple[int, int]:
+    """(bets named, left for next time)."""
+    todo, named = ledger.my_bets_undescribed(WORDS_PER_RUN), 0
+    for i in range(0, len(todo), BATCH):
         try:
-            ledger.my_bets_describe(words.describe(ticker))
-            named += 1
+            for ticker, m in words.markets(todo[i:i + BATCH]).items():
+                ledger.my_bets_describe(_describe(ticker, m or {}))
+                named += 1
         except (KalshiError, KeyError, TypeError) as exc:
-            log.warning("my bets: could not name a market yet: %s", type(exc).__name__)
+            log.warning("my bets: could not name some markets yet: %s", type(exc).__name__)
     return named, len(todo) - named
+
+
+def _legs(words: _Words) -> tuple[int, int]:
+    """(legs looked up, of them settled): each leg's words and, once over, its result."""
+    todo, seen, over = ledger.my_bet_legs_due(LEGS_PER_RUN), 0, 0
+    for i in range(0, len(todo), BATCH):
+        try:
+            rows = [_leg(t, m or {}) for t, m in words.markets(todo[i:i + BATCH]).items()]
+            ledger.my_bet_legs_save(rows)
+            seen += len(rows)
+            over += sum(r["result"] is not None for r in rows)
+        except (AccountError, KalshiError, TypeError) as exc:
+            log.warning("my bets: could not look some legs up yet: %s", type(exc).__name__)
+    return seen, over
+
+
+def _games(words: _Words) -> int:
+    """Names for the games this app does not follow itself."""
+    named = 0
+    for event in ledger.my_bet_games_due(GAMES_PER_RUN):
+        try:
+            ledger.my_bet_game_save(event, words.game(event) or "")
+            named += 1
+        except KalshiError as exc:
+            log.warning("my bets: could not name a game yet: %s", type(exc).__name__)
+            break
+    return named
 
 
 # ------------------------------------------------------------------ the job
@@ -240,6 +289,9 @@ def account_job(*, reader: AccountReader | None = None, client: _Public | None =
 
     new_fills, new_settlements, changed = ledger.my_bets_save(fills, settlements, now, work)
     _worked_out = True
-    named, unnamed = _name_new(client or KalshiClient())
+    words = _Words(client or KalshiClient())       # none of this fails the read: a bet shows by its ticker meanwhile
+    named, unnamed = _name_new(words)
+    legs, over = _legs(words)
+    games = _games(words)
     return (f"trades={new_fills} new, settled={new_settlements} new, bets changed={changed}, check={checks}, "
-            f"named={named}, unnamed={unnamed}")
+            f"named={named}, unnamed={unnamed}, legs={legs} ({over} settled), games={games}")

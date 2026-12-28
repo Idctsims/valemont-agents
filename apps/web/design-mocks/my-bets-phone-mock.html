@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>My Bets on the phone</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* My Bets on the phone (mock): my-bets-mock.html at phone size, live in each frame. Made-up figures. */
+:root{color-scheme:light dark}*{box-sizing:border-box}
+body{margin:0;background:light-dark(#dedfd8,#050705);color:light-dark(#191a17,#eef0e8);font:16px/1.4 Geist,system-ui,sans-serif}
+main{display:flex;flex-wrap:wrap;gap:40px;justify-content:center;padding:36px 20px}
+figure{margin:0}figcaption{text-align:center;font-weight:600;margin-bottom:14px}
+iframe{display:block;width:390px;height:800px;border:10px solid #191a17;border-radius:44px;box-sizing:content-box;background:#f4f3ef}
+</style></head><body><main>
+<figure><figcaption>My Bets</figcaption><iframe src="my-bets-mock.html" title="My Bets"></iframe></figure>
+<figure><figcaption>Tapping an open bet</figcaption><iframe src="my-bets-mock.html#open-0" title="An open bet"></iframe></figure>
+<figure><figcaption>Tapping a lost bet</figcaption><iframe src="my-bets-mock.html#bet-lost" title="A lost bet"></iframe></figure>
+<figure><figcaption>Tapping a cash-out</figcaption><iframe src="my-bets-mock.html#bet-cash" title="A cashed-out bet"></iframe></figure>
+</main></body></html>

@@ -53,7 +53,7 @@ const SPORT_ICONS: Record<string, Icon> = {
 };
 
 /** The leg's face: the player's photo ringed in his team's colour, else the two teams' logos, else the sport. */
-function Face({ leg, game, img, sport }: { leg: ParlayLeg; game?: ParlayGame; img?: string; sport?: string }) {
+export function Face({ leg, game, img, sport }: { leg: ParlayLeg; game?: ParlayGame; img?: string; sport?: string }) {
   const color = leg.sd ? game?.[leg.sd]?.color : undefined;
   if (leg.kind === "prop" && leg.who) {
     return (

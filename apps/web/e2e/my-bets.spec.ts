@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { addTestMyBets, hasOwner, signIn, useE2eMarker } from "./support/owner";
 
-// My Bets (db/110; docs/superpowers/specs/2026-12-28-my-bets-kalshi-design.md).
+// My Bets (db/110, db/111; design-mocks/my-bets-mock.html).
 // The marked session sees five E2E- test bets and no real one; the figures below
 // are those bets'. It never touches Kalshi and writes only test rows.
 //
@@ -40,33 +40,43 @@ test.describe("owner", () => {
 
   const bet = (k: string) => page.locator(`[data-testid="my-bet"][data-bet="${k}"]`);
 
-  test("the tab, the totals and what isn't counted", async () => {
+  test("the tab, the total and what isn't counted", async () => {
     await expect(page.getByTestId("betting-tab-mybets")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByTestId("my-bets-pl")).toHaveText("+$16.10");
-    await expect(page.getByTestId("my-bets-total")).toContainText("Staked $27.10 · Got back $43.20 · 3 finished, 1 made money");
-    await expect(page.getByTestId("my-bets-checks")).toHaveText("1 bet doesn't match Kalshi's own figures. It isn't in the total.");
-    for (const p of ["month", "all"]) {
+    for (const p of ["week", "month", "all"]) {
       await page.getByTestId(`my-bets-period-${p}`).click();
       await expect(page.getByTestId("my-bets-total")).toHaveAttribute("data-period", p);
       await expect(page.getByTestId("my-bets-pl")).toHaveText("+$16.10");
     }
+    await expect(page.getByTestId("my-bets-flow")).toHaveText("You put in $27.10 on 3 bets and got $43.20 back.");
+    await expect(page.getByTestId("my-bets-checks")).toHaveText("1 bet doesn't match Kalshi's own figures. It isn't in the total.");
   });
 
-  test("an open combo opens to its legs", async () => {
-    await expect(bet("E2E-COMBO")).toContainText("$10.00 → $84.50");
-    await bet("E2E-COMBO").locator("summary").click();
-    const d = bet("E2E-COMBO").getByTestId("my-bet-details");
-    await expect(d).toContainText("Every leg must hit");
-    await expect(d.getByRole("listitem")).toHaveCount(3);
-    await expect(d.getByRole("listitem").nth(1)).toContainText("NoTest Chiefs win");
-  });
-
-  test("a sold bet, an unknown rule and a bet to check", async () => {
+  test("a sold bet, and the history's filters", async () => {
     await expect(bet("E2E-SOLD").getByTestId("my-bet-pl")).toHaveText("−$3.00");
-    await bet("E2E-COMBO-UNKNOWN").locator("summary").click();
-    await expect(bet("E2E-COMBO-UNKNOWN")).toContainText("Legs needed to win: unknown");
-    await expect(bet("E2E-UNEXPLAINED").getByTestId("my-bet-check")).toBeVisible();
-    await expect(bet("E2E-UNEXPLAINED").getByTestId("my-bet-pl")).toHaveText("Not counted");
+    await page.getByTestId("my-bets-show-won").click();
+    await expect(page).toHaveURL(/show=won/);
+    await expect(bet("E2E-SOLD")).toHaveCount(0);
+    await expect(bet("E2E-WON").getByTestId("my-bet-pl")).toHaveText("+$21.20");
+    await page.getByTestId("my-bets-show-all").click();
+    await expect(bet("E2E-SOLD")).toBeVisible();
+  });
+
+  test("an open combo opens to its own page, and back", async () => {
+    await expect(bet("E2E-COMBO")).toContainText("$10.00 to win $84.50");
+    await bet("E2E-COMBO").getByTestId("my-bet-open").click();
+    await expect(page.getByTestId("bet-title")).toHaveText("$10.00 to win $84.50");
+    await expect(page.getByTestId("bet-leg")).toHaveCount(3);
+    await expect(page.locator('[data-testid="bet-leg"][data-state="miss"]')).toHaveCount(1);
+    await expect(page.getByTestId("bet-facts")).toContainText("Every leg");
+    await page.getByTestId("bet-back").click();
+    await expect(page.getByTestId("my-bets-pl")).toBeVisible();
+  });
+
+  test("a bet to check says so on its page", async () => {
+    await page.goto("/betting/mybets/E2E-UNEXPLAINED");
+    await expect(page.getByTestId("bet-title")).toHaveText("Not counted");
+    await expect(page.getByTestId("my-bet-check")).toBeVisible();
+    await page.goto("/betting/mybets");
   });
 
   test("the page doesn't scroll sideways", async () => {

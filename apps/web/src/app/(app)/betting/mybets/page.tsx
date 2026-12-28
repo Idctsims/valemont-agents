@@ -3,22 +3,27 @@ import { headers } from "next/headers";
 
 import { MyBetsView } from "@/components/betting/my-bets-view";
 import { requireOwner } from "@/lib/auth";
+import { asLimit, asShow } from "@/lib/betting/my-bets";
 import { loadMyBets } from "@/lib/betting/my-bets-data";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Betting · My Bets" };
 
-// My Bets (docs/superpowers/specs/2026-12-28-my-bets-kalshi-design.md): the
-// owner's real Kalshi bets, read by the worker with the view-only key. This
-// page only shows them. Never blended with the paper tickets (CLAUDE.md §1).
+// My Bets (db/111): the owner's real Kalshi bets, read by the worker with the
+// view-only key. This page only shows them. Never blended with the paper
+// tickets (CLAUDE.md §1).
 
-export default async function MyBetsRoute() {
+const one = (x: string | string[] | undefined) => (Array.isArray(x) ? x[0] : x);
+
+export default async function MyBetsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireOwner();
+  const q = await searchParams;
+  const show = asShow(one(q.show)), limit = asLimit(one(q.n));
   const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
   let page;
   try {
-    page = await loadMyBets(await createClient(), withTests);
+    page = await loadMyBets(await createClient(), withTests, show, limit);
   } catch (e) {
     console.error(`my bets: ${(e as Error).message}`);
     return (
@@ -27,5 +32,5 @@ export default async function MyBetsRoute() {
       </p>
     );
   }
-  return <MyBetsView page={page} />;
+  return <MyBetsView page={page} show={show} limit={limit} />;
 }
