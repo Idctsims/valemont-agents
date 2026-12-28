@@ -57,6 +57,13 @@ explicitly flips one bot to live.**
     Sharing several parlays at once (owner, 2026-12-07) asks the same one
     request per picked ticket that has not started, from the owner's tap on
     Share (the "Get Kalshi link" button's own rule); nothing else changes.
+  - **Second exception, reading the account (owner, 2026-12-28):** one Kalshi
+    key, scope `read` only, on Railway only, used solely by
+    `venues/kalshi/account_reader.py` to GET the owner's positions, fills and
+    settlements for My Bets (and, first, the key's own scopes). It never
+    writes, and the worker refuses to use it if its scopes are anything but
+    `read`. A session that adds a path, a method or another reader of this key
+    is outside this exception.
 - No key with withdrawal or transfer permission is ever stored.
 - Every money table carries `mode` (`'paper'`|`'live'`) — required for every
   money table created or altered from db/019 onward; existing ledger tables
