@@ -117,6 +117,22 @@ class KalshiShapes(unittest.TestCase):
         with self.assertRaisesRegex(KalshiShapeError, r"\$\.series\.title: missing"):
             check_series("KXNFLGAME", bad)
 
+    def test_a_hyphen_inside_a_team_code(self) -> None:
+        """KXNCAAMBGAME-26DEC29MI-DCMU (Michigan-Dearborn, code MI-D) failed the
+        whole college basketball run from Dec 25, 2026."""
+        t = "KXNCAAMBGAME-26DEC29MI-DCMU"
+
+        def body(*codes: str) -> dict:
+            return {"cursor": "", "milestones": [], "events": [{
+                "event_ticker": t, "series_ticker": "KXNCAAMBGAME",
+                "markets": [{"ticker": f"{t}-{c}", "yes_sub_title": c} for c in codes]}]}
+
+        e = parse_events_page("KXNCAAMBGAME", body("CMU", "MI-D")).events[0]
+        self.assertEqual((e.codes, e.day, e.order), ({"CMU", "MI-D"}, date(2026, 12, 29), ("MI-D", "CMU")))
+        for bad in ("MI-", "-D", "MI--D", "", "ABCDEF-GHIJKL", "mi-d"):
+            with self.subTest(code=bad), self.assertRaisesRegex(KalshiShapeError, "unexpected code"):
+                parse_events_page("KXNCAAMBGAME", body("CMU", bad))
+
     def test_a_changed_event_shape_is_loud(self) -> None:
         cases = {
             "events not a list": (lambda b: b.update(events={}), r"\$\.events: is dict"),
