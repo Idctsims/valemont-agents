@@ -538,6 +538,17 @@
 @utility grid-betting {
   grid-template-columns: minmax(0, 1fr) 21.25rem;
 }
+/* My Bets (the approved mock, Dec 28): the history or a bet's legs beside the
+   rest; a lost bet's blocks, words and amount on one line; a leg's block. */
+@utility grid-bets {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+@utility grid-lost {
+  grid-template-columns: 8.25rem minmax(0, 1fr) auto;
+}
+@utility max-w-leg {
+  max-width: 2.125rem;
+}
 @utility grid-rungs {
   grid-template-columns: repeat(auto-fill, minmax(3.875rem, 1fr));
 }

@@ -176,7 +176,8 @@ def _leg(ticker: str, m: Mapping[str, Any]) -> dict[str, Any]:
     over = m.get("result") in RESULTS and m.get("status") in ("finalized", "settled")
     at = m.get("settlement_ts")
     return {"ticker": ticker, "event": m.get("event_ticker") or None,
-            "title": _short(m.get("yes_sub_title") or m.get("title")), "result": m["result"] if over else None,
+            # The full title: the short label drops the stat ("Sam Carter: 4+") and the period.
+            "title": _short(m.get("title") or m.get("yes_sub_title")), "result": m["result"] if over else None,
             "final": (_short(m.get("expiration_value")) or "")[:300] or None if over else None,
             "at": _when(m, "settlement_ts", "market") if over and isinstance(at, str) and at else None}
 

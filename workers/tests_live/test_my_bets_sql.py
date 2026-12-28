@@ -64,7 +64,7 @@ class TheJobOnRealSql(MyBetsCase):
             self.assertEqual(conn.execute("SELECT title, yes_label, combo FROM my_bet_markets WHERE ticker = %s", (t,)).fetchone(),
                              ("Lakers?", "Lakers", False))
             leg = conn.execute("SELECT my_bet_detail(%s) #> '{legs,0}'", (t,)).fetchone()[0]
-            self.assertEqual((leg["label"], leg["gt"], leg["side"], "res" in leg), ("Lakers", "L at S", "yes", False))
+            self.assertEqual((leg["label"], leg["gt"], leg["side"], "res" in leg), ("Lakers?", "L at S", "yes", False))
             note = self.run_job(conn, FakeReader(settlements=[settled(t)]))
             self.assertIn("settled=1 new", note)
             b = self.bet(conn, t)

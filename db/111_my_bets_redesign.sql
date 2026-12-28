@@ -175,13 +175,16 @@ AS $$
                    'gt', CASE WHEN ev.sid IS NULL THEN coalesce(nullif(f.game, ''), lg.g) END,
                    'gk', CASE WHEN ev.sid IS NULL AND split_part(lg.e, '-', 1) LIKE '%GAME' THEN lg.e END,
                    'g', ev.sid,
-                   'sd', CASE regexp_replace(lg.m, '^.*-|[0-9]+$', '', 'g') WHEN gk.hk THEN 'home' WHEN gk.ak THEN 'away' END,
+                   'sd', CASE WHEN c.home AND NOT c.away THEN 'home' WHEN c.away AND NOT c.home THEN 'away' END,
                    'start', extract(epoch FROM gk.starts_at)::bigint,
                    'res', CASE WHEN f.result IS NULL THEN NULL WHEN f.result = 'scalar' THEN 0.5
                                WHEN f.result = coalesce(lg.s, 'yes') THEN 1 ELSE 0 END,
                    'final', f.final, 'at', extract(epoch FROM f.settled_at)::bigint)) AS j
           FROM lg LEFT JOIN public.my_bet_legs f ON f.ticker = lg.m
           LEFT JOIN ev ON ev.e = lg.e LEFT JOIN gk ON gk.sid = ev.sid
+          -- A market's own part starts with its team: DET, DET4 (a spread), DETCCUNNINGHAM2 (a player).
+          CROSS JOIN LATERAL (SELECT starts_with(x.p, gk.hk) AS home, starts_with(x.p, gk.ak) AS away
+                                FROM (SELECT split_part(regexp_replace(lg.m, '^E2E-', ''), '-', 3) AS p) x) c
     )
     SELECT jsonb_build_object(
         'bet', (public.my_bet_json(b.*::public.my_bets) - 'legs')
@@ -334,7 +337,7 @@ BEGIN
 
         -- ------------------------------------------------ 1. the legs' rules
         INSERT INTO public.my_bet_legs (ticker, event_ticker, title, result, final, settled_at, is_test) VALUES
-            ('E2E-KXNBAAST-26DEC26ZZAZZB-P1', 'KXNBAAST-26DEC26ZZAZZB', 'P One: 6+ assists', 'yes', '7', '2026-12-27 03:00+00', true),
+            ('E2E-KXNBAAST-26DEC26ZZAZZB-ZZAP1', 'KXNBAAST-26DEC26ZZAZZB', 'P One: 6+ assists', 'yes', '7', '2026-12-27 03:00+00', true),
             ('E2E-KXNBASPREAD-26DEC26ZZAZZB-ZZB11', 'KXNBAGAME-26DEC26ZZAZZB', 'B wins', 'no', NULL, '2026-12-27 04:00+00', true),
             ('E2E-ST-SCALAR', 'KXEPLGAME-26DEC27QQQRRR', 'Q wins', 'scalar', 'Cancelled', now(), true),
             ('E2E-ST-OPEN', 'KXEPLTOTAL-26DEC27QQQRRR', 'Over 1.5 goals', NULL, NULL, NULL, true);
@@ -378,9 +381,9 @@ BEGIN
         VALUES ('nba', 'e2e-st111-nba', 'game', 'nba', 'B', 'A', 'STATUS_FINAL', repeat('a', 32), now(), 'final', '{"home":{"abbr":"ZZB"},"away":{"abbr":"ZZA"}}', true,
                 'KXNBAGAME-26DEC26ZZAZZB', 'team_pair', 'linked') RETURNING id INTO v_sid;
         INSERT INTO public.my_bet_markets (ticker, title, yes_label, no_label, combo, legs, misses_allowed, is_test) VALUES
-            ('E2E-ST1', NULL, NULL, NULL, true, '[{"m":"E2E-KXNBAAST-26DEC26ZZAZZB-P1","e":"KXNBAAST-26DEC26ZZAZZB","s":"yes"},{"m":"E2E-KXNBASPREAD-26DEC26ZZAZZB-ZZB11","e":"KXNBAGAME-26DEC26ZZAZZB","s":"yes"}]', 0, true),
+            ('E2E-ST1', NULL, NULL, NULL, true, '[{"m":"E2E-KXNBAAST-26DEC26ZZAZZB-ZZAP1","e":"KXNBAAST-26DEC26ZZAZZB","s":"yes"},{"m":"E2E-KXNBASPREAD-26DEC26ZZAZZB-ZZB11","e":"KXNBAGAME-26DEC26ZZAZZB","s":"yes"}]', 0, true),
             ('E2E-ST2', NULL, NULL, NULL, true, '[{"m":"E2E-ST-SCALAR","e":"KXEPLGAME-26DEC27QQQRRR","s":"yes","g":"Q vs R"},{"m":"E2E-KXNBASPREAD-26DEC26ZZAZZB-ZZB11","e":"KXNBAGAME-26DEC26ZZAZZB","s":"no"},{"m":"E2E-ST-OPEN","e":"KXEPLTOTAL-26DEC27QQQRRR","s":"yes","t":"Own words"}]', NULL, true),
-            ('E2E-ST5', NULL, NULL, NULL, true, '[{"m":"E2E-KXNBAAST-26DEC26ZZAZZB-P1","e":"KXNBAAST-26DEC26ZZAZZB","s":"no"},{"m":"E2E-KXNBASPREAD-26DEC26ZZAZZB-ZZB11","e":"KXNBAGAME-26DEC26ZZAZZB","s":"yes"}]', 0, true),
+            ('E2E-ST5', NULL, NULL, NULL, true, '[{"m":"E2E-KXNBAAST-26DEC26ZZAZZB-ZZAP1","e":"KXNBAAST-26DEC26ZZAZZB","s":"no"},{"m":"E2E-KXNBASPREAD-26DEC26ZZAZZB-ZZB11","e":"KXNBAGAME-26DEC26ZZAZZB","s":"yes"}]', 0, true),
             ('E2E-ST3', 'A at B', 'B', 'B', false, '[]', NULL, true);
         INSERT INTO public.my_bets (ticker, side, status, contracts, avg_price, staked, fees, got_back, realised, profit,
                                     at_risk, to_win, opened_at, closed_at, check_note, is_test) VALUES
@@ -393,7 +396,7 @@ BEGIN
             ('E2E-ST7', 'yes', 'won', 10, .1, 4, 0, 99, 0, NULL, 0, 0, now(), now(), 'unexplained', true);
         v_p := public.my_bet_detail('E2E-ST1', true);
         IF (v_p #>> '{legs,0,g}')::bigint IS DISTINCT FROM v_sid OR (v_p #>> '{legs,0,res}')::numeric <> 1 OR v_p #>> '{legs,0,final}' <> '7'
-           OR v_p #> '{legs,0}' ? 'sd' OR v_p #>> '{legs,1,sd}' IS DISTINCT FROM 'home' OR (v_p #>> '{legs,1,res}')::numeric <> 0
+           OR v_p #>> '{legs,0,sd}' IS DISTINCT FROM 'away' OR v_p #>> '{legs,1,sd}' IS DISTINCT FROM 'home' OR (v_p #>> '{legs,1,res}')::numeric <> 0
            OR v_p #>> '{legs,0,label}' <> 'P One: 6+ assists' OR (v_p #>> '{legs,0,at}')::bigint <> 1798340400
            OR v_p #>> '{bet,g}' <> 'lost' OR v_p -> 'bet' ? 'legs' OR v_p #>> ARRAY['games', v_sid::text, 'lg'] <> 'nba'
            OR v_p -> 'games' ? v_nhl::text THEN

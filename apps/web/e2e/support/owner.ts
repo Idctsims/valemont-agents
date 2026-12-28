@@ -405,7 +405,7 @@ export async function addTestEntry(kind: "deposit" | "adjustment", amount: strin
  *  beside a real one. Safe to run again. */
 export async function addTestMyBets() {
   await asOwner(async (supabase) => {
-    const { error } = await supabase.rpc("add_test_my_bets", { p_marker: e2eMarker() });
+    const { error } = await supabase.rpc("add_test_my_bet_legs", { p_marker: e2eMarker() });
     if (error) throw new Error(`test bets failed: ${error.message}`);
   });
 }

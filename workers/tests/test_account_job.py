@@ -296,7 +296,7 @@ class Words(JobCase):
         m = self.store.markets["C"]
         self.assertEqual((m["combo"], m["misses"]), (True, 0))
         self.assertEqual(m["legs"], [{"m": "L1", "e": "G1", "s": "no"}, {"m": "L2", "e": "G1", "s": "yes"}])
-        self.assertEqual({t: l["title"] for t, l in self.store.legs.items()}, {"T": "Lakers", "L1": "Tie", "L2": "Over 1.5"})
+        self.assertEqual({t: l["title"] for t, l in self.store.legs.items()}, {"T": "Lakers?", "L1": "Tie?", "L2": "Over 1.5?"})
         self.assertEqual(self.store.games, {"G1": "Lakers at Suns"})
         self.assertEqual(sorted(c.asked), ["/events/G1", "/markets", "/markets"])       # both bets, then all their legs
         self.assertIn("named=2, unnamed=0, legs=3 (0 settled), games=1", note)
@@ -316,6 +316,8 @@ class Words(JobCase):
     def test_a_leg_with_no_result_yet(self) -> None:
         for m in ({"result": "", "status": "active"}, {"result": "", "status": "finalized", "expiration_value": "Cancelled"}, {}):
             self.assertEqual([aj._leg("L", m)[k] for k in ("result", "final", "at")], [None, None, None])
+        words = {"title": "Sam Carter: 4+ assists", "yes_sub_title": "Sam Carter: 4+"}
+        self.assertEqual(aj._leg("L", words)["title"], "Sam Carter: 4+ assists")
         scalar = aj._leg("L", {"result": "scalar", "status": "finalized", "expiration_value": "", "settlement_ts": None})
         self.assertEqual((scalar["result"], scalar["final"], scalar["at"]), ("scalar", None, None))
 

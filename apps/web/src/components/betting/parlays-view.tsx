@@ -78,7 +78,7 @@ function noneText(tier: TierFilter, status: StatusFilter): string {
 
 /** What the live poll asks for: each game (Game Day's id, else its Kalshi game ticker, db/095) with the
  *  players the tickets name. */
-function requests(tickets: ParlayTicket[], games: ParlayDay["games"], only?: (t: ParlayTicket) => boolean) {
+export function requests<T extends Pick<ParlayTicket, "legs">>(tickets: T[], games: ParlayDay["games"], only?: (t: T) => boolean) {
   const by = new Map<string, { g?: number; k?: string; names: Set<string> }>();
   for (const t of tickets) {
     if (only && !only(t)) continue;
