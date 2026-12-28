@@ -72,6 +72,8 @@ class Store:
         self.settlements: dict[str, dict] = {}
         self.bets: dict[str, dict] = {}
         self.markets: dict[str, dict] = {}
+        self.legs: dict[str, dict] = {}
+        self.games: dict[str, str] = {}
         self.writes = 0
 
     def status(self, status, detail, **_):
@@ -114,6 +116,22 @@ class Store:
     def describe(self, row, **_):
         self.markets[row["ticker"]] = row
 
+    def legs_due(self, limit, **_):
+        for m in self.markets.values():
+            for l in m["legs"] or ([] if m["combo"] else [{"m": m["ticker"], "e": m["event"]}]):
+                self.legs.setdefault(l["m"], {"ticker": l["m"], "event": l["e"], "result": None})
+        return [t for t, l in self.legs.items() if l["result"] is None][:limit]
+
+    def legs_save(self, rows, **_):
+        for r in rows:
+            self.legs[r["ticker"]] = {**self.legs[r["ticker"]], **{k: v for k, v in r.items() if v is not None}}
+
+    def games_due(self, limit, **_):
+        return sorted({l["event"] for l in self.legs.values() if l["event"] and l["event"] not in self.games})[:limit]
+
+    def game_save(self, event, game, **_):
+        self.games[event] = game
+
 
 class FakeClient:
     def __init__(self, **bodies: Any) -> None:
@@ -121,6 +139,12 @@ class FakeClient:
 
     def get(self, path: str, **params: Any) -> Any:
         self.asked.append(path)
+        if "tickers" in params:                                    # a batch: what it knows, no word on the rest
+            found = [self.bodies.get(f"{path.strip('/')}/{t}") for t in params["tickers"].split(",")]
+            for f in found:
+                if isinstance(f, Exception) and not isinstance(f, KalshiNotFound):
+                    raise f
+            return {"markets": [f["market"] for f in found if isinstance(f, dict)]}
         got = self.bodies.get(path.strip("/"), KalshiNotFound(path))
         if isinstance(got, Exception):
             raise got
@@ -139,7 +163,9 @@ class JobCase(unittest.TestCase):
         for name, fn in (("my_bets_state", lambda **_: self.store.state), ("my_bets_status", self.store.status),
                          ("my_bets_save", self.store.save), ("my_bets_undescribed", self.store.undescribed),
                          ("my_bets_settled", lambda **_: set(self.store.settlements)),
-                         ("my_bets_describe", self.store.describe)):
+                         ("my_bets_describe", self.store.describe), ("my_bet_legs_due", self.store.legs_due),
+                         ("my_bet_legs_save", self.store.legs_save), ("my_bet_games_due", self.store.games_due),
+                         ("my_bet_game_save", self.store.game_save)):
             p = mock.patch.object(ledger, name, fn)
             p.start()
             self.addCleanup(p.stop)
@@ -255,22 +281,43 @@ class Refusals(JobCase):
 
 
 class Words(JobCase):
+    LEGS = [{"event_ticker": "G1", "market_ticker": "L1", "side": "no"},
+            {"event_ticker": "G1", "market_ticker": "L2", "side": "yes"}]
+
     def test_a_single_and_a_combo(self) -> None:
-        legs = [{"event_ticker": "G1", "market_ticker": "L1", "side": "no"},
-                {"event_ticker": "G1", "market_ticker": "L2", "side": "yes"}]
         c = FakeClient(markets__T=market("T", "Lakers", "G1"), events__G1={"event": {"title": "Lakers at Suns"}},
                        markets__C=market("C", "no Tie,yes Over 1.5", "CE", mve_collection_ticker="X",
-                                         mve_selected_legs=legs, allowed_leg_misses=0),
+                                         mve_selected_legs=self.LEGS, allowed_leg_misses=0),
                        markets__L1=market("L1", "Tie", "G1"), markets__L2=market("L2", "Over 1.5", "G1"))
-        self.run_job(FakeReader(fills=[fill("a"), fill("b", "C")]), c)
+        note = self.run_job(FakeReader(fills=[fill("a"), fill("b", "C")]), c)
         self.assertEqual(self.store.markets["T"], {
-            "ticker": "T", "event": "G1", "title": "Lakers at Suns", "yes_label": "Lakers", "no_label": "Lakers",
+            "ticker": "T", "event": "G1", "title": "Lakers?", "yes_label": "Lakers", "no_label": "Lakers",
             "combo": False, "legs": [], "misses": None})
         m = self.store.markets["C"]
         self.assertEqual((m["combo"], m["misses"]), (True, 0))
-        self.assertEqual(m["legs"], [{"m": "L1", "e": "G1", "s": "no", "t": "Tie", "g": "Lakers at Suns"},
-                                     {"m": "L2", "e": "G1", "s": "yes", "t": "Over 1.5", "g": "Lakers at Suns"}])
-        self.assertEqual(c.asked.count("/events/G1"), 1)
+        self.assertEqual(m["legs"], [{"m": "L1", "e": "G1", "s": "no"}, {"m": "L2", "e": "G1", "s": "yes"}])
+        self.assertEqual({t: l["title"] for t, l in self.store.legs.items()}, {"T": "Lakers", "L1": "Tie", "L2": "Over 1.5"})
+        self.assertEqual(self.store.games, {"G1": "Lakers at Suns"})
+        self.assertEqual(sorted(c.asked), ["/events/G1", "/markets", "/markets"])       # both bets, then all their legs
+        self.assertIn("named=2, unnamed=0, legs=3 (0 settled), games=1", note)
+
+    def test_a_legs_result_waits_until_kalshi_has_paid(self) -> None:
+        paid = {"result": "no", "expiration_value": "8", "settlement_ts": "2026-12-28T04:00:00Z"}
+        c = FakeClient(markets__C=market("C", "x", "CE", mve_selected_legs=self.LEGS),
+                       markets__L1=market("L1", "Tie", "G1", status="determined", **paid),
+                       markets__L2=market("L2", "Over 1.5", "G1", status="finalized", **paid))
+        note = self.run_job(FakeReader(fills=[fill("b", "C")]), c)
+        l1, l2 = self.store.legs["L1"], self.store.legs["L2"]
+        self.assertEqual((l1["result"], l1.get("final"), l1.get("at")), (None, None, None))
+        self.assertEqual((l2["result"], l2["final"], l2["at"]), ("no", "8", datetime(2026, 12, 28, 4, tzinfo=UTC)))
+        self.assertIn("legs=2 (1 settled)", note)
+        self.assertEqual(self.store.games, {"G1": ""})             # Kalshi names no game: not asked again
+
+    def test_a_leg_with_no_result_yet(self) -> None:
+        for m in ({"result": "", "status": "active"}, {"result": "", "status": "finalized", "expiration_value": "Cancelled"}, {}):
+            self.assertEqual([aj._leg("L", m)[k] for k in ("result", "final", "at")], [None, None, None])
+        scalar = aj._leg("L", {"result": "scalar", "status": "finalized", "expiration_value": "", "settlement_ts": None})
+        self.assertEqual((scalar["result"], scalar["final"], scalar["at"]), ("scalar", None, None))
 
     def test_a_combo_whose_rule_kalshi_no_longer_states(self) -> None:
         c = FakeClient(markets__T=market("T", "x", mve_collection_ticker="X", mve_selected_legs=[]))
@@ -288,10 +335,23 @@ class Words(JobCase):
         self.assertEqual((self.store.markets, self.store.state.status), ({}, "connected"))
         self.assertIn("unnamed=1", note)
 
+    def test_an_answer_that_is_not_markets_names_nothing(self) -> None:
+        c = FakeClient()
+        with mock.patch.object(c, "get", return_value={"error": "x"}):
+            self.assertIn("unnamed=1", self.run_job(FakeReader(fills=[fill("a")]), c))
+        self.assertEqual(self.store.markets, {})
+
+    def test_many_bets_take_few_calls(self) -> None:
+        c = FakeClient(**{f"markets__T{i}": market(f"T{i}", "x", "G") for i in range(300)})
+        note = self.run_job(FakeReader(fills=[fill(f"f{i}", f"T{i}") for i in range(300)]), c)
+        self.assertIn("named=300, unnamed=0, legs=300", note)
+        self.assertEqual(c.asked.count("/markets"), 6)
+
     def test_calls_per_run_are_capped(self) -> None:
         c = FakeClient()
-        self.run_job(FakeReader(fills=[fill(f"f{i}", f"T{i}") for i in range(300)]), c)
-        self.assertLessEqual(len(c.asked), aj.MAX_WORD_CALLS + 60)
+        note = self.run_job(FakeReader(fills=[fill(f"f{i}", f"T{i}") for i in range(300)]), c)
+        self.assertLessEqual(len(c.asked), aj.MAX_WORD_CALLS + 20)
+        self.assertNotIn("unnamed=0", note)                        # the rest wait, never written as nameless
 
 
 if __name__ == "__main__":

@@ -6808,6 +6808,37 @@ MY_BETS_MARKET_SQL: Final = """
     VALUES (%(ticker)s, %(event)s, %(title)s, %(yes_label)s, %(no_label)s, %(combo)s, %(legs)s, %(misses)s)
     ON CONFLICT (ticker) DO NOTHING
 """
+#: Each market a bet stands on, once named (db/111).
+MY_BET_LEGS_NEW_SQL: Final = """
+    INSERT INTO my_bet_legs (ticker, event_ticker, is_test)
+    SELECT DISTINCT ON (x.m) x.m, x.e, false FROM (
+        SELECT l ->> 'm' AS m, l ->> 'e' AS e FROM my_bet_markets k, jsonb_array_elements(k.legs) l WHERE NOT k.is_test
+        UNION ALL SELECT k.ticker, k.event_ticker FROM my_bet_markets k WHERE NOT k.combo AND NOT k.is_test) x
+     WHERE x.m IS NOT NULL AND NOT EXISTS (SELECT 1 FROM my_bet_legs f WHERE f.ticker = x.m)
+     ORDER BY x.m
+    ON CONFLICT (ticker) DO NOTHING
+"""
+#: Never asked first, then the longest since. One Kalshi does not know is asked daily.
+MY_BET_LEGS_DUE_SQL: Final = """
+    SELECT ticker FROM my_bet_legs
+     WHERE NOT is_test AND result IS NULL
+       AND (asked_at IS NULL OR asked_at < now() - CASE WHEN title IS NULL THEN interval '1 day' ELSE interval '4 minutes' END)
+     ORDER BY asked_at NULLS FIRST, id DESC LIMIT %(limit)s
+"""
+MY_BET_LEG_SAVE_SQL: Final = """
+    UPDATE my_bet_legs SET title = coalesce(%(title)s, title), event_ticker = coalesce(event_ticker, %(event)s),
+           result = %(result)s, final = %(final)s, settled_at = %(at)s, asked_at = now()
+     WHERE ticker = %(ticker)s AND result IS NULL
+"""
+#: Events with no game of ours (sports_events) to name them.
+MY_BET_GAMES_DUE_SQL: Final = """
+    SELECT f.event_ticker FROM my_bet_legs f
+     WHERE NOT f.is_test AND f.game IS NULL AND f.event_ticker IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM sports_events se WHERE se.kind = 'game'
+                        AND split_part(se.kalshi_event_ticker, '-', 2) = split_part(f.event_ticker, '-', 2))
+     GROUP BY f.event_ticker ORDER BY max(f.id) DESC LIMIT %(limit)s
+"""
+MY_BET_GAME_SAVE_SQL: Final = "UPDATE my_bet_legs SET game = %(game)s WHERE event_ticker = %(event)s AND NOT is_test"
 
 
 @dataclass(frozen=True)
@@ -6884,3 +6915,27 @@ def my_bets_undescribed(limit: int, *, conn: psycopg.Connection | None = None) -
 def my_bets_describe(row: Mapping[str, Any], *, conn: psycopg.Connection | None = None) -> None:
     with _brief_conn(conn) as c, c.transaction():
         c.execute(MY_BETS_MARKET_SQL, {**row, "legs": Jsonb(list(row["legs"]))})
+
+
+def my_bet_legs_due(limit: int, *, conn: psycopg.Connection | None = None) -> list[str]:
+    """Markets the owner's bets stand on that have no result yet; new ones are added first."""
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(MY_BET_LEGS_NEW_SQL)
+        return [r[0] for r in c.execute(MY_BET_LEGS_DUE_SQL, {"limit": limit}).fetchall()]
+
+
+def my_bet_legs_save(rows: Sequence[Mapping[str, Any]], *, conn: psycopg.Connection | None = None) -> None:
+    """Each leg's words, and its result once Kalshi has paid on it (written once, db/111)."""
+    with _brief_conn(conn) as c, c.transaction(), c.cursor() as cur:
+        cur.executemany(MY_BET_LEG_SAVE_SQL, list(rows))
+
+
+def my_bet_games_due(limit: int, *, conn: psycopg.Connection | None = None) -> list[str]:
+    with _brief_conn(conn) as c:
+        return [r[0] for r in c.execute(MY_BET_GAMES_DUE_SQL, {"limit": limit}).fetchall()]
+
+
+def my_bet_game_save(event: str, game: str, *, conn: psycopg.Connection | None = None) -> None:
+    """'' when Kalshi names none, so it is not asked again."""
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(MY_BET_GAME_SAVE_SQL, {"event": event, "game": game})

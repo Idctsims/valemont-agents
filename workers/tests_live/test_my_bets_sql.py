@@ -1,7 +1,7 @@
-"""db/110 against the real database: My Bets' rows, readers and access.
+"""db/110 and db/111 against the real database: My Bets' rows, readers and access.
 
 Every test runs in one rolled-back transaction, on E2E- tickers or on made-up
-tickers that vanish with it. Skips when the database is unreachable or db/110 is
+tickers that vanish with it. Skips when the database is unreachable or either is
 unpasted.
 """
 
@@ -22,7 +22,7 @@ from venues.kalshi import account_job as aj
 from tests.test_account_job import FakeClient, FakeReader, fill, market, position, settled
 from tests_live.test_feed_rank_sql import RankSqlCase, _act_as, _rolled_back
 
-TABLES = ("my_bet_fills", "my_bet_settlements", "my_bet_markets", "my_bets", "kalshi_account_state")
+TABLES = ("my_bet_fills", "my_bet_settlements", "my_bet_markets", "my_bets", "kalshi_account_state", "my_bet_legs")
 
 
 class MyBetsCase(RankSqlCase):
@@ -32,12 +32,14 @@ class MyBetsCase(RankSqlCase):
         with _rolled_back() as conn:
             if conn.execute("SELECT to_regclass('public.my_bets')").fetchone()[0] is None:
                 raise unittest.SkipTest("db/110 not pasted")
+            if conn.execute("SELECT to_regclass('public.my_bet_legs')").fetchone()[0] is None:
+                raise unittest.SkipTest("db/111 not pasted")
 
     def run_job(self, conn: psycopg.Connection, reader: FakeReader, client: FakeClient | None = None) -> str:
         aj._scopes_ok_on, aj._worked_out = None, False
         patches = [mock.patch.object(ledger, n, lambda *a, _f=getattr(ledger, n), **k: _f(*a, **{**k, "conn": conn}))
                    for n in ("my_bets_state", "my_bets_status", "my_bets_save", "my_bets_undescribed", "my_bets_describe",
-                             "my_bets_settled")]
+                             "my_bets_settled", "my_bet_legs_due", "my_bet_legs_save", "my_bet_games_due", "my_bet_game_save")]
         for p in patches:
             p.start()
         try:
@@ -54,12 +56,15 @@ class TheJobOnRealSql(MyBetsCase):
     def test_open_then_won_then_nothing_new(self) -> None:
         t, i = f"TL-{secrets.token_hex(6).upper()}", secrets.token_hex(8)
         with _rolled_back() as conn:
+            g = f"TLG-{i.upper()}"
             self.run_job(conn, FakeReader(fills=[fill(i, t)], positions=[position(t)]),
-                         FakeClient(**{f"markets__{t}": market(t, "Lakers", "G"), "events__G": {"event": {"title": "L at S"}}}))
+                         FakeClient(**{f"markets__{t}": market(t, "Lakers", g), f"events__{g}": {"event": {"title": "L at S"}}}))
             b = self.bet(conn, t)
             self.assertEqual((b["status"], b["profit"], float(b["at_risk"]), b["check_note"]), ("open", None, 4.17, None))
             self.assertEqual(conn.execute("SELECT title, yes_label, combo FROM my_bet_markets WHERE ticker = %s", (t,)).fetchone(),
-                             ("L at S", "Lakers", False))
+                             ("Lakers?", "Lakers", False))
+            leg = conn.execute("SELECT my_bet_detail(%s) #> '{legs,0}'", (t,)).fetchone()[0]
+            self.assertEqual((leg["label"], leg["gt"], leg["side"], "res" in leg), ("Lakers", "L at S", "yes", False))
             note = self.run_job(conn, FakeReader(settlements=[settled(t)]))
             self.assertIn("settled=1 new", note)
             b = self.bet(conn, t)
@@ -72,7 +77,18 @@ class TheJobOnRealSql(MyBetsCase):
             self.assertIsNotNone(st.backfilled_at)
             page = conn.execute("SELECT my_bets_page(false)").fetchone()[0]
             got = [x for d in page["days"] for x in d["bets"] if x["k"] == t]
-            self.assertEqual([(x["t"], x["l"], x["pl"], x["st"]) for x in got], [("L at S", "Lakers", 5.83, "won")])
+            self.assertEqual([(x["t"], x["l"], x["pl"], x["st"]) for x in got], [("Lakers?", "Lakers", 5.83, "won")])
+            # Paid: the leg has its result, for good.
+            over = market(t, "Lakers", g, status="finalized", result="yes", expiration_value="101-99", settlement_ts="2026-12-28T04:00:00Z")
+            conn.execute("UPDATE my_bet_legs SET asked_at = NULL WHERE ticker = %s", (t,))
+            self.run_job(conn, FakeReader(), FakeClient(**{f"markets__{t}": over}))
+            leg = conn.execute("SELECT my_bet_detail(%s) #> '{legs,0}'", (t,)).fetchone()[0]
+            self.assertEqual((leg["res"], leg["final"], leg["at"]), (1, "101-99", 1798430400))
+            ledger.my_bet_legs_save([{"ticker": t, "title": None, "event": None, "result": "no", "final": None, "at": None}], conn=conn)
+            self.assertEqual(conn.execute("SELECT result FROM my_bet_legs WHERE ticker = %s", (t,)).fetchone()[0], "yes")
+            self.assertNotIn(t, ledger.my_bet_legs_due(5000, conn=conn))
+            home = conn.execute("SELECT my_bets_home(false, 'won', 1)").fetchone()[0]
+            self.assertIn(t, [b["k"] for d in home["days"] for b in d["bets"]])
 
     def test_a_refusal_keeps_what_was_read(self) -> None:
         with _rolled_back() as conn:
@@ -106,6 +122,31 @@ class TheReaders(MyBetsCase):
             self.assertNotIn("E2E-", json.dumps(conn.execute("SELECT my_bets_page(false)").fetchone()[0]))
             self.assertNotIn("E2E-", json.dumps(conn.execute("SELECT ctx_my_bets()").fetchone()[0]))
 
+    def test_the_new_page_reads_the_fixture(self) -> None:
+        with _rolled_back() as conn:
+            self.fixture(conn)
+            for _ in range(2):
+                self.assertEqual(conn.execute("SELECT add_test_my_bet_legs('tl')").fetchone()[0], 5)
+            p = conn.execute("SELECT my_bets_home(true)").fetchone()[0]
+            self.assertEqual((p["totals"]["all"]["pl"], p["risk"], p["checks"], p["uncounted"], p["more"]), (16.1, 10, 1, 1, False))
+            self.assertEqual(p["counts"]["all"], sum(len(d["bets"]) for d in p["days"]))
+            combo = next(o for o in p["open"] if o["bet"]["k"] == "E2E-COMBO")
+            self.assertEqual([leg.get("res") for leg in combo["legs"]], [0, None, None])
+            self.assertEqual(combo["legs"][2]["label"], "Test Player: 25+ points")
+            real = json.dumps(conn.execute("SELECT my_bets_home(false)").fetchone()[0])
+            self.assertNotIn("E2E-", real)
+            self.assertIsNone(conn.execute("SELECT my_bet_detail('E2E-COMBO', false)").fetchone()[0])
+
+    def test_the_new_page_adds_up_against_the_rows(self) -> None:
+        with _rolled_back() as conn:
+            p = conn.execute("SELECT my_bets_home(false, 'all', 5000)").fetchone()[0]
+            pl, n = conn.execute("SELECT round(coalesce(sum(profit), 0), 2), count(*) FROM my_bets "
+                                 "WHERE NOT is_test AND status <> 'open' AND profit IS NOT NULL").fetchone()
+            total = p["totals"]["all"]
+            self.assertTrue(total["n"] == n and round(total["pl"], 2) == float(pl), "the total is not the rows' sum")
+            self.assertAlmostEqual(sum(c["pl"] for c in p["curve"]), float(pl), delta=0.02)
+            self.assertEqual(sum(len(d["bets"]) for d in p["days"]), p["counts"]["all"])
+
     def test_a_bet_from_a_ticket_names_it(self) -> None:
         with _rolled_back() as conn:
             row = conn.execute(
@@ -133,7 +174,8 @@ class Access(MyBetsCase):
                     "has_table_privilege('valemont_readonly', %(t)s, 'SELECT'), "
                     "(SELECT relrowsecurity FROM pg_class WHERE oid = %(t)s::regclass)", {"t": f"public.{t}"}).fetchone()
                 self.assertEqual(got, (False, True, False, True, True), t)
-            for f in ("my_bets_page(boolean, integer)", "my_bets_placed(bigint[])", "ctx_my_bets()", "my_bets_totals(boolean)"):
+            for f in ("my_bets_page(boolean, integer)", "my_bets_placed(bigint[])", "ctx_my_bets()", "my_bets_totals(boolean)",
+                      "my_bets_home(boolean, text, integer)", "my_bet_detail(text, boolean)"):
                 got = conn.execute("SELECT has_function_privilege('anon', %(f)s, 'EXECUTE'), "
                                    "has_function_privilege('authenticated', %(f)s, 'EXECUTE'), "
                                    "has_function_privilege('valemont_readonly', %(f)s, 'EXECUTE')", {"f": f"public.{f}"}).fetchone()
@@ -154,12 +196,18 @@ class Access(MyBetsCase):
             conn.execute("INSERT INTO my_bets (ticker, side, status, contracts, avg_price, staked, fees, got_back, realised, "
                          "profit, at_risk, to_win, opened_at, closed_at) SELECT 'TL-Q' || i, 'yes', 'won', 1, .5, .5, 0, 1, .5, "
                          ".5, 0, 0, now(), now() - i * interval '1 hour' FROM generate_series(1, 2000) i")
-            best = timedelta.max
-            for _ in range(3):
-                t0 = datetime.now()
-                conn.execute("SELECT my_bets_page(false)").fetchone()
-                best = min(best, datetime.now() - t0)
-            self.assertLess(best, timedelta(seconds=1))
+            conn.execute("INSERT INTO my_bet_legs (ticker) SELECT 'TL-L' || i FROM generate_series(1, 200) i")
+            conn.execute("INSERT INTO my_bet_markets (ticker, combo, legs) SELECT 'TL-Q' || i, true, (SELECT jsonb_agg("
+                         "jsonb_build_object('m', 'TL-L' || (1 + (i * j) % 200), 's', 'yes')) FROM generate_series(1, 10) j) "
+                         "FROM generate_series(1, 2000) i")
+            conn.execute("ANALYZE my_bets, my_bet_markets, my_bet_legs")
+            for read in ("my_bets_page(false)", "my_bets_home(false)"):
+                best = timedelta.max
+                for _ in range(3):
+                    t0 = datetime.now()
+                    conn.execute(f"SELECT {read}").fetchone()
+                    best = min(best, datetime.now() - t0)
+                self.assertLess(best, timedelta(seconds=1), read)
 
 
 if __name__ == "__main__":
