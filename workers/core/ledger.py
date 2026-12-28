@@ -6839,6 +6839,43 @@ MY_BET_GAMES_DUE_SQL: Final = """
      GROUP BY f.event_ticker ORDER BY max(f.id) DESC LIMIT %(limit)s
 """
 MY_BET_GAME_SAVE_SQL: Final = "UPDATE my_bet_legs SET game = %(game)s WHERE event_ticker = %(event)s AND NOT is_test"
+#: Changes whenever an open bet does, or gets its legs (db/112). A few bytes, every minute.
+MY_BETS_LIVE_VERSION_SQL: Final = """
+    SELECT concat_ws(':', count(*), count(m.ticker), max(b.updated_at))
+      FROM my_bets b LEFT JOIN my_bet_markets m ON m.ticker = b.ticker
+     WHERE b.status = 'open' AND NOT b.is_test
+"""
+MY_BETS_LIVE_OPEN_SQL: Final = """
+    SELECT b.ticker, b.side, b.contracts,
+           CASE WHEN m.combo THEN m.legs
+                ELSE jsonb_build_array(jsonb_build_object('m', m.ticker, 'e', m.event_ticker, 's', b.side)) END,
+           m.misses_allowed
+      FROM my_bets b JOIN my_bet_markets m ON m.ticker = b.ticker
+     WHERE b.status = 'open' AND NOT b.is_test ORDER BY b.ticker
+"""
+MY_BETS_LIVE_LAST_SQL: Final = """
+    SELECT n.ticker, n.worth, n.pays, n.legs FROM my_bet_now n JOIN my_bets b ON b.ticker = n.ticker
+     WHERE b.status = 'open' AND NOT n.is_test
+"""
+MY_BET_NOW_SQL: Final = """
+    INSERT INTO my_bet_now (ticker, chance, worth, pays, legs, priced_at)
+    VALUES (%(ticker)s, %(chance)s, %(worth)s, %(pays)s, %(legs)s, now())
+    ON CONFLICT (ticker) DO UPDATE SET chance = EXCLUDED.chance, worth = EXCLUDED.worth, pays = EXCLUDED.pays,
+           legs = EXCLUDED.legs, priced_at = EXCLUDED.priced_at
+"""
+MY_BET_LINE_SQL: Final = """
+    INSERT INTO my_bet_line (ticker, chance, worth, pays) VALUES (%(ticker)s, %(chance)s, %(worth)s, %(pays)s)
+"""
+MY_BET_LINE_PRUNE_SQL: Final = """
+    DELETE FROM my_bet_line
+     WHERE id IN (SELECT id FROM my_bet_line ORDER BY id LIMIT 200) AND at < now() - interval '90 days'
+"""
+#: A leg comes in or goes out once.
+MY_BET_MOMENT_SQL: Final = """
+    INSERT INTO my_bet_moments (leg, side, kind, was, chance, moved)
+    VALUES (%(leg)s, %(side)s, %(kind)s, %(was)s, %(chance)s, %(moved)s)
+    ON CONFLICT (leg, side) WHERE kind IN ('in', 'out') DO NOTHING
+"""
 
 
 @dataclass(frozen=True)
@@ -6939,3 +6976,32 @@ def my_bet_game_save(event: str, game: str, *, conn: psycopg.Connection | None =
     """'' when Kalshi names none, so it is not asked again."""
     with _brief_conn(conn) as c, c.transaction():
         c.execute(MY_BET_GAME_SAVE_SQL, {"event": event, "game": game})
+
+
+def my_bets_live_version(*, conn: psycopg.Connection | None = None) -> str:
+    with _brief_conn(conn) as c:
+        return str(c.execute(MY_BETS_LIVE_VERSION_SQL).fetchone()[0])
+
+
+def my_bets_live_open(*, conn: psycopg.Connection | None = None) -> list[tuple[Any, ...]]:
+    """(ticker, side, contracts, legs, misses allowed) of each open bet whose legs are known."""
+    with _brief_conn(conn) as c:
+        return list(c.execute(MY_BETS_LIVE_OPEN_SQL).fetchall())
+
+
+def my_bets_live_last(*, conn: psycopg.Connection | None = None) -> list[tuple[Any, ...]]:
+    """(ticker, worth, pays, legs) as last priced: what a restarted worker compares against."""
+    with _brief_conn(conn) as c:
+        return list(c.execute(MY_BETS_LIVE_LAST_SQL).fetchall())
+
+
+def my_bets_live_save(now: Sequence[Mapping[str, Any]], points: Sequence[Mapping[str, Any]],
+                      moments: Sequence[Mapping[str, Any]], *, conn: psycopg.Connection | None = None) -> None:
+    """One pricing of the open bets, all or nothing (db/112)."""
+    with _brief_conn(conn) as c, c.transaction(), c.cursor() as cur:
+        cur.executemany(MY_BET_NOW_SQL, [{**r, "legs": Jsonb(r["legs"])} for r in now])
+        if points:
+            cur.execute(MY_BET_LINE_PRUNE_SQL)
+            cur.executemany(MY_BET_LINE_SQL, [{k: r[k] for k in ("ticker", "chance", "worth", "pays")} for r in points])
+        if moments:
+            cur.executemany(MY_BET_MOMENT_SQL, list(moments))

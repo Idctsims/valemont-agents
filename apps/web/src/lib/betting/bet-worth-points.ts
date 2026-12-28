@@ -43,3 +43,21 @@ export function worthPoints(b: MyBet, candles: unknown[], now: number): WorthPoi
   if (b.st !== "open") kept.push({ t: end, v: b.back });
   return kept;
 }
+
+/** Watched from soon after it was placed, or Kalshi's own trades tell more of the story. */
+const WATCHED_FROM_S = 2 * 3600;
+
+/** The worker's own points ([[epoch, worth], ...], oldest first), from what was paid to what came back. */
+export function trackedPoints(b: MyBet, raw: unknown, now: number): WorthPoint[] | null {
+  const pts = (Array.isArray(raw) ? raw : []).flatMap((x) =>
+    Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]) ? [{ t: x[0] as number, v: x[1] as number }] : []);
+  const start = secs(b.o), end = b.st === "open" ? now : secs(b.c);
+  if (pts.length < 3 || !(pts[0].t - start < WATCHED_FROM_S)) return null;
+  const step = Math.ceil(pts.length / MAX_POINTS);
+  const best = pts.reduce((a, p) => (p.v > a.v ? p : a));
+  const kept = pts.filter((p, i) => p.t < end && (i % step === 0 || i === pts.length - 1 || p === best));
+  if (b.px != null && start < pts[0].t) kept.unshift({ t: start, v: b.px * b.n });
+  // It holds its last worth until now; a finished bet ends on what it came to.
+  kept.push({ t: end, v: b.st === "open" ? pts[pts.length - 1].v : b.back });
+  return kept;
+}

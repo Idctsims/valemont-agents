@@ -4,23 +4,27 @@ import { CaretDown } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { LegBlocks, LegItem, MoneyLine, doneBlocks, openBlocks, plColour, useLive } from "@/components/betting/bet-pieces";
-import { startText } from "@/components/betting/parlay-card";
+import { LegBlocks, LegItem, MoneyLine, doneBlocks, openBlocks, plColour, useLive, useNight } from "@/components/betting/bet-pieces";
+import { Face, startText } from "@/components/betting/parlay-card";
 import { Segmented } from "@/components/betting/segmented";
 import {
-  PAGE_BETS, PERIODS, SHOWS, betTitle, byCloseness, curvePoints, dayName, doneLine, money, openNote, shortDay, signedMoney, standing,
-  stateLine, subject, type BetDay, type BetDetail, type DoneBet, type MyBetsHome, type Period, type Show,
+  clockAt, lastPlay, livePage, lostToday, pct, photoOf, playWords, pricedAt, type LiveBet, type LivePage, type Night, type Ride,
+} from "@/lib/betting/live-bets";
+import {
+  PAGE_BETS, PERIODS, SHOWS, betTitle, byCloseness, curvePoints, dayName, doneLine, money, openNote, shortDay, signedMoney,
+  stateLine, subject, type BetDay, type BetLeg, type DoneBet, type MyBetsHome, type Period, type Show,
 } from "@/lib/betting/my-bets";
-import type { GameLive } from "@/lib/betting/parlays";
+import { legGame, normName, type GameLive } from "@/lib/betting/parlays";
 
 // My Bets (the approved mock, design-mocks/my-bets-mock.html): the owner's real
 // Kalshi bets and what they made. The profit line falls in small steps and jumps
-// on a win; every bet shows one block per leg. Every figure is the database's.
+// on a win; every bet shows one block per leg. While a leg of an open bet is playing, the
+// page opens on what the bets are worth right now (design-mocks/live-mock.html).
+// Every figure is the database's.
 
 const PERIOD: Record<Period, string> = { week: "Week", month: "Month", all: "All" };
 const SHOW: Record<Show, string> = { all: "All", won: "Won", cash: "Cashed out", lost: "Lost" };
 const NONE: Record<Show, string> = { all: "No bet has finished yet.", won: "No bet has won yet.", cash: "You haven't cashed one out yet.", lost: "No bet has lost." };
-const OPEN_ROWS = 4;
 
 const betHref = (k: string) => `/betting/mybets/${encodeURIComponent(k)}`;
 const listHref = (show: Show, limit: number) => {
@@ -68,22 +72,148 @@ function Profit({ page }: { page: MyBetsHome }) {
   );
 }
 
-function OpenBet({ d, live, now }: { d: BetDetail; live: Record<string, GameLive>; now: number }) {
-  const s = standing(d, live, now);
-  const note = openNote(s, (at) => startText(at, now));
-  const rows = (s.playing.length ? s.playing : s.later).slice(0, s.playing.length ? OPEN_ROWS : 2);
+const pOf = (x: LiveBet, l: BetLeg) => x.now?.l[`${l.m}:${l.side}`];
+
+/** What a bet is worth, beside what Kalshi would pay for it this minute. */
+function Foot({ x }: { x: LiveBet }) {
+  if (x.fate === "won") return <p className="border-t border-hit px-4 py-3 text-sm text-text">Kalshi pays when the games are final</p>;
+  if (!x.now) return null;
   return (
-    <li data-testid="my-bet" data-bet={d.bet.k} data-status="open" className="rounded-inner border border-border bg-surface px-4 pt-4">
-      <h3 className="font-display text-2xl text-text"><Link href={betHref(d.bet.k)} className="hover:underline">{betTitle(d.bet)}</Link></h3>
-      <div className="mt-3"><LegBlocks blocks={openBlocks(s)} label={note} /></div>
-      <p className="mt-2 text-sm text-text-muted">{d.bet.combo ? note : subject(d.bet)}</p>
-      {d.bet.note && <Check />}
-      <ul className="mt-1">{rows.map(([l, st]) => <LegItem key={`${l.m}-${l.side}`} leg={l} st={st} d={d} live={live} now={now} />)}</ul>
-      <Link href={betHref(d.bet.k)} data-testid="my-bet-open"
-            className="tap mt-1 flex items-center border-t border-border text-sm font-semibold text-accent-ink">
-        {d.legs.length > 1 ? `See all ${d.legs.length} legs` : "See the bet"}
-      </Link>
+    <p data-testid="my-bet-worth" className="flex flex-wrap justify-between gap-x-4 rounded-b-inner bg-surface-2 px-4 py-3 text-sm text-text">
+      <span>{x.now.w === undefined ? "Can't be priced right now" : <>Worth <b className="font-semibold tabular-nums">{money(x.now.w)}</b></>}</span>
+      {x.now.x === undefined ? <span className="text-text-muted">No offer posted</span>
+        : <span>Kalshi pays now <b className="font-semibold tabular-nums">{money(x.now.x)}</b></span>}
+    </p>
+  );
+}
+
+/** An open bet: its chance, a block per leg, and the legs most likely to lose it. The whole card opens it. */
+function OpenBet({ x, live, now }: { x: LiveBet; live: Record<string, GameLive>; now: number }) {
+  const { d, s, fate } = x, b = d.bet, won = fate === "won";
+  const note = openNote(s, (at) => startText(at, now));
+  const from = s.playing.length ? s.playing : s.later;
+  const rows = won ? [] : from.slice(0, 2), more = won ? 0 : from.length - rows.length;
+  return (
+    <li data-testid="my-bet" data-bet={b.k} data-status="open" data-fate={fate}
+        className={`relative rounded-inner border transition-colors ${won ? "border-hit bg-pick" : "border-border bg-surface hover:border-text-muted"}`}>
+      <div className="px-4 pb-3 pt-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-display text-2xl text-text">
+            <Link href={betHref(b.k)} data-testid="my-bet-open" className="after:absolute after:inset-0 after:rounded-inner">
+              {won ? `Won ${money(b.win ?? 0)}` : betTitle(b)}
+            </Link>
+          </h3>
+          {!won && x.now?.c !== undefined && (
+            <p data-testid="my-bet-chance" className="shrink-0 font-display text-2xl tabular-nums text-text">{pct(x.now.c)}<span className="sr-only"> chance</span></p>
+          )}
+        </div>
+        <div className="mt-3"><LegBlocks blocks={openBlocks(s)} label={note} /></div>
+        <p className="mt-2 text-sm text-text-muted">{b.combo ? note : subject(b)}</p>
+        {b.note && <Check />}
+        {rows.length > 0 && <ul className="mt-1">{rows.map(([l, st]) => <LegItem key={`${l.m}-${l.side}`} leg={l} st={st} d={d} live={live} now={now} p={pOf(x, l)} />)}</ul>}
+        {more > 0 && <p className="text-sm text-text-muted">and {more} more {s.playing.length ? "playing" : "to come"}</p>}
+      </div>
+      <Foot x={x} />
     </li>
+  );
+}
+
+// --------------------------------------------------------------------------- while games are on
+
+function Hero({ page, night, live, now }: { page: LivePage; night: Night | null; live: Record<string, GameLive>; now: number }) {
+  const play = lastPlay(night, now);
+  const legs = page.bets.flatMap((x) => x.d.legs.map((leg) => ({ d: x.d, leg })));
+  const said = play && playWords(play, legs);
+  const n = page.bets.length - page.unpriced;
+  return (
+    <section aria-label="Right now" data-testid="live-now">
+      <p data-testid="live-worth" className="font-display text-display tabular-nums text-text">{n ? money(page.worth) : "No price yet"}</p>
+      <p className="mt-1.5 max-w-measure text-lg text-text-muted">
+        {n > 0 && `What your ${n === 1 ? "open bet is" : `${n} open bets are`} worth right now. You put in ${money(page.staked)}.`}
+        {page.unpriced > 0 && ` ${page.unpriced === 1 ? "1 bet" : `${page.unpriced} bets`} can't be priced right now.`}
+      </p>
+      {page.stale !== undefined && (
+        <p role="alert" data-testid="live-stale" className="mt-1.5 font-semibold text-danger">Prices were last read at {pricedAt(page.stale, now)}. They may be out of date.</p>
+      )}
+      <div aria-live="polite" data-testid="live-last" className="mt-4 flex min-h-14 items-center gap-3 rounded-inner bg-pick px-3.5 py-2 text-text">
+        {play && said ? (
+          <>
+            <Face leg={said.leg} game={said.d && legGame(said.leg, said.d.games, live)} img={photoOf(said.leg, live, normName)} />
+            <p><b className="font-semibold">{said.text}.</b> Your bets are worth {money(play.d)} {play.d < 0 ? "less" : "more"}.</p>
+          </>
+        ) : <p>Updates as each play happens.</p>}
+      </div>
+    </section>
+  );
+}
+
+function Riding({ ride, live, now }: { ride: Ride[]; live: Record<string, GameLive>; now: number }) {
+  return (
+    <section aria-labelledby="live-ride">
+      <h2 id="live-ride" className="font-display text-2xl text-text">Most riding on</h2>
+      <ul data-testid="live-ride" className="mt-1">
+        {ride.map((r) => (
+          <LegItem key={`${r.leg.m}-${r.leg.side}`} leg={r.leg} st={r.st} d={r.d} live={live} now={now} end={(
+            <span className="block text-right"><b className="block font-mono text-lg font-semibold tabular-nums text-text">{money(r.v)}</b>
+              <span className="text-xs text-text-muted">in {r.n} bet{r.n === 1 ? "" : "s"}</span></span>
+          )} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const PLAYS = 6;
+
+function Tonight({ night, bets }: { night: Night; bets: LiveBet[] }) {
+  const [all, setAll] = useState(false);
+  const legs = bets.flatMap((x) => x.d.legs.map((leg) => ({ d: x.d, leg })));
+  return (
+    <section aria-labelledby="live-tonight">
+      <h2 id="live-tonight" className="font-display text-2xl text-text">Tonight so far</h2>
+      {night.night.length === 0 && <p className="mt-2 text-text-muted">Nothing has moved your bets yet.</p>}
+      <ol data-testid="live-tonight" className="mt-1.5">
+        {night.night.slice(0, all ? undefined : PLAYS).map((p) => {
+          const w = playWords(p, legs);
+          return (
+            <li key={p.id} className="flex items-baseline gap-3 border-b border-border py-2.5 text-text">
+              <time dateTime={new Date(p.at * 1000).toISOString()} className="w-16 shrink-0 text-sm tabular-nums text-text-muted">{clockAt(p.at)}</time>
+              <span className="min-w-0 flex-1">{w.text}{w.detail && <span className="block text-sm text-text-muted">{w.detail}</span>}</span>
+              <span className={`shrink-0 font-mono font-semibold tabular-nums ${plColour(p.d)}`}>{signedMoney(p.d)}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {!all && night.night.length > PLAYS && (
+        <button type="button" onClick={() => setAll(true)} className="tap text-sm font-semibold text-accent-ink">Show all {night.night.length}</button>
+      )}
+    </section>
+  );
+}
+
+/** Bets that can no longer win, until Kalshi closes them and they join the history. */
+function Out({ page, home }: { page: LivePage; home: MyBetsHome }) {
+  const lost = lostToday(home);
+  if (!page.out.length && !lost) return null;
+  return (
+    <section aria-labelledby="live-out" className="mt-3.5 rounded-inner border border-border px-4 py-3">
+      <h3 id="live-out" className="font-semibold text-text">Out today</h3>
+      <ul data-testid="live-out">
+        {page.out.map(({ d, s }) => (
+          <li key={d.bet.k} data-testid="my-bet" data-bet={d.bet.k} data-status="open" data-fate="out">
+            <Link href={betHref(d.bet.k)} className="tap flex items-center justify-between gap-4 text-sm text-text-muted hover:underline">
+              <span>{d.bet.combo ? openNote({ ...s, playing: [], later: [...s.later, ...s.playing] }, () => "").replace(/, next game $/, "") : subject(d.bet)}</span>
+              <span className="font-mono tabular-nums text-text">{signedMoney(-(d.bet.risk ?? d.bet.staked))}</span>
+            </Link>
+          </li>
+        ))}
+        {lost && (
+          <li><a href="#my-bets-history" className="tap flex items-center justify-between gap-4 text-sm text-text-muted hover:underline">
+            <span>{lost.n} finished bet{lost.n === 1 ? "" : "s"} lost</span><span className="font-mono tabular-nums text-text">{signedMoney(lost.pl)}</span>
+          </a></li>
+        )}
+      </ul>
+    </section>
   );
 }
 
@@ -208,19 +338,26 @@ function StandsOut({ f }: { f: MyBetsHome["facts"] }) {
   );
 }
 
-export function MyBetsView({ page, show, limit }: { page: MyBetsHome; show: Show; limit: number }) {
+export function MyBetsView({ page, night: first, show, limit }: { page: MyBetsHome; night: Night | null; show: Show; limit: number }) {
   const { live, now } = useLive(page.open, page.as_of);
+  const [on, setOn] = useState(false);
+  const night = useNight(first, page.open.length > 0, on);
+  const lp = useMemo(() => livePage(page.open, night, live, now), [page.open, night, live, now]);
+  if (on !== lp.playing) setOn(lp.playing);
   const state = stateLine(page.state, page.as_of);
   const empty = page.open.length === 0 && page.counts.all === 0;
-  return (
-    <div data-testid="my-bets-page" data-state={page.state.s}>
-      <h1 className="sr-only">My Bets</h1>
-      {empty ? (
-        <p data-testid="my-bets-empty" className="text-lg text-text">
-          {page.state.s === "connected" ? "No Kalshi bets yet. Each one shows up here a few minutes after you place it."
-            : "Your bets show up here once Kalshi has been read."}
-        </p>
-      ) : page.counts.all > 0 && <Profit page={page} />}
+  const bets = lp.bets.length > 0 && (
+    <ul className="mt-3.5 flex flex-col gap-3.5">{lp.bets.map((x) => <OpenBet key={x.d.bet.k} x={x} live={live} now={now} />)}</ul>
+  );
+  const open = page.open.length > 0 && (
+    <section aria-labelledby="my-bets-open">
+      <h2 id="my-bets-open" className="font-display text-2xl text-text">{lp.playing ? "Your bets" : "Open now"}</h2>
+      {bets}
+      <Out page={lp} home={lp.playing ? page : { ...page, days: [] }} />
+    </section>
+  );
+  const status = (
+    <>
       <p data-testid="my-bets-state" role={state.bad ? "alert" : undefined}
          className={`mt-2 text-sm ${state.bad ? "font-semibold text-danger" : "text-text-muted"}`}>{state.text}</p>
       {page.checks > 0 && (
@@ -229,18 +366,35 @@ export function MyBetsView({ page, show, limit }: { page: MyBetsHome; show: Show
           {page.uncounted > 0 && ` ${page.uncounted === page.checks ? (page.checks === 1 ? "It isn't" : "They aren't") : `${page.uncounted} of them ${page.uncounted === 1 ? "isn't" : "aren't"}`} in the total.`}
         </p>
       )}
+    </>
+  );
+  return (
+    <div data-testid="my-bets-page" data-state={page.state.s} data-live={lp.playing}>
+      <h1 className="sr-only">My Bets</h1>
+      {lp.playing && (
+        <div className="mb-12 border-b border-border pb-12">
+          <Hero page={lp} night={night} live={live} now={now} />
+          <div className="mt-8 grid gap-9 lg:grid-bets lg:items-start lg:gap-x-14">
+            <div className="min-w-0">{open}</div>
+            <div className="flex min-w-0 flex-col gap-9">
+              <Riding ride={lp.ride} live={live} now={now} />
+              {night && <Tonight night={night} bets={[...lp.bets, ...lp.out]} />}
+            </div>
+          </div>
+        </div>
+      )}
+      {empty ? (
+        <p data-testid="my-bets-empty" className="text-lg text-text">
+          {page.state.s === "connected" ? "No Kalshi bets yet. Each one shows up here a few minutes after you place it."
+            : "Your bets show up here once Kalshi has been read."}
+        </p>
+      ) : page.counts.all > 0 && <Profit page={page} />}
+      {status}
       {!empty && (
         <div className="mt-9 grid gap-9 lg:grid-bets lg:items-start lg:gap-x-14">
           <div className="flex min-w-0 flex-col gap-9 lg:col-start-2">
-          {page.open.length > 0 && (
-            <section aria-labelledby="my-bets-open">
-              <h2 id="my-bets-open" className="font-display text-2xl text-text">Open now</h2>
-              <ul className="mt-3.5 flex flex-col gap-3.5">
-                {page.open.map((d) => <OpenBet key={d.bet.k} d={d} live={live} now={now} />)}
-              </ul>
-            </section>
-          )}
-          {page.counts.all > 0 && <StandsOut f={page.facts} />}
+            {!lp.playing && open}
+            {page.counts.all > 0 && <StandsOut f={page.facts} />}
           </div>
           <div className="min-w-0 lg:col-start-1 lg:row-start-1"><History page={page} show={show} limit={limit} /></div>
         </div>

@@ -1,10 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { pollNight } from "@/app/(app)/betting/mybets/actions";
 import { pollParlays } from "@/app/(app)/betting/parlays/actions";
 import { Face, startText } from "@/components/betting/parlay-card";
 import { requests } from "@/components/betting/parlays-view";
+import { pct, type Night } from "@/lib/betting/live-bets";
 import { legLine, standing, type BetDetail, type BetLeg } from "@/lib/betting/my-bets";
 import { inferLeg, legGame, legKey, normName, type GameLive, type LegLive } from "@/lib/betting/parlays";
 
@@ -44,6 +47,28 @@ export function useLive(bets: BetDetail[], asOf: string): { live: Record<string,
     return () => clearInterval(timer);
   }, [playing, waiting, refresh]);
   return { live, now };
+}
+
+/** What the open bets are worth, read again every 30 s while games are on and every minute otherwise.
+ *  When a bet opens or closes, the page itself is read again. */
+export function useNight(first: Night | null, open: boolean, playing: boolean): Night | null {
+  const router = useRouter();
+  const [night, setNight] = useState(first);
+  const known = useRef(first && Object.keys(first.bets).sort().join());
+  useEffect(() => {
+    if (!open) return;
+    const timer = setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      const r = await pollNight().catch(() => null);            // offline: what is on screen stays
+      if (!r?.ok || !r.night) return;
+      setNight(r.night);
+      const now = Object.keys(r.night.bets).sort().join();
+      if (known.current !== null && known.current !== now) router.refresh();
+      known.current = now;
+    }, playing ? POLL_MS : 60_000);
+    return () => clearInterval(timer);
+  }, [open, playing, router]);
+  return night;
 }
 
 export type Block = "hit" | "miss" | "rest" | number;
@@ -89,8 +114,10 @@ function Disc({ hit }: { hit: boolean }) {
 }
 
 /** A leg: face, what it needs, and where it stands. */
-export function LegItem({ leg: raw, st, d, live, now }: {
+export function LegItem({ leg: raw, st, d, live, now, p, end }: {
   leg: BetLeg; st?: LegLive; d: BetDetail; live: Record<string, GameLive>; now: number;
+  /** Its chance right now; what stands at the end of the row instead of its count. */
+  p?: number; end?: React.ReactNode;
 }) {
   const game = legGame(raw, d.games, live);
   const leg = inferLeg(raw, game) as BetLeg;
@@ -117,10 +144,11 @@ export function LegItem({ leg: raw, st, d, live, now }: {
         )}
       </span>
       <span className="shrink-0">
-        {hit || miss ? <Disc hit={hit} /> : counting ? (
+        {hit || miss ? <Disc hit={hit} /> : end ?? (counting ? (
           <span className="font-mono tabular-nums"><b className="text-xl font-semibold text-text">{st.now}</b>
-            <span className="text-sm text-text-muted">/{st.target}</span></span>
-        ) : null}
+            <span className="text-sm text-text-muted">/{st.target}</span>
+            {p !== undefined && <span className="block text-right text-xs text-text-muted">{pct(p)}</span>}</span>
+        ) : p !== undefined ? <span className="font-mono text-xl font-semibold tabular-nums text-text">{pct(p)}</span> : null)}
       </span>
     </li>
   );
