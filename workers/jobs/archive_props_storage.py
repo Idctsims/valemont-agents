@@ -4,7 +4,7 @@
 
 Design and rules: docs/props_archive_storage.md. In short:
 
-* the same selection as the Postgres job (jobs/archive_nfl_props.py), as four
+* the selection of jobs/archive_nfl_props.py, as four
   deterministic gzip-JSONL objects per week: markets, settlements, candles,
   prints, under ``2026/week-NN/rR/`` in the private bucket;
 * a manifest line per object in ``docs/props_archive/manifest.jsonl``
@@ -16,8 +16,8 @@ Design and rules: docs/props_archive_storage.md. In short:
 * revision N ≥ 2 only when revision N − 1 recorded unsettled markets.
 
 **Store only (preregistration_nfl.md §8.1).** It never reads an object back and
-never writes Postgres. It logs only what the Postgres job logs (markets,
-settled, unsettled, candle and print rows, games pending), plus byte counts and
+never writes Postgres. It logs only counts (markets, settled, unsettled,
+candle and print rows, games pending), plus byte counts and
 hashes.
 """
 
@@ -138,7 +138,7 @@ def object_key(week: int, revision: int, kind: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Fetch (the Postgres job's selection, no database)
+# Fetch (no database)
 # ---------------------------------------------------------------------------
 
 def collect(week: int, schedule: Any, client: Any, now: datetime) -> Week:
@@ -290,7 +290,7 @@ def _run(week: int, revision: int, *, schedule: Any, client: Any, store: Store,
          manifest_path: Path, now: datetime) -> int:
     if not FIRST_STORAGE_WEEK <= week <= LAST_STORAGE_WEEK:
         raise Refused(f"storage holds weeks {FIRST_STORAGE_WEEK}–{LAST_STORAGE_WEEK}; "
-                      f"week {week} stays in Postgres")
+                      f"weeks 1–5 are in 2026/postgres-weeks-01-05/")
     manifest = load_manifest(manifest_path)
     check_revision(manifest, week, revision)
     recorded = entries(manifest, week, revision)
