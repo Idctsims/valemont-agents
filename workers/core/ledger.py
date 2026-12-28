@@ -6869,6 +6869,12 @@ def my_bets_save(fills: Sequence[Mapping[str, Any]], settlements: Sequence[Mappi
     return new_fills, new_settlements, changed
 
 
+def my_bets_settled(*, conn: psycopg.Connection | None = None) -> set[str]:
+    """Every market Kalshi has settled for the owner."""
+    with _brief_conn(conn) as c:
+        return {r[0] for r in c.execute("SELECT ticker FROM my_bet_settlements WHERE NOT is_test").fetchall()}
+
+
 def my_bets_undescribed(limit: int, *, conn: psycopg.Connection | None = None) -> list[str]:
     """Bets whose market has no words yet, open ones first."""
     with _brief_conn(conn) as c:

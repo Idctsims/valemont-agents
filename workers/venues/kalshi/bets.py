@@ -10,9 +10,12 @@ throughout. No I/O, no SQL.
 
 Kalshi records a trade's direction only, so selling YES and buying NO look the
 same. A trade against what is held closes that first, at the held side's price;
-the rest opens the other side. Where an event does not net, Kalshi keeps both
-sides and pays both: each such pair is worth exactly $1, which the closing
-trade's price already counted, so it is taken off the settlement.
+the rest opens the other side.
+
+A settlement's counts are everything traded each way, sold contracts included,
+and Kalshi pays only what was still held (read on 2026-12-28). Were an event
+ever to pay both sides in full, each pair's $1 is already in the closing trade's
+price, so it comes off. A payout that is neither gets no profit and a check.
 """
 
 from __future__ import annotations
@@ -115,10 +118,13 @@ def work_out(fills: Sequence[Fill], settlement: Settlement | None, position: Pos
 
     if settlement is not None:
         s = settlement
-        got_back += s.revenue - min(s.yes_count, s.no_count)
+        pairs = min(s.yes_count, s.no_count)
+        full = {"yes": s.yes_count, "no": s.no_count}.get(s.result)     # None: scalar or a fair price
+        paid_twice = full is not None and pairs > 0 and s.revenue == full
+        got_back += s.revenue - (pairs if paid_twice else 0)
         closed_at, at_risk = s.at, ZERO
         status = "settled"
-        if ordered and held == s.yes_count == s.no_count == s.revenue == 0:
+        if ordered and held == 0 and s.yes_count == s.no_count and s.revenue == 0:
             status, closed_at = "sold", last
         elif s.result in ("yes", "no") and held > 0:
             status = "won" if s.result == side else "lost"
@@ -126,6 +132,9 @@ def work_out(fills: Sequence[Fill], settlement: Settlement | None, position: Pos
             explained = False
             check = "some trades are missing" if not ordered else (
                 f"Kalshi settled {_n(abs(s.yes_count - s.no_count))} contracts; our trades show {_n(held)}")
+        elif full is not None and s.revenue not in (full, full - pairs):
+            explained = False
+            check = f"Kalshi paid ${s.revenue:.2f}, which its {_n(full - pairs)} winning contracts don't explain"
     elif position is not None and position.settled and held > 0:
         # Archived without a settlement row: Kalshi's own realised profit is all there is.
         status, closed_at, at_risk = "settled", position.at, ZERO

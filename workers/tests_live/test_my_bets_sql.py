@@ -34,9 +34,10 @@ class MyBetsCase(RankSqlCase):
                 raise unittest.SkipTest("db/110 not pasted")
 
     def run_job(self, conn: psycopg.Connection, reader: FakeReader, client: FakeClient | None = None) -> str:
-        aj._scopes_ok_on = None
+        aj._scopes_ok_on, aj._worked_out = None, False
         patches = [mock.patch.object(ledger, n, lambda *a, _f=getattr(ledger, n), **k: _f(*a, **{**k, "conn": conn}))
-                   for n in ("my_bets_state", "my_bets_status", "my_bets_save", "my_bets_undescribed", "my_bets_describe")]
+                   for n in ("my_bets_state", "my_bets_status", "my_bets_save", "my_bets_undescribed", "my_bets_describe",
+                             "my_bets_settled")]
         for p in patches:
             p.start()
         try:
@@ -65,6 +66,7 @@ class TheJobOnRealSql(MyBetsCase):
             self.assertEqual((b["status"], float(b["profit"]), float(b["got_back"])), ("won", 5.83, 10.0))
             again = self.run_job(conn, FakeReader(fills=[fill(i, t)], settlements=[settled(t)]))
             self.assertTrue(again.startswith("trades=0 new, settled=0 new, bets changed=0"), again)
+            self.assertIn(t, ledger.my_bets_settled(conn=conn))
             st = ledger.my_bets_state(conn=conn)
             self.assertEqual(st.status, "connected")
             self.assertIsNotNone(st.backfilled_at)

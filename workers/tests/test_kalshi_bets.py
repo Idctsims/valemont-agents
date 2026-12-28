@@ -79,6 +79,25 @@ class Money(unittest.TestCase):
             b = work_out(fills, s(result, revenue, yes="10", no="4"), None)
             self.assertEqual((b.profit, b.check), (D(revenue) - 4 - 2, None))
 
+    def test_cashed_out_then_the_market_settled(self) -> None:
+        """Kalshi's counts are everything bought and sold; it pays only what was still held (2026-12-28)."""
+        b = work_out([f("yes", "1000", "0.001", "0.06"), f("no", "1000", "0.003", "0.10", at=5)],
+                     s("no", "0", yes="1000", no="1000"), None)
+        self.assertEqual((b.status, b.staked, b.got_back, b.profit), ("sold", D("1.16"), D(3), D("1.84")))
+        self.assertEqual((b.closed_at, b.check), (T0 + timedelta(minutes=5), None))
+
+    def test_part_cashed_out_and_the_rest_settled(self) -> None:
+        fills = [f("yes", "100", "0.01"), f("no", "25", "0.20", at=5)]
+        won = work_out(fills, s("yes", "75", yes="100", no="25"), None)
+        self.assertEqual((won.status, won.got_back, won.profit, won.check), ("won", D(80), D(79), None))
+        lost = work_out(fills, s("no", "0", yes="100", no="25"), None)
+        self.assertEqual((lost.status, lost.got_back, lost.profit, lost.check), ("lost", D(5), D(4), None))
+
+    def test_a_payout_the_counts_cannot_explain_is_not_a_profit(self) -> None:
+        b = work_out([f("yes", "10", "0.40"), f("no", "4", "0.50", at=5)], s("yes", "7", yes="10", no="4"), None)
+        self.assertIsNone(b.profit)
+        self.assertIn("paid $7.00", b.check or "")
+
     def test_order_is_by_time_not_by_arrival(self) -> None:
         fills = [f("no", "10", "0.60", at=5), f("yes", "10", "0.40")]
         b = work_out(fills, None, None)
