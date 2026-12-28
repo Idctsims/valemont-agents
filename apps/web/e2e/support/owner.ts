@@ -401,6 +401,15 @@ export async function addTestEntry(kind: "deposit" | "adjustment", amount: strin
   });
 }
 
+/** The five TEST bets of My Bets (db/110 add_test_my_bets): E2E- tickers, never
+ *  beside a real one. Safe to run again. */
+export async function addTestMyBets() {
+  await asOwner(async (supabase) => {
+    const { error } = await supabase.rpc("add_test_my_bets", { p_marker: e2eMarker() });
+    if (error) throw new Error(`test bets failed: ${error.message}`);
+  });
+}
+
 /**
  * If earlier runs left the test entries netting to anything but zero (a run
  * that died between a deposit and its correction, or 2026-10-10's row 34),

@@ -128,7 +128,7 @@ export function UnitSwitch() {
       {opts.map((o) => (
         <button key={o.u} type="button" data-testid={`unit-${o.u}`} aria-pressed={unit === o.u} aria-label={o.label}
                 onClick={() => setUnit(o.u)}
-                className={`tap inline-flex items-center justify-center rounded-inner px-3 font-mono text-base transition-colors ${
+                className={`inline-flex min-h-11 w-9 items-center justify-center rounded-inner font-mono sm:w-11 text-base transition-colors ${
                   unit === o.u ? "bg-accent text-on-accent" : "text-text-muted hover:text-text"}`}>
           {o.face}
         </button>

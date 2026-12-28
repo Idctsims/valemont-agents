@@ -148,21 +148,26 @@ export async function createPlacement(supabase: SupabaseClient, commitmentId: nu
 /** The day's tickets whose latest mark is placed (one read; never throws: the cards just go without the tag). */
 export async function loadPlacedIds(supabase: SupabaseClient, ids: number[]): Promise<number[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await supabase.from("parlay_placements").select("commitment_id, placed")
-    .in("commitment_id", ids).order("created_at", { ascending: false }).order("id", { ascending: false });
+  const [{ data, error }, bets] = await Promise.all([
+    supabase.from("parlay_placements").select("commitment_id, placed")
+      .in("commitment_id", ids).order("created_at", { ascending: false }).order("id", { ascending: false }),
+    supabase.rpc("my_bets_placed", { p_ids: ids }),
+  ]);
+  // A real bet found on Kalshi (db/110) is placed, whatever the marks say.
+  if (bets.error) console.error(`my_bets_placed: ${bets.error.message}`);
+  const placed = new Set<number>(((bets.data as (number | string)[] | null) ?? []).map(Number));
   if (error) {
     console.error(`parlay_placements: ${error.message}`);
-    return [];
+    return [...placed];
   }
   const seen = new Set<number>();
-  const placed: number[] = [];
   for (const r of (data ?? []) as { commitment_id: number; placed: boolean }[]) {
     const id = Number(r.commitment_id);
     if (seen.has(id)) continue;
     seen.add(id);
-    if (r.placed) placed.push(id);
+    if (r.placed) placed.add(id);
   }
-  return placed;
+  return [...placed];
 }
 
 /** The day menu (db/092). Never throws: the page keeps its arrows if the menu can't load. */
