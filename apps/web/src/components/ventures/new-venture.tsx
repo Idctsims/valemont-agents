@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 
 import { createVenture } from "@/app/(app)/ventures/actions";
 
-/** "+ Venture": a quiet text action that becomes a name field. */
+/** "Add a venture": a quiet text action that becomes a name field. */
 export function NewVenture() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -18,9 +18,9 @@ export function NewVenture() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="tap mt-4 inline-flex items-center rounded-pill px-3 -ml-3 text-sm text-accent transition-colors hover:bg-surface-2"
+        className="tap mt-6 mb-4 inline-flex items-center rounded-pill border border-border px-5 font-medium text-text transition-colors hover:bg-surface-2"
       >
-        + Venture
+        Add a venture
       </button>
     );
   }

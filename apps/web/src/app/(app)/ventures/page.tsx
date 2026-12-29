@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { Fold } from "@/components/ui/fold";
+import { Bay } from "@/components/ventures/bay";
 import { NewVenture } from "@/components/ventures/new-venture";
-import { VentureRow } from "@/components/ventures/venture-row";
 import { requireOwner } from "@/lib/auth";
 import { localToday } from "@/lib/goals/period";
 import { createClient } from "@/lib/supabase/server";
@@ -14,30 +15,25 @@ export const metadata: Metadata = { title: "Ventures" };
 export default async function VenturesPage() {
   await requireOwner();
   const supabase = await createClient();
-  const today = localToday();
   const all = await listVentures(supabase);
   const live = ledgerOrder(all.filter((v) => !v.archived_at));
   const archived = ledgerOrder(all.filter((v) => v.archived_at));
 
   return (
-    <div className="lg:max-w-3xl">
-      <header className="mb-8 lg:mb-12">
-        <h1 className="font-display text-4xl text-text lg:text-display">Ventures</h1>
-      </header>
-
-      <ul data-testid="ventures" className="border-t border-border">
-        {live.map((v) => (
-          <VentureRow key={v.id} venture={v} openDates={v.open_dates} today={today} />
-        ))}
-      </ul>
-      {archived.length > 0 && (
-        <Fold label="Archived" count={archived.length} testId="ventures-archived">
-          {archived.map((v) => (
-            <VentureRow key={v.id} venture={v} openDates={v.open_dates} today={today} />
-          ))}
-        </Fold>
-      )}
-      <NewVenture />
-    </div>
+    <>
+      <Bay ventures={live} today={localToday()} />
+      <div className="mt-6 lg:max-w-3xl">
+        <NewVenture />
+        {archived.length > 0 && (
+          <Fold label="Put away" count={archived.length} testId="ventures-archived">
+            {archived.map((v) => (
+              <li key={v.id} data-testid="venture-row" data-slug={v.slug} className="border-b border-border last:border-b-0">
+                <Link href={`/ventures/${v.slug}`} className="tap flex items-center font-display text-xl text-text">{v.name}</Link>
+              </li>
+            ))}
+          </Fold>
+        )}
+      </div>
+    </>
   );
 }

@@ -103,7 +103,7 @@ export function Dailies({ data, today, week, tabs }: { data: State; today: strin
       {adding ? (
         <DailyForm ideas={ideas} onAdd={add} onClose={rooms.length ? () => setAdding(false) : undefined} />
       ) : (
-        <div className="goals-focus" role="status">
+        <div className="scene-card" role="status">
           <h3 className="font-display text-3xl text-text">
             {all ? "The whole place is lit" : counted ? `${rooms.find((r) => r.d.id === last!.id)?.d.title ?? "That one"} done` : on ? `${rooms.length - on} to go` : "A fresh start"}
           </h3>
@@ -159,7 +159,7 @@ function DailyForm({ ideas, onAdd, onClose }: { ideas: string[]; onAdd: (t: stri
   const [value, setValue] = useState("");
   return (
     <form
-      className="goals-focus"
+      className="scene-card"
       onSubmit={(e) => {
         e.preventDefault();
         onAdd(value);
@@ -174,13 +174,13 @@ function DailyForm({ ideas, onAdd, onClose }: { ideas: string[]; onAdd: (t: stri
         enterKeyHint="done"
         aria-label="New daily"
         placeholder="Something you do every day"
-        className="goals-input"
+        className="scene-input"
       />
       {ideas.length > 0 && (
-        <div className="goals-chips">{ideas.map((i) => <button key={i} type="button" onClick={() => onAdd(i)}>{i}</button>)}</div>
+        <div className="scene-chips">{ideas.map((i) => <button key={i} type="button" onClick={() => onAdd(i)}>{i}</button>)}</div>
       )}
-      <div className="goals-acts">
-        <button type="submit" className="goals-go">Add it</button>
+      <div className="scene-acts">
+        <button type="submit" className="scene-go">Add it</button>
         {onClose && <button type="button" onClick={onClose}>Cancel</button>}
       </div>
     </form>

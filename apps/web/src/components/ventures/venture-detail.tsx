@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "@phosphor-icons/react";
+import { ChartLineUp, Check, FileText, Gavel, ImageSquare, LinkedinLogo, PuzzlePiece, type Icon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useId, useOptimistic, useState, useTransition } from "react";
 
@@ -24,9 +24,10 @@ import {
   STAGE_LABEL,
   WORKSTREAM_STATES,
   defaultDue,
-  dueLabel,
+  dueWords,
   logStamp,
   metaLine,
+  moveSince,
   type LogEntry,
   type LogKind,
   type Stage,
@@ -35,11 +36,16 @@ import {
   type Workstream,
 } from "@/lib/ventures/types";
 
-import { Chips, InlineText, MoreMenu, SectionLabel } from "./parts";
+import { useWags } from "@/components/wags/wags-provider";
+import { FIRST_STEPS, placeOf } from "@/lib/ventures/place";
 
-// /ventures/[slug]: one venture, readable in ten seconds. Hero, then NEXT
-// (the largest text below the hero), blockers if any, workstreams, dates,
-// this week's linked goals, notes and the running log. Every write is a
+import { NextForm } from "./next-form";
+import { Chips, InlineText, SectionLabel } from "./parts";
+import { PlaceArt } from "./place-art";
+
+// /ventures/[slug]: one venture as its own place (the approved mock, owner,
+// Dec 29): the drawing, then the next move, its pieces, dates, this week's
+// linked goals, notes and the story so far. Every write is a
 // server action applied optimistically; a failed save reverts and says why.
 
 type Model = { venture: Venture; workstreams: Workstream[]; dates: VentureDate[]; log: LogEntry[] };
@@ -85,6 +91,8 @@ export function VentureDetail({
   const [saving, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(startEditing);
+  const [wholeStory, setWholeStory] = useState(false);
+  const wags = useWags();
 
   function run(c: Change, action: () => Promise<ActionResult>) {
     startTransition(async () => {
@@ -122,202 +130,223 @@ export function VentureDetail({
   const doneDates = model.dates.filter((d) => d.done_at);
   const wsName = (id: string | null) => model.workstreams.find((w) => w.id === id)?.name ?? null;
 
-  return (
-    <article aria-busy={saving} data-testid="venture-detail" className="lg:max-w-3xl">
-      <Link href="/ventures" className="tap -ml-3 mb-2 inline-flex items-center rounded-pill px-3 text-sm text-text-muted hover:bg-surface-2 hover:text-text">
-        Ventures
-      </Link>
+  const place = placeOf(v);
+  const lit = !!v.next_action;
+  const since = moveSince(model.log, v.next_action);
+  const setNext = (next: string) => editVenture({ next_action: next });
+  const moveDone = () => {
+    const was = `Done: ${v.next_action}`;
+    startTransition(() => {
+      change({ t: "log", entry: { id: `pending-${crypto.randomUUID()}`, kind: "milestone", entry: was, created_at: new Date().toISOString(), pending: true } });
+    });
+    run({ t: "venture", patch: { next_action: null } }, async () => {
+      const r = await updateVenture(v.id, { next_action: null });
+      return r.ok ? addLogEntry(v.id, "milestone", was) : r;
+    });
+  };
+  const archive = (away: boolean) =>
+    run({ t: "venture", patch: { archived_at: away ? new Date().toISOString() : null } }, () => setVentureArchived(v.id, away));
+  const row = (w: Workstream) => (
+    <WorkstreamRow
+      key={w.id}
+      ws={w}
+      dates={model.dates.filter((d) => d.workstream_id === w.id)}
+      today={today}
+      onEdit={(patch) => editWorkstream(w.id, patch)}
+      onToggleDate={toggleDate}
+      onAddDate={(label, due) => newDate(w.id, label, due)}
+    />
+  );
 
-      {/* Hero */}
-      <header className="mb-10 flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="font-display text-4xl text-text text-balance lg:text-display">{v.name}</h1>
-          <p className="mt-2 flex flex-wrap gap-x-3 font-mono text-sm text-text-muted">
-            {metaLine(v) && <span data-testid="venture-meta">{metaLine(v)}</span>}
-            {v.archived_at && <span>archived</span>}
-            {saving && <span>saving</span>}
-          </p>
-          {v.tagline && <p className="mt-2 text-sm text-text-muted text-pretty">{v.tagline}</p>}
+  return (
+    <article aria-busy={saving} data-testid="venture-detail">
+      <header className={`scene place-hero place-${place} ${lit ? "" : "place-off"}`}>
+        <span aria-hidden className="place-rays" />
+        <span aria-hidden className="place-sun" />
+        <Link href="/ventures" className="place-back">All ventures</Link>
+        <div className="place-title">
+          <h1 className="font-display">{v.name}</h1>
+          {v.tagline && <p>{v.tagline}</p>}
         </div>
-        <MoreMenu
-          label="Venture actions"
-          items={[
-            { label: "Edit details", onSelect: () => setEditing(true) },
-            v.archived_at
-              ? { label: "Restore", onSelect: () => run({ t: "venture", patch: { archived_at: null } }, () => setVentureArchived(v.id, false)) }
-              : {
-                  label: "Archive",
-                  danger: true,
-                  onSelect: () =>
-                    run({ t: "venture", patch: { archived_at: new Date().toISOString() } }, () => setVentureArchived(v.id, true)),
-                },
-          ]}
-        />
+        <PlaceArt place={place} lit={lit} wide />
+        <span aria-hidden className="place-ground" />
       </header>
 
-      {error && (
-        <p role="alert" className="-mt-6 mb-8 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      <section aria-label="Next action" className="scene-card">
+        {lit ? (
+          <>
+            <p className="text-sm text-text-muted">Next move</p>
+            <InlineText
+              testId="venture-next"
+              label="Next action"
+              value={v.next_action}
+              placeholder="What's the one next move?"
+              maxLength={300}
+              className="font-display text-3xl text-text"
+              onSave={(next) => editVenture({ next_action: next })}
+              actions={(edit) => (
+                <>
+                  {since && <p className="mt-1 text-sm text-text-muted">{since}</p>}
+                  <div className="scene-acts">
+                    <button type="button" className="scene-go" onClick={moveDone}>Done</button>
+                    <button type="button" onClick={edit}>Change it</button>
+                  </div>
+                </>
+              )}
+            />
+          </>
+        ) : (
+          <NextForm name={v.name} ideas={nextIdeas(model.workstreams)} onSet={setNext} />
+        )}
+        {v.blockers && (
+          <div className="mt-4 border-t border-border pt-3">
+            <p className="text-sm text-danger">Blocked</p>
+            <InlineText
+              label="Blockers"
+              value={v.blockers}
+              placeholder="Nothing blocking"
+              multiline
+              maxLength={2000}
+              className="text-base text-text"
+              onSave={(next) => editVenture({ blockers: next })}
+            />
+          </div>
+        )}
+        {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+      </section>
 
       {editing && <DetailsForm venture={v} onCancel={() => setEditing(false)} onSave={(patch) => { setEditing(false); editVenture(patch); }} />}
 
-      {/* NEXT: the largest text below the hero */}
-      <section aria-label="Next action" className="mb-10">
-        <SectionLabel>Next</SectionLabel>
-        <InlineText
-          testId="venture-next"
-          label="Next action"
-          value={v.next_action}
-          placeholder="What's the one next move?"
-          maxLength={300}
-          className="text-2xl font-medium text-text"
-          onSave={(next) => editVenture({ next_action: next })}
-        />
-      </section>
-
-      {v.blockers && (
-        <section aria-label="Blockers" className="relative mb-10 pl-4">
-          <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-danger" />
-          <SectionLabel>Blocked</SectionLabel>
-          <InlineText
-            label="Blockers"
-            value={v.blockers}
-            placeholder="Nothing blocking"
-            multiline
-            maxLength={2000}
-            className="text-base text-danger"
-            onSave={(next) => editVenture({ blockers: next })}
-          />
-        </section>
-      )}
-
-      {/* Workstreams */}
-      <section aria-label="Workstreams" className="mb-10">
-        <SectionLabel aside={`${model.workstreams.filter((w) => w.state === "active").length} active`}>Workstreams</SectionLabel>
-        <ul className="border-t border-border">
-          {shown.map((w) => (
-            <WorkstreamRow
-              key={w.id}
-              ws={w}
-              dates={model.dates.filter((d) => d.workstream_id === w.id)}
-              today={today}
-              onEdit={(patch) => editWorkstream(w.id, patch)}
-              onToggleDate={toggleDate}
-              onAddDate={(label, due) => newDate(w.id, label, due)}
+      <div className="place-body">
+        <div>
+          <section aria-label="Workstreams" className="mb-9">
+            <SectionLabel>In the works</SectionLabel>
+            {shown.length ? (
+              <ul>{shown.map(row)}</ul>
+            ) : (
+              <p className="text-sm text-text-muted">Break it into parts once you know them, like permitting or legal.</p>
+            )}
+            <AddLine
+              action="Add a piece"
+              placeholder="Workstream name"
+              onAdd={(name) =>
+                run(
+                  {
+                    t: "ws-add",
+                    ws: { id: crypto.randomUUID(), venture_id: v.id, name, state: "active", next_action: null, notes: null, sort_order: 1000 },
+                  },
+                  () => addWorkstream(v.id, name),
+                )
+              }
             />
-          ))}
-        </ul>
-        {parked.length > 0 && (
-          <Fold label="Parked" count={parked.length} testId="workstreams-parked">
-            {parked.map((w) => (
-              <WorkstreamRow
-                key={w.id}
-                ws={w}
-                dates={model.dates.filter((d) => d.workstream_id === w.id)}
-                today={today}
-                onEdit={(patch) => editWorkstream(w.id, patch)}
-                onToggleDate={toggleDate}
-                onAddDate={(label, due) => newDate(w.id, label, due)}
-              />
-            ))}
-          </Fold>
-        )}
-        <AddLine
-          action="+ Workstream"
-          placeholder="Workstream name"
-          onAdd={(name) =>
-            run(
-              {
-                t: "ws-add",
-                ws: { id: crypto.randomUUID(), venture_id: v.id, name, state: "active", next_action: null, notes: null, sort_order: 1000 },
-              },
-              () => addWorkstream(v.id, name),
-            )
-          }
-        />
-      </section>
+          </section>
 
-      {/* Dates */}
-      <section aria-label="Dates" className="mb-10">
-        <SectionLabel aside={`${openDates.length} open`}>Dates</SectionLabel>
-        {openDates.length === 0 ? (
-          <p className="border-t border-border py-3 text-sm text-text-muted">No open dates.</p>
-        ) : (
-          <ul className="border-t border-border">
-            {openDates.map((d) => (
-              <DateRow key={d.id} date={d} workstream={wsName(d.workstream_id)} today={today} onToggle={() => toggleDate(d)} />
-            ))}
-          </ul>
-        )}
-        {doneDates.length > 0 && (
-          <Fold label="Done" count={doneDates.length} testId="dates-done">
-            {doneDates.map((d) => (
-              <DateRow key={d.id} date={d} workstream={wsName(d.workstream_id)} today={today} onToggle={() => toggleDate(d)} />
-            ))}
-          </Fold>
-        )}
-        <DateForm today={today} onAdd={(label, due) => newDate(null, label, due)} />
-      </section>
+          {parked.length > 0 && (
+            <section aria-label="Later" className="mb-9" data-testid="workstreams-parked">
+              <SectionLabel>Later</SectionLabel>
+              <ul>{parked.map(row)}</ul>
+            </section>
+          )}
 
-      {goals.length > 0 && (
-        <section aria-label="This week's goals" className="mb-10">
-          <SectionLabel>This week</SectionLabel>
-          <ul className="border-t border-border">
-            {goals.map((g) => (
-              <li key={g.id} className="flex items-center gap-3 border-b border-border py-2.5 text-sm">
-                <span
-                  aria-hidden
-                  className={`flex size-4 shrink-0 items-center justify-center rounded-pill border-2 ${
-                    g.status === "done" ? "border-accent bg-accent text-on-accent" : "border-text-muted"
-                  }`}
-                >
-                  {g.status === "done" && <Check size={10} weight="bold" />}
-                </span>
-                <span className={g.status === "open" ? "text-text" : "text-text-muted line-through"}>{g.title}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          <section aria-label="Dates" className="mb-9">
+            <SectionLabel>Dates</SectionLabel>
+            {openDates.length === 0 ? (
+              <p className="text-sm text-text-muted">No open dates.</p>
+            ) : (
+              <ul>
+                {openDates.map((d) => (
+                  <DateRow key={d.id} date={d} workstream={wsName(d.workstream_id)} today={today} onToggle={() => toggleDate(d)} />
+                ))}
+              </ul>
+            )}
+            <DateForm today={today} onAdd={(label, due) => newDate(null, label, due)} />
+            {doneDates.length > 0 && (
+              <Fold label="Done" count={doneDates.length} testId="dates-done">
+                {doneDates.map((d) => (
+                  <DateRow key={d.id} date={d} workstream={wsName(d.workstream_id)} today={today} onToggle={() => toggleDate(d)} />
+                ))}
+              </Fold>
+            )}
+          </section>
 
-      {/* Notes */}
-      <section aria-label="Notes" className="mb-10">
-        <SectionLabel>Notes</SectionLabel>
-        <InlineText
-          label="Notes"
-          value={v.notes}
-          placeholder="Add notes"
-          multiline
-          maxLength={20000}
-          className="text-base text-text"
-          onSave={(next) => editVenture({ notes: next })}
-        />
-      </section>
-
-      {/* Log */}
-      <section aria-label="Log">
-        <SectionLabel aside={`${model.log.length} ${model.log.length === 1 ? "entry" : "entries"}`}>Log</SectionLabel>
-        <ul className="border-t border-border">
-          {model.log.map((l) => (
-            <LogRow key={l.id} entry={l} />
-          ))}
-        </ul>
-        {/* At the end, as the brief has it; the list itself reads newest first. */}
-        <div className="mt-4">
-          <LogComposer
-            onAdd={(kind, entry) =>
-              run(
-                { t: "log", entry: { id: `pending-${crypto.randomUUID()}`, kind, entry, created_at: new Date().toISOString(), pending: true } },
-                () => addLogEntry(v.id, kind, entry),
-              )
-            }
-          />
+          {goals.length > 0 && (
+            <section aria-label="This week's goals" className="mb-9">
+              <SectionLabel>This week</SectionLabel>
+              <ul>
+                {goals.map((g) => (
+                  <li key={g.id} className="flex items-center gap-3 border-b border-border py-3 last:border-b-0">
+                    <span className={`piece-mark size-6 ${g.status === "done" ? "piece-done" : ""}`} aria-hidden>
+                      {g.status === "done" && <Check size={12} weight="bold" />}
+                    </span>
+                    <span className={g.status === "open" ? "text-text" : "text-text-muted line-through"}>{g.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-      </section>
+
+        <div>
+          {metaLine(v) && (
+            <section aria-label="Your part" className="mb-9">
+              <SectionLabel>Your part</SectionLabel>
+              <p data-testid="venture-meta" className="text-text">{metaLine(v)}</p>
+            </section>
+          )}
+
+          <section aria-label="Notes" className="mb-9">
+            <SectionLabel>Notes</SectionLabel>
+            <InlineText
+              label="Notes"
+              value={v.notes}
+              placeholder="Add notes"
+              multiline
+              maxLength={20000}
+              className="text-base text-text"
+              onSave={(next) => editVenture({ notes: next })}
+            />
+          </section>
+
+          <section aria-label="Log" className="mb-6">
+            <SectionLabel>Story so far</SectionLabel>
+            <LogComposer
+              onAdd={(kind, entry) =>
+                run(
+                  { t: "log", entry: { id: `pending-${crypto.randomUUID()}`, kind, entry, created_at: new Date().toISOString(), pending: true } },
+                  () => addLogEntry(v.id, kind, entry),
+                )
+              }
+            />
+            <ul className="story">
+              {(wholeStory ? model.log : model.log.slice(0, STORY)).map((l) => <LogRow key={l.id} entry={l} />)}
+            </ul>
+            {!wholeStory && model.log.length > STORY && (
+              <button type="button" onClick={() => setWholeStory(true)} className="tap text-sm text-accent-ink">All {model.log.length}</button>
+            )}
+          </section>
+
+          <div className="scene-acts">
+            <button type="button" onClick={() => wags.open()}>Ask Wags about this</button>
+            <button type="button" onClick={() => setEditing(true)}>Edit details</button>
+            {v.archived_at ? (
+              <button type="button" onClick={() => archive(false)}>Bring it back</button>
+            ) : (
+              <button type="button" onClick={() => archive(true)}>Put it away</button>
+            )}
+          </div>
+          {v.archived_at && <p className="mt-3 text-sm text-text-muted">Put away. It&apos;s off the bay until you bring it back.</p>}
+        </div>
+      </div>
     </article>
   );
+}
+
+const STORY = 8;
+
+/** The pieces' own next actions make the best chips; easy ones when there are none. */
+function nextIdeas(ws: Workstream[]): string[] {
+  const own = ws.filter((w) => w.state === "active" && w.next_action).map((w) => w.next_action!);
+  return own.length ? own.slice(0, 4) : FIRST_STEPS;
 }
 
 // ------------------------------------------------------------------ parts
@@ -341,7 +370,7 @@ function DetailsForm({
   const [stage, setStage] = useState<Stage | null>(venture.stage);
   const field = (key: keyof typeof f, label: string, max: number, multiline = false) => (
     <label className="block">
-      <span className="label-mono text-text-muted">{label}</span>
+      <span className="text-sm text-text-muted">{label}</span>
       {multiline ? (
         <textarea
           value={f[key]}
@@ -365,7 +394,7 @@ function DetailsForm({
     <form
       data-testid="venture-details-form"
       aria-label="Edit details"
-      className="mb-10 flex flex-col gap-5 border-y border-border py-6"
+      className="mt-6 flex flex-col gap-5 rounded-card border border-border bg-surface p-5 lg:max-w-3xl"
       onSubmit={(e) => {
         e.preventDefault();
         if (!f.name.trim()) return;
@@ -386,7 +415,7 @@ function DetailsForm({
       {field("tagline", "Tagline", 200)}
       {field("role", "Your role", 120)}
       <div>
-        <span className="label-mono text-text-muted">Stage</span>
+        <span className="text-sm text-text-muted">Stage</span>
         <div className="mt-2">
           <Chips label="Stage" options={STAGES} value={stage} onChange={setStage} render={(s) => STAGE_LABEL[s]} allowNone />
         </div>
@@ -403,6 +432,21 @@ function DetailsForm({
       </div>
     </form>
   );
+}
+
+const STATE_LABEL = { active: "In the works", parked: "Later", done: "Done" } as const;
+const KIND_LABEL = { note: "Note", decision: "Decision", milestone: "Milestone" } as const;
+
+const PIECES: [RegExp, Icon][] = [
+  [/network|linkedin|people|outreach/i, LinkedinLogo],
+  [/render|design|brand|photo|look/i, ImageSquare],
+  [/permit|filing|paper|application|license/i, FileText],
+  [/invest|raise|money|fund|sales|revenue/i, ChartLineUp],
+  [/legal|law|contract|compliance/i, Gavel],
+];
+function PieceIcon({ name }: { name: string }) {
+  const I = PIECES.find(([re]) => re.test(name))?.[1] ?? PuzzlePiece;
+  return <I size={23} weight="fill" />;
 }
 
 export function WorkstreamRow({
@@ -425,33 +469,35 @@ export function WorkstreamRow({
   const openCount = dates.filter((d) => !d.done_at).length;
 
   return (
-    <li data-testid="workstream-row" data-state={ws.state} className="border-b border-border">
+    <li data-testid="workstream-row" data-state={ws.state} className="border-b border-border last:border-b-0">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panel}
         onClick={() => setOpen((o) => !o)}
-        className="tap flex w-full items-start gap-4 py-3 text-left"
+        className="tap flex w-full items-center gap-3 py-3 text-left"
       >
+        <span aria-hidden className={`piece-mark ${ws.state === "done" ? "piece-done" : ws.state === "parked" ? "piece-later" : ""}`}>
+          {ws.state === "done" ? <Check size={22} weight="bold" /> : <PieceIcon name={ws.name} />}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-3">
             <span className={`text-base font-medium ${ws.state === "done" ? "text-text-muted line-through" : "text-text"}`}>{ws.name}</span>
-            {ws.state !== "active" && <span className="font-mono text-xs text-text-muted">{ws.state}</span>}
           </span>
           {/* Open, the editable field below says it; closed, this line does. */}
           {ws.next_action && !open && <span className="mt-1 block text-sm text-text-muted text-pretty">{ws.next_action}</span>}
         </span>
         {openCount > 0 && (
-          <span className="shrink-0 pt-0.5 font-mono text-xs text-text-muted tabular-nums">
+          <span className="shrink-0 text-sm text-text-muted">
             {openCount} {openCount === 1 ? "date" : "dates"}
           </span>
         )}
       </button>
       {open && (
-        <div id={panel} className="flex flex-col gap-4 pb-5 pl-4">
-          <Chips label={`${ws.name} state`} options={WORKSTREAM_STATES} value={ws.state} onChange={(s) => s && onEdit({ state: s })} />
+        <div id={panel} className="flex flex-col gap-4 pb-5 pl-14">
+          <Chips label={`${ws.name} state`} options={WORKSTREAM_STATES} value={ws.state} onChange={(s) => s && onEdit({ state: s })} render={(s) => STATE_LABEL[s]} />
           <div>
-            <span className="label-mono text-text-muted">Next action</span>
+            <span className="text-sm text-text-muted">Next action</span>
             <InlineText
               label={`${ws.name} next action`}
               value={ws.next_action}
@@ -462,7 +508,7 @@ export function WorkstreamRow({
             />
           </div>
           <div>
-            <span className="label-mono text-text-muted">Notes</span>
+            <span className="text-sm text-text-muted">Notes</span>
             <InlineText
               label={`${ws.name} notes`}
               value={ws.notes}
@@ -521,9 +567,9 @@ function DateRow({
         </span>
       </button>
       <span className="min-w-0 flex-1">
-        <span className={`block text-sm ${done ? "text-text-muted line-through" : "text-text"}`}>{date.label}</span>
-        <span className="flex flex-wrap gap-x-3 font-mono text-xs text-text-muted">
-          <span className={late ? "text-danger" : ""}>{dueLabel(date.due_on, today)}</span>
+        <span className={`block text-base ${done ? "text-text-muted line-through" : "text-text"}`}>{date.label}</span>
+        <span className="flex flex-wrap gap-x-3 text-sm text-text-muted">
+          <span className={late ? "text-danger" : ""}>{dueWords(date.due_on, today)}</span>
           {workstream && <span>{workstream}</span>}
         </span>
       </span>
@@ -538,7 +584,7 @@ function DateForm({ today, onAdd }: { today: string; onAdd: (label: string, due:
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="tap -ml-3 mt-1 inline-flex items-center rounded-pill px-3 text-sm text-accent hover:bg-surface-2">
-        + Date
+        Add a date
       </button>
     );
   }
@@ -571,7 +617,7 @@ function DateForm({ today, onAdd }: { today: string; onAdd: (label: string, due:
         value={due}
         onChange={(e) => setDue(e.target.value)}
         aria-label="Due on"
-        className="tap border-b border-border bg-transparent font-mono text-xs text-text outline-none focus:border-accent"
+        className="tap border-b border-border bg-transparent text-sm text-text outline-none focus:border-accent"
       />
       <button type="submit" className="tap rounded-pill px-3 text-sm font-medium text-accent hover:bg-surface-2">
         Add
@@ -635,7 +681,7 @@ function LogComposer({ onAdd }: { onAdd: (kind: LogKind, entry: string) => void 
         setKind("note");
       }}
     >
-      <Chips label="Entry kind" options={LOG_KINDS} value={kind} onChange={(k) => k && setKind(k)} />
+      <Chips label="Entry kind" options={LOG_KINDS} value={kind} onChange={(k) => k && setKind(k)} render={(k) => KIND_LABEL[k]} />
       <div className="flex items-center gap-2 border-b border-border focus-within:border-accent">
         <input
           value={value}
@@ -659,16 +705,13 @@ export function LogRow({ entry }: { entry: LogEntry }) {
   const auto = entry.kind === "auto";
   const marked = entry.kind === "decision" || entry.kind === "milestone";
   return (
-    <li data-testid="log-entry" data-kind={entry.kind} className="border-b border-border py-3">
-      <p className="flex flex-wrap gap-x-3 font-mono text-xs text-text-muted">
+    <li data-testid="log-entry" data-kind={entry.kind}>
+      <p className="flex flex-wrap gap-x-3 text-sm text-text-muted">
         <span>{logStamp(entry.created_at)}</span>
-        {/* Outlined, not just accent-coloured: Day's accent is nearly the
-            body text's brown, and a decision must stand out in both themes. */}
-        {marked && <span className="rounded-pill border border-current px-1.5 text-accent">{entry.kind}</span>}
-        {auto && <span>auto</span>}
+        {marked && <span className="font-medium text-accent-ink">{KIND_LABEL[entry.kind as "decision" | "milestone"]}</span>}
         {entry.pending && <span>saving</span>}
       </p>
-      <p className={`mt-1 text-pretty ${auto ? "text-sm text-text-muted" : "text-base text-text"}`}>{entry.entry}</p>
+      <p className={`text-pretty ${auto ? "text-sm text-text-muted" : "text-base text-text"}`}>{entry.entry}</p>
     </li>
   );
 }
