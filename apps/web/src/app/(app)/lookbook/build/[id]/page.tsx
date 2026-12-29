@@ -21,14 +21,12 @@ export default async function BuildPage({ params }: PageProps<"/lookbook/build/[
   if (!view) notFound();
   const n = view.rows.length;
   const matched = view.rows.filter((r) => r.model.pieceId !== null).length;
-  const summary = n === 0 ? "No clothing in this image to build from."
-    : `${n === 1 ? "One piece" : `${n} pieces`} in the reference. ${matched === n ? "All on your Rack." : `${matched} on your Rack; ${n - matched} you can find.`}`;
+  const summary = matched === n ? "You have something for every piece." : `You have something for ${matched} of ${n}. The rest you can find.`;
+  if (n === 0) return <LookbookHeader title="Nothing to build" summary="There are no clothes in this photo." />;
   return (
     <>
-      <LookbookHeader title="Build this look" summary={summary}>
-        <AskWagsFit label="Build this look" />
-      </LookbookHeader>
-      {n > 0 && <BuildRows view={view} />}
+      <BuildRows view={view} summary={summary} />
+      <AskWagsFit label="Build this look" />
     </>
   );
 }

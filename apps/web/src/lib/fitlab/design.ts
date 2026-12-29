@@ -67,3 +67,25 @@ export function sizeCells(p: {
   if (p.trouser_break) cells.push({ value: p.trouser_break[0].toUpperCase() + p.trouser_break.slice(1), label: "Trouser break" });
   return cells;
 }
+
+const said = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A look's name from what's in it: the layer or top with the bottoms, else its first pieces. */
+export function lookName(items: { slot: string | null; category: string }[]): string {
+  const of = (slot: string) => items.find((i) => i.slot === slot)?.category;
+  const picks = [of("outer") ?? of("top"), of("bottom")].filter((x): x is string => !!x);
+  const words = picks.length === 2 ? picks : [...new Set([...picks, ...items.map((i) => i.category)])].slice(0, 2);
+  return words.length ? said(words.join(" and ")) : "Nothing found in this one";
+}
+
+const noun = (s: string) => (s.toLowerCase().match(/[a-z-]+/g) ?? []).map((w) => w.replace(/s$/, ""));
+
+/** The Rack piece that is the same kind of thing (same slot, and it carries the item's noun), owned before want. */
+export function likeIt<P extends { slot: string; status: string; category: string; title: string | null }>(
+  item: { slot: string | null; category: string }, pieces: P[],
+): P | null {
+  const last = noun(item.category).at(-1);
+  if (!item.slot || !last) return null;
+  const same = pieces.filter((p) => p.slot === item.slot && noun(`${p.category} ${p.title ?? ""}`).includes(last));
+  return same.find((p) => p.status === "owned") ?? same.find((p) => p.status === "want") ?? null;
+}

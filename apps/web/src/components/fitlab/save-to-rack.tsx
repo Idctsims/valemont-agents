@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { saveItem } from "@/app/(app)/lookbook/rack/actions";
-import { button } from "@/components/ui/button";
 import type { ExtractionItem, ProductPage } from "@/lib/fitlab/data";
 import { SLOTS, SLOT_LABEL, type Slot } from "@/lib/fitlab/match";
 
@@ -14,8 +13,6 @@ import { money } from "./piece-image";
 // screenshot, the product's title, price and sizes come with it, and the
 // image is cropped to the product photo; otherwise the item's own box.
 
-const field =
-  "tap w-full rounded-inner border border-border bg-surface-2 px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-accent";
 const WORN = new Set(["clothing", "footwear", "accessory"]);
 
 export function SaveToRack({ item, page, onlyWorn }: { item: ExtractionItem; page: ProductPage | null; onlyWorn: boolean }) {
@@ -47,37 +44,31 @@ export function SaveToRack({ item, page, onlyWorn }: { item: ExtractionItem; pag
 
   if (saved) {
     return (
-      <p data-testid="rack-saved" className="text-sm text-text">
-        On your Rack. <Link href={`/lookbook/rack/${saved}`} className="text-accent-ink underline underline-offset-4">Open it</Link>
+      <p data-testid="rack-saved" className="looked-saved">
+        {status === "owned" ? "In your closet." : "On your list."} <Link href={`/lookbook/rack/${saved}`}>Open it</Link>
       </p>
     );
   }
   return (
-    <div data-testid="save-to-rack" aria-busy={busy} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+    <div data-testid="save-to-rack" aria-busy={busy} className="look-save">
       {page && (
-        <label className="flex items-start gap-3 text-sm text-text">
-          <input type="checkbox" className="mt-1 size-5 accent-accent" checked={useProduct} onChange={(e) => setUseProduct(e.target.checked)} />
+        <label className="look-check">
+          <input type="checkbox" checked={useProduct} onChange={(e) => setUseProduct(e.target.checked)} />
           <span>
-            From the product page: {[page.title, money(page.price, page.currency)].filter(Boolean).join(", ") || "its details"}
-            {page.sizes.length > 0 && <span className="block text-xs text-text-muted">Sizes: {page.sizes.map((s) => s.label).join(", ")}</span>}
+            Use the shop&apos;s details: {[page.title, money(page.price, page.currency)].filter(Boolean).join(", ") || "name, price and sizes"}
+            {page.sizes.length > 0 && <small>Sizes {page.sizes.map((s) => s.label).join(", ")}</small>}
           </span>
         </label>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1.5"><span className="text-sm text-text">Slot</span>
-          <select data-testid="save-slot" className={field} value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-            {SLOTS.map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5"><span className="text-sm text-text">Want or own</span>
-          <select className={field} value={status} onChange={(e) => setStatus(e.target.value as "want" | "owned")}>
-            <option value="want">Want</option><option value="owned">Own it</option>
-          </select>
-        </label>
-      </div>
-      <div>
-        <button type="button" data-testid="save-to-rack-button" className={button.primary} disabled={busy} onClick={save}>
-          {busy ? "Saving" : "Save to Rack"}
+      <div className="look-acts">
+        <select data-testid="save-slot" aria-label="Where it goes" className="look-pick" value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
+          {SLOTS.map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
+        </select>
+        <select aria-label="Want it or own it" className="look-pick" value={status} onChange={(e) => setStatus(e.target.value as "want" | "owned")}>
+          <option value="want">I want it</option><option value="owned">I own it</option>
+        </select>
+        <button type="button" data-testid="save-to-rack-button" className="look-go" disabled={busy} onClick={save}>
+          {busy ? "Saving" : "Save to closet"}
         </button>
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

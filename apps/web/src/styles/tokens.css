@@ -301,6 +301,20 @@
   --fit-works: #23804a;
   --fit-clash: #b8442f;
   --hunt-tile: #ffffff;
+  /* Inspo's corkboard: its frame is the page. */
+  --cork: #c08c55;
+  --cork-dark: #a8763f;
+  --cork-light: #d8a76a;
+  --cork-frame: #5f3a21;
+  --cork-ink: #2c1a0c;
+  --pin: #c2392c;
+  --pin-shine: #ff9a86;
+  --star: #a86f00;
+  --denim-1: #5f83ad;
+  --denim-2: #7095bf;
+  --stitch: #e8b45f;
+  --plaid-1: #6d1f2e;
+  --plaid-2: #20324f;
   --scr-page: #1c1512;
   --scr-seen: #5fd08b;
   --scr-on: #6cb8ff;

@@ -5,7 +5,6 @@ import { useState, useTransition } from "react";
 
 import { checkSize, findItem, type FindResult } from "@/app/(app)/lookbook/inspo/find-actions";
 import { prepareUploads } from "@/app/(app)/lookbook/inspo/actions";
-import { button } from "@/components/ui/button";
 import type { ExtractionItem } from "@/lib/fitlab/data";
 import type { Hit, Lane } from "@/lib/fitlab/finder";
 import type { Fit } from "@/lib/fitlab/match";
@@ -50,27 +49,27 @@ async function cropToUpload(imageUrl: string, box: number[]): Promise<string | n
 
 function Result({ hit, slot, saveHref, sized = true }: { hit: Hit; slot: string | null; saveHref?: (link: string) => string; sized?: boolean }) {
   // A non-clothing item's result goes to Spaces & Gear, not the Rack.
-  const saveLabel = sized ? "Save to Rack" : "Save to Spaces & Gear";
+  const saveLabel = sized ? "Save to closet" : "Save it";
   const [fit, setFit] = useState<{ fit: Fit; size: string | null; blocked: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, run] = useTransition();
   return (
-    <li data-testid="find-result" className="flex gap-3 border-b border-border py-3">
+    <li data-testid="find-result" className="found">
       {hit.thumbnail ? (
         // A shop's own thumbnail through SerpApi or Google's image host (CSP img-src).
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={hit.thumbnail} alt="" className="size-16 shrink-0 rounded-inner bg-surface-2 object-cover" />
-      ) : <span className="imagery-sample size-16 shrink-0 rounded-inner" />}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <a href={hit.link} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-sm text-text underline decoration-border">
+        <img src={hit.thumbnail} alt="" />
+      ) : <span className="found-none" />}
+      <div>
+        <a href={hit.link} target="_blank" rel="noopener noreferrer">
           {hit.title}
         </a>
-        <span className="font-mono text-xs tabular-nums text-text-muted">{[hit.priceText, hit.source].filter(Boolean).join("  ")}</span>
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="found-price">{hit.priceText && <b>{hit.priceText}</b>} {hit.source}</span>
+        <span className="found-acts">
           {!sized ? null : fit ? (
             fit.blocked ? <span className="text-xs text-text-muted">The shop blocked the size check</span> : <FitBadge fit={fit.fit} size={fit.size} />
           ) : (
-            <button type="button" data-testid="find-check-size" className={button.ghost} disabled={busy}
+            <button type="button" data-testid="find-check-size" disabled={busy}
                     onClick={() => run(async () => {
                       const res = await checkSize({ url: hit.link, slot });
                       if (res.ok) setFit({ fit: res.fit, size: res.size, blocked: res.blocked });
@@ -79,7 +78,7 @@ function Result({ hit, slot, saveHref, sized = true }: { hit: Hit; slot: string 
               {busy ? "Checking" : "Check my size"}
             </button>
           )}
-          <Link href={saveHref ? saveHref(hit.link) : `/lookbook/rack?add=${encodeURIComponent(hit.link)}`} data-testid="find-save" className={button.ghost}>{saveLabel}</Link>
+          <Link href={saveHref ? saveHref(hit.link) : `/lookbook/rack?add=${encodeURIComponent(hit.link)}`} data-testid="find-save">{saveLabel}</Link>
         </span>
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
       </div>
@@ -87,7 +86,7 @@ function Result({ hit, slot, saveHref, sized = true }: { hit: Hit; slot: string 
   );
 }
 
-export function FindIt({ item, box, imageUrl, saveHref, heading = "Find it" }: {
+export function FindIt({ item, box, imageUrl, saveHref, heading = "Find it in shops" }: {
   item: ExtractionItem; box: number[]; imageUrl: string | null;
   /** 6.5: where Save to Rack goes (the Build page carries its build and row). */
   saveHref?: (link: string) => string;
@@ -111,13 +110,13 @@ export function FindIt({ item, box, imageUrl, saveHref, heading = "Find it" }: {
   }
 
   return (
-    <section aria-labelledby={`find-${item.id}`} data-testid="find-it" className="flex flex-col gap-3" aria-busy={busy}>
-      <h3 id={`find-${item.id}`} className="font-display text-2xl text-text">{heading}</h3>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" data-testid="find-exact" className={lane === "exact" ? button.primary : button.secondary} disabled={busy} onClick={() => find("exact")}>
-          This exact item
+    <section aria-labelledby={`find-${item.id}`} data-testid="find-it" className="look-find" aria-busy={busy}>
+      <h3 id={`find-${item.id}`}>{heading}</h3>
+      <div className="look-acts">
+        <button type="button" data-testid="find-exact" aria-pressed={lane === "exact"} className="look-soft" disabled={busy} onClick={() => find("exact")}>
+          This exact one
         </button>
-        <button type="button" data-testid="find-similar" className={lane === "similar" ? button.primary : button.secondary} disabled={busy} onClick={() => find("similar")}>
+        <button type="button" data-testid="find-similar" aria-pressed={lane === "similar"} className="look-soft" disabled={busy} onClick={() => find("similar")}>
           Similar ones
         </button>
       </div>
@@ -125,14 +124,14 @@ export function FindIt({ item, box, imageUrl, saveHref, heading = "Find it" }: {
       {error && <p role="alert" data-testid="find-error" className="text-sm text-danger">{error}</p>}
       {res && (
         <>
-          <p data-testid="find-meta" className="font-mono text-xs text-text-muted">
-            {res.results.length} results{res.query ? ` for "${res.query}"` : ""}.{" "}
-            {res.cached ? "Saved from an earlier search, so free." : res.left !== null ? `${res.left} searches left this month.` : ""}
+          <p data-testid="find-meta" className="text-sm text-text-muted">
+            {res.results.length === 1 ? "1 match" : `${res.results.length} matches`}{res.query ? ` for "${res.query}"` : ""}.{" "}
+            {res.cached ? "Kept from an earlier search, so it was free." : res.left !== null ? `${res.left} searches left this month.` : ""}
           </p>
           {res.results.length === 0 ? (
-            <p className="text-sm text-text-muted">Nothing found. Try the other lane, or adjust the box.</p>
+            <p className="text-sm text-text-muted">Nothing found. Try the other button, or fix the box.</p>
           ) : (
-            <ul className="border-t border-border">
+            <ul>
               {res.results.map((h, i) => (
                 <Result key={`${h.link}-${i}`} hit={h} slot={item.slot} saveHref={saveHref}
                         sized={["clothing", "footwear", "accessory"].includes(item.kind)} />
