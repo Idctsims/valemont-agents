@@ -5,6 +5,7 @@
 // rates themselves), a thread rebuilt from its rows, and page context.
 // Run: pnpm test:unit
 
+import { EMPTY_OFFICE, briefing, edgesFrom, screenFor } from "../src/lib/wags/office";
 import { expect, test } from "@playwright/test";
 
 import { alertDue, decide, mockAllowed, monthlyBudget } from "../src/lib/ai/policy";
@@ -265,5 +266,34 @@ test.describe("one voice: Wags speaks from prompts/wags_voice.md", () => {
     expect(PERSONA.startsWith(VOICE), "PERSONA opens with the shared voice").toBe(true);
     expect(PERSONA_VERSION.startsWith(`${VOICE_VERSION}+`)).toBe(true);
     expect(PERSONA).toContain("ALWAYS write one plain sentence before any propose_* call");
+  });
+});
+
+test.describe("the office", () => {
+  test("a question picks the screen, then the page, then the week", () => {
+    expect(screenFor("What should I watch tonight?", null)).toBe("films");
+    expect(screenFor("What's on tonight?", null)).toBe("games");
+    expect(screenFor("Best edges tonight", null)).toBe("edges");
+    expect(screenFor("Should I start something new?", null)).toBe("ventures");
+    expect(screenFor("What should I focus on today?", null)).toBe("goals");
+    expect(screenFor("Hello", { route: "/screening", label: "Screening", pillar: "screening" })).toBe("films");
+    expect(screenFor(null, null)).toBe("goals");
+  });
+
+  test("he opens with what there is, and nothing when there is nothing", () => {
+    expect(briefing(EMPTY_OFFICE)).toEqual([]);
+    const o = { ...EMPTY_OFFICE, move: "Send the Sail Beach Club brief", ventures: [{ name: "Sail Beach Club", slug: "s", moving: true }], films: [{ name: "Holidate", href: "/x", poster: "p", on: "Netflix" }] };
+    expect(briefing(o).map((p) => p.screen)).toEqual(["ventures", "films"]);
+    expect(briefing(o)[1].line).toBe("Holidate, on Netflix. That's the one.");
+  });
+
+  test("a NO edge is worth the rest of YES's chance", () => {
+    const rows = [
+      { market: "A", side: "yes", p: 0.61, ask: 0.54, edge: 0.05 },
+      { market: "B", side: "no", p: 0.4, ask: 0.55, edge: 0.03 },
+      { market: "C", side: "yes", p: 0.4, ask: 0.55, edge: -0.1 },
+    ];
+    expect(edgesFrom({ best_edges_tonight: rows })).toEqual([{ market: "A", cost: 54, worth: 61 }, { market: "No: B", cost: 55, worth: 60 }]);
+    expect(edgesFrom(null)).toEqual([]);
   });
 });

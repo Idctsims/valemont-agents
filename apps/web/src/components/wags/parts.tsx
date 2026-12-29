@@ -8,8 +8,7 @@ import { describeProposal, type VentureNames } from "@/lib/wags/proposals";
 import type { ProposalOutcome, WagsToolName } from "@/lib/wags/tools";
 
 // Wags's pieces, with no data hooks, so /design can render every state from
-// samples. Editorial, not chat bubbles: each turn is a small mono label and a
-// paragraph; exchanges are separated by a hairline.
+// samples. His answers are on paper, yours on the desk's wood (office.tsx).
 
 // ------------------------------------------------------------------ markdown
 
@@ -65,27 +64,18 @@ export function Turn({
 }) {
   const wags = role === "assistant";
   return (
-    <div data-testid={wags ? "wags-turn" : "tsims-turn"} className={wags ? "mt-4" : "pt-6"}>
-      <p className="label-mono flex items-center gap-2 text-text-muted">
-        {wags ? "Wags" : "Tsims"}
-        {streaming && (
-          <span data-testid="wags-streaming" className="inline-flex items-center gap-1 normal-case tracking-normal">
-            <span aria-hidden className="size-1.5 animate-pulse rounded-pill bg-accent" />
-            <span className="sr-only">answering</span>
-          </span>
-        )}
-      </p>
-      <div className={`mt-1.5 text-base text-pretty ${wags ? "text-text" : "whitespace-pre-wrap text-text-muted"}`}>
-        {children}
-      </div>
-      {incomplete && <p className="label-mono mt-2 text-text-muted">Cut short · what arrived is saved</p>}
+    <div data-testid={wags ? "wags-turn" : "tsims-turn"} className={wags ? "office-paper mt-3" : "office-you"}>
+      <p className="sr-only">{wags ? "Wags" : "You"}</p>
+      {streaming && <span data-testid="wags-streaming" className="sr-only">answering</span>}
+      <div className={`text-base text-pretty ${wags ? "" : "whitespace-pre-wrap"}`}>{children}</div>
+      {incomplete && <p className="mt-2 text-sm text-text-muted">Cut short. What arrived is saved.</p>}
     </div>
   );
 }
 
-/** One exchange: the question and everything Wags said to it, under a hairline. */
+/** One exchange: the question and everything Wags said to it. */
 export function Exchange({ children }: { children: React.ReactNode }) {
-  return <section className="border-t border-border pb-6 first:border-t-0 first:pt-0">{children}</section>;
+  return <section className="pb-6">{children}</section>;
 }
 
 // ------------------------------------------------------------------ proposals
@@ -124,20 +114,20 @@ export function ProposalRow({
       data-state={answered ? answered.status : state.kind}
       className="mt-4 border-t border-border pt-3"
     >
-      <p className="label-mono text-text-muted">
-        Proposal · {KIND[tool]}
+      <p className="text-sm text-text-muted">
+        {KIND[tool]}
         {answered && (
           <span className={answered.status === "confirmed" ? "text-hit" : ""}>
-            {" · "}
-            {answered.status === "confirmed" ? "Confirmed" : answered.status === "dismissed" ? "Dismissed" : "Not answered"}
+            {": "}
+            {answered.status === "confirmed" ? "confirmed" : answered.status === "dismissed" ? "dismissed" : "not answered"}
           </span>
         )}
       </p>
-      <p className={`mt-1 text-sm text-pretty ${answered?.status === "dismissed" ? "text-text-muted line-through" : "text-text"}`}>
+      <p className={`mt-1 text-pretty ${answered?.status === "dismissed" ? "text-text-muted line-through" : "text-text"}`}>
         {state.kind === "drafting" ? "Drafting a proposal…" : describeProposal(tool, input, names)}
       </p>
       {answered?.status === "confirmed" && answered.summary && (
-        <p className="mt-1 font-mono text-xs text-text-muted">{answered.summary}</p>
+        <p className="mt-1 text-sm text-text-muted">{answered.summary}</p>
       )}
       {state.kind === "pending" && (
         <>
@@ -165,7 +155,7 @@ export function ProposalRow({
 /** "Context · Ventures · Sail Beach Club", removable. */
 export function ContextChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span data-testid="wags-context-chip" className="inline-flex h-8 max-w-full items-center rounded-pill border border-border pl-3 font-mono text-xs text-text-muted">
+    <span data-testid="wags-context-chip" className="inline-flex h-8 max-w-full items-center rounded-pill border border-border pl-3 text-sm text-text-muted">
       <span className="truncate">Context · {label}</span>
       <button
         type="button"
@@ -179,39 +169,7 @@ export function ContextChip({ label, onRemove }: { label: string; onRemove: () =
   );
 }
 
-export const STARTERS = [
-  { label: "What should I focus on today?", send: true },
-  { label: "What's due this week?", send: true },
-  { label: "Pressure-test an idea", send: false, prefill: "Pressure-test this idea: " },
-  { label: "Summarize my week", send: true },
-] as const;
-
-export function Starters({ onPick }: { onPick: (s: (typeof STARTERS)[number]) => void }) {
-  return (
-    <div data-testid="wags-starters">
-      <p className="font-display text-3xl text-text">Ask Wags.</p>
-      <p className="mt-2 text-sm text-text-muted">He reads your goals, ventures and capital as they stand right now.</p>
-      <ul className="mt-6 border-t border-border">
-        {STARTERS.map((s) => (
-          <li key={s.label} className="border-b border-border">
-            <button
-              type="button"
-              onClick={() => onPick(s)}
-              className="tap flex w-full items-center justify-between gap-4 text-left text-base text-text transition-colors hover:text-accent"
-            >
-              {s.label}
-              <span aria-hidden className="font-mono text-xs text-text-muted">
-                {s.send ? "Ask" : "Draft"}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** The mono footer: "Sonnet · $0.42 of $20 this month", or budget mode. */
+/** The footer: "Sonnet · $0.42 of $20 this month", or budget mode. */
 export function StatusLine({
   model,
   budgetMode,
@@ -225,7 +183,7 @@ export function StatusLine({
 }) {
   const of = `$${spentUsd.toFixed(2)} of $${budgetUsd.toFixed(budgetUsd % 1 ? 2 : 0)} this month`;
   return (
-    <p data-testid="wags-status" className="font-mono text-xs text-text-muted tabular-nums">
+    <p data-testid="wags-status" className="text-sm text-text-muted tabular-nums">
       {budgetMode ? <span className="text-on-pace">Haiku · budget mode</span> : model} · {of}
     </p>
   );
@@ -245,7 +203,7 @@ export function LatestPill({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="tap absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-pill border border-border bg-surface px-3 font-mono text-xs text-text-muted transition-colors hover:text-text"
+      className="tap absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-pill border border-border bg-surface px-3 text-sm text-text transition-colors"
     >
       <ArrowDown size={14} aria-hidden /> latest
     </button>

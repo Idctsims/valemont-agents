@@ -249,6 +249,54 @@
   --city-room: #1d2747;
   --city-wood: #4a3420;
   --city-brick: #c9502f;
+  /* Wags's office. */
+  --office-wall: #2b1d1a;
+  --office-frame: #15161c;
+  --office-sill: #2f1f19;
+  --office-edge: #a8703f;
+  --office-top: #7a4a2c;
+  --office-chip: #43291b;
+  --office-paper: #fbfaf6;
+  --office-worth: #3f5590;
+  --office-cost: #9a6a12;
+  --office-blue: #3c4a86;
+  --office-mint: #cfe3d5;
+  --office-rose: #d8737a;
+  --office-lilac: #a99bd0;
+}
+
+/* His office: dark wood whatever the theme, and paper lying on it. */
+.office {
+  color-scheme: dark;
+  --vm-bg: #21130d;
+  --vm-surface: #21130d;
+  --vm-surface-2: #33201a;
+  --vm-surface-3: #4a3026;
+  --vm-border: #5a4034;
+  --vm-text: #fbf4e8;
+  --vm-text-muted: #cbb8a6;
+  --vm-accent: #e8b04a;
+  --vm-on-accent: #19130b;
+  --vm-accent-ink: #e8b04a;
+  --vm-danger: #ff9b7d;
+  --vm-on-pace: #e8b04a;
+  --vm-hit: #8fd3a4;
+}
+.office .office-paper,
+.office .office-box {
+  color-scheme: light;
+  --vm-bg: #fbfaf6;
+  --vm-surface: #fbfaf6;
+  --vm-surface-2: #eeede7;
+  --vm-surface-3: #dedfd8;
+  --vm-border: #cccec6;
+  --vm-text: #191a17;
+  --vm-text-muted: #62645b;
+  --vm-accent: #17462f;
+  --vm-on-accent: #ffffff;
+  --vm-accent-ink: #17462f;
+  --vm-danger: #ad3a17;
+  --vm-hit: #2c7344;
 }
 
 /* Night keeps an ink tile readable against its own page. */
