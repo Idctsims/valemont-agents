@@ -1347,15 +1347,19 @@ def job_failed(job: str, error: str) -> None:
         )
 
 
-def job_health_rows(*, conn: psycopg.Connection | None = None, boot_at: datetime | None = None) -> list[JobHealth]:
+def job_health_rows(*, conn: psycopg.Connection | None = None, boot_at: datetime | None = None,
+                    start_delays: Mapping[str, int] | None = None) -> list[JobHealth]:
     """Every live job; `stale` by job_stale() on the DATABASE clock (now() is
     read in the same query, so worker clock skew never moves it). With
     `boot_at` (the worker's, ~30 ms off the database's), also
-    `stale_since_boot`."""
+    `stale_since_boot`, counted from the job's first run: boot plus its
+    `start_delays` seconds (0 when absent)."""
+    delays = start_delays or {}
     with _brief_conn(conn) as c:
         rows = c.execute(JOB_HEALTH_ROWS_SQL).fetchall()
     return [JobHealth(r[0], r[1], r[2], r[3], r[4], r[5], job_stale(r[6], r[1], r[2], r[7], r[8]),
-                      None if boot_at is None else job_stale(r[6], r[1], r[2], r[7], r[8], since=boot_at))
+                      None if boot_at is None else job_stale(r[6], r[1], r[2], r[7], r[8],
+                                                             since=boot_at + timedelta(seconds=delays.get(r[0], 0))))
             for r in rows]
 
 

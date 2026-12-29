@@ -405,13 +405,19 @@ def _check_external(row: ledger.JobHealth) -> None:
 #: starts 90 s after boot (sports_live) was past 2x60 s from its last run in
 #: the old process at the monitor's first pass, and pushed a false "needs
 #: attention" + "Recovered" pair on every redeploy (notifications 1080-1085).
+#: The grace counts from each job's OWN first run, boot + its start_delay_s
+#: (START_DELAYS, set beside BOOT_AT): bets_live (60 s, first run at 180 s) was
+#: past 2x60 s from the boot before it could have run, and pushed the same
+#: false pair on each deploy of Dec 28.
 BOOT_AT: datetime | None = None
+START_DELAYS: dict[str, int] = {}
 
 
 def check_health(scheduled: Iterable[str]) -> None:
     """One pass of the monitor over every job_health row this process answers for."""
     watched = set(scheduled)
-    rows = ledger.job_health_rows(boot_at=BOOT_AT) if BOOT_AT is not None else ledger.job_health_rows()
+    rows = (ledger.job_health_rows(boot_at=BOOT_AT, start_delays=START_DELAYS) if BOOT_AT is not None
+            else ledger.job_health_rows())
     for row in rows:
         if row.job in EXTERNAL_JOBS:
             _check_external(row)
@@ -849,7 +855,7 @@ def brief_trigger() -> OrTrigger:
 
 
 def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
-    global BOOT_AT
+    global BOOT_AT, START_DELAYS
     BOOT_AT = datetime.now(timezone.utc)
     jobs = [
         SystemJob("heartbeat", 60, IntervalTrigger(seconds=60), heartbeat),
@@ -991,4 +997,5 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
     names = [j.name for j in jobs] + [MONITOR]
     jobs.append(SystemJob(MONITOR, 60, IntervalTrigger(seconds=60),
                           lambda: monitor_pass(names), start_delay_s=90))
+    START_DELAYS = {j.name: j.start_delay_s for j in jobs}
     return jobs
