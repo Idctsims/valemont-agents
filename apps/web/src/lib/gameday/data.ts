@@ -34,23 +34,29 @@ const SIDES = [
   "hl:participants->home->>logo", "hc:participants->home->>color",
 ].join(",");
 
+/** The posters' extras: the second colours and ESPN's id (it finds the star players). */
+const POSTER = `${SIDES},aa:participants->away->>alt,ha:participants->home->>alt,eid:espn_id`;
+
 /** The games' logos and colours. Cosmetic: a failed read leaves the cards without them, logged, never a broken page. */
 async function withTeams(supabase: SupabaseClient, rows: SlateRow[]): Promise<SlateRow[]> {
   const ids = rows.filter((r) => r.home && r.away).map((r) => r.id);
   if (ids.length === 0) return rows;
-  const { data, error } = await supabase.from("sports_events").select(SIDES).in("id", ids);
+  const { data, error } = await supabase.from("sports_events").select(POSTER).in("id", ids);
   if (error) {
     console.error(`gameday: team faces unread: ${error.message}`);
     return rows;
   }
   const byId = new Map<number, NonNullable<SlateRow["tm"]>>();
+  const eids = new Map<number, string>();
   for (const t of (data ?? []) as unknown as TeamRow[]) {
     const sides = slateSides(t);
     if (sides) byId.set(t.id, sides);
+    if (t.eid) eids.set(t.id, t.eid);
   }
   return rows.map((r) => {
     const tm = byId.get(r.id);
-    return tm ? { ...r, tm } : r;
+    const eid = eids.get(r.id);
+    return { ...r, ...(tm ? { tm } : {}), ...(eid ? { eid } : {}) };
   });
 }
 

@@ -53,6 +53,8 @@ export type SlateRow = {
   test?: boolean;
   /** ESPN's faces for a game's two sides, [away, home] (data.ts adds them; not from db/068). */
   tm?: [SlateSide, SlateSide];
+  /** ESPN's own id for a team game (data.ts adds it): the star players are keyed by it. */
+  eid?: string;
 };
 
 /** db/068 gameday_live(): what moves in play. */
@@ -316,6 +318,28 @@ export function liveClock(r: Pick<SlateRow, "league" | "detail" | "clock" | "sta
   if (end) return { period: `End ${periodShort(r.league, end[1])}` };
   if (/^half\s*time$/i.test(d)) return { period: "Half" };
   return { period: d };
+}
+
+/** The same clock in words: "3:25 left in the 1st", "End of the 1st", "Halftime". */
+export function clockWords(r: Pick<SlateRow, "detail" | "status">): string {
+  const d = (r.detail ?? "").trim();
+  if (!d) return r.status === "delayed" ? "Delayed" : "Under way";
+  const nth = (p: string) => p.replace(/\s+(quarter|half|period)$/i, "");
+  const timed = /^(\d{1,2}:\d{2}(?:\.\d)?)\s*-\s*(.+)$/.exec(d);
+  if (timed) return /^\d/.test(timed[2]) ? `${timed[1]} left in the ${nth(timed[2])}` : `${timed[1]} left in ${timed[2]}`;
+  const end = /^End of (.+)$/i.exec(d);
+  if (end) return /^\d/.test(end[1]) ? `End of the ${nth(end[1])}` : `End of ${end[1]}`;
+  return d;
+}
+
+/** A game worth a wide poster: Alabama, two ranked teams, or one of his leagues on a broadcast network. */
+export function isBig(r: SlateRow): boolean {
+  return !!r.bama || (r.hr != null && r.ar != null) || (r.tier === 1 && ["cfb", "nfl", "nba"].includes(r.league));
+}
+
+/** The wide ones of a list: its first big games, at most a quarter of it (one at least). */
+export function bigIds(rows: readonly SlateRow[]): Set<number> {
+  return new Set(rows.filter(isBig).slice(0, Math.max(1, Math.floor(rows.length / 4))).map((r) => r.id));
 }
 
 export function rankPrefix(rank: number | undefined): string {

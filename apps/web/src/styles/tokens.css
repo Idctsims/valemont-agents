@@ -224,6 +224,17 @@
   --vm-accent-ink: #36558a;
 }
 
+/* Game Day's paper, by day. */
+[data-theme="day"] body:has(.gameday) {
+  --vm-bg: #eceae3;
+  --vm-surface: #fbfaf6;
+  --vm-surface-2: #e2e0d6;
+  --vm-surface-3: #d3d0c4;
+  --vm-border: #e0ddd2;
+  --vm-text: #191a17;
+  --vm-text-muted: #5b5d54;
+}
+
 /* Tech Hub's cool light desk, by day. */
 [data-theme="day"] body:has(.tech) {
   --vm-bg: #f2f4f7;
@@ -397,6 +408,14 @@
   --scr-on: #6cb8ff;
   --scr-like: #ff7a5c;
   --scr-want: #ffc94d;
+  /* Game Day: a poster with no team colours, and the other sports' grounds. */
+  --gm-none: #2b2f3a;
+  --gm-none-2: #3a4050;
+  --gm-f1: #a3120c;
+  --gm-golf: #155a37;
+  --gm-tennis: #20528f;
+  --gm-ufc: #23252b;
+  --gm-mine: #ffd34d;
   /* Capital. */
   --cap-cream: #f5f0e1;
   --cap-mute: #b4c4b9;

@@ -13,7 +13,7 @@ import { SEARCH_MIN } from "@/lib/gameday/search";
 import { LEAGUES, dateLabel, gameDay, isLive, startLabel } from "@/lib/gameday/slate";
 import { slateTeam } from "@/lib/gameday/teams";
 
-// The magnifying glass at Game Day's top right (owner, Nov 21): it opens a
+// Game Day's search (owner, Nov 21): it opens a
 // search box; as the owner types, teams appear with their logos (from the
 // games in sports_events, search.ts), each opening its game: live, else the
 // next, else the last. Asked 200 ms after the last keystroke; a slower,
@@ -72,15 +72,14 @@ export function TeamSearch({ search = findTeams }: { search?: typeof findTeams }
 
   return (
     <>
-      <button type="button" onClick={open} data-testid="team-search-open" aria-label="Search teams"
-              className="tap inline-flex size-11 items-center justify-center rounded-pill border border-border bg-surface text-text hover:border-accent-ink">
-        <MagnifyingGlass size={20} aria-hidden />
+      <button type="button" onClick={open} data-testid="team-search-open" className="gm-find">
+        <MagnifyingGlass size={20} aria-hidden /> Find a team
       </button>
 
       <dialog ref={dialog} data-testid="team-search" aria-label="Search teams"
               onClick={(e) => { if (e.target === dialog.current) close(); }}
               className="m-0 mx-auto mt-4 w-full max-w-xl bg-transparent p-4 text-text backdrop:bg-bg/80 backdrop:backdrop-blur-sm sm:mt-16">
-        <div className="overflow-hidden rounded-inner border border-border bg-surface">
+        <div className="overflow-hidden gm-found">
           <form role="search" onSubmit={(e) => {
             e.preventDefault();
             if (hits[0]) {
@@ -90,7 +89,7 @@ export function TeamSearch({ search = findTeams }: { search?: typeof findTeams }
           }} className="flex items-center gap-2 border-b border-border px-4">
             <MagnifyingGlass size={20} aria-hidden className="shrink-0 text-text-muted" />
             <input ref={input} type="text" inputMode="search" value={q} onChange={(e) => onType(e.target.value)}
-                   data-testid="team-search-input" placeholder="Search teams" aria-label="Team name"
+                   data-testid="team-search-input" placeholder="Find a team" aria-label="Team name"
                    autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
                    className="min-h-14 min-w-0 flex-1 bg-transparent text-lg text-text outline-none placeholder:text-text-muted" />
             <button type="button" onClick={close} aria-label="Close search"
