@@ -224,6 +224,19 @@
   --vm-accent-ink: #36558a;
 }
 
+/* Tech Hub's cool light desk, by day. */
+[data-theme="day"] body:has(.tech) {
+  --vm-bg: #f2f4f7;
+  --vm-surface: #ffffff;
+  --vm-surface-2: #dfe5ee;
+  --vm-surface-3: #cfd7e3;
+  --vm-border: #d5dbe5;
+  --vm-text: #1c2230;
+  --vm-text-muted: #545d70;
+  --vm-accent: #2b5cff;
+  --vm-accent-ink: #2349cc;
+}
+
 /* The rack is a dark room with the lights on the clothes, day and night. */
 .rack-wall {
   color-scheme: dark;
@@ -330,6 +343,19 @@
   --fit-clash: #b8442f;
   --hunt-tile: #ffffff;
   /* The catalog's tiles, by what the thing is. */
+  /* Tech Hub: each app's own color. */
+  --app-claude: #d97757;
+  --app-openai: #2b5cff;
+  --app-vercel: #24262d;
+  --app-supabase: #1f8f63;
+  --app-github: #5a43a8;
+  --app-hn: #ff6a1a;
+  --app-other: #56627a;
+  --app-ring: #2b5cff;
+  --app-badge: #d8342a;
+  --app-prize: #1b3fbf;
+  --app-cup: #ffd34d;
+  --app-why: #ffeeb0;
   --cat-furniture: #e3cbb0;
   --cat-lighting: #f0dc9c;
   --cat-decor: #c9d5bd;

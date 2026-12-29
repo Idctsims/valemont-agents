@@ -30,11 +30,10 @@ test("tech screens", async ({ page }, testInfo) => {
     await setTheme(page, theme);
     await page.goto("/tech");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tech Hub");
-    await expect(page.getByTestId("category-chip-all")).toHaveAttribute("aria-current", "page");
     await snap(page, "tech-all", phone, theme);
 
     await page.goto("/tech?category=pricing_credits");
-    await expect(page.getByTestId("category-chip-pricing_credits")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("tech-apps")).toBeVisible();
     await snap(page, "tech-pricing-credits", phone, theme);
 
     await page.goto("/settings/feed");

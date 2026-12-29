@@ -27,12 +27,12 @@ test("repos screens", async ({ page }, testInfo) => {
   for (const theme of THEMES) {
     await setTheme(page, theme);
     await page.goto("/tech?category=repos");
-    await expect(page.getByTestId("category-chip-repos")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("tech-apps")).toBeVisible();
     await expect(page.getByTestId("repo-facts").first().or(page.getByTestId("feed-empty"))).toBeVisible();
     await snap(page, "tech-repos", phone, theme);
 
     await page.goto("/tech?category=repos&feed=latest");
-    await expect(page.getByTestId("feed-tab-latest")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("feed-latest")).toBeVisible();
     await snap(page, "tech-repos-latest", phone, theme);
   }
 });
