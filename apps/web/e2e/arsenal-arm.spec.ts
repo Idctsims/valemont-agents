@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import { turnOver } from "./support/arsenal";
 import {
   addTestArsenalRef, addTestSave, armVerifyJobs, arsenalRefKey, arsenalSaves, e2eMarker, hasOwner, lastTestArmRequest,
   MARKER_HEADER, runPrefix, signIn, useE2eMarker,
@@ -129,6 +130,7 @@ test.describe("owner", () => {
     const first = page.getByTestId("arm-card").first();
     await expect(page.getByTestId("arm-card")).toHaveCount(3);
     const id = Number(await first.getAttribute("data-ref-id"));
+    await turnOver(page, first);
     const save = first.getByTestId("card-save");
     await expect(save).toHaveAccessibleName("Save");
     const box = (await save.boundingBox())!;
@@ -137,7 +139,6 @@ test.describe("owner", () => {
     await save.click();
     await expect(save).toHaveAttribute("aria-pressed", "true");
     await expect(save).toHaveAccessibleName("Saved");
-    await expect(save).toContainText("Saved");
     await expect(first.getByTestId("card-check")).toHaveText("Checking");
     await expect.poll(() => armVerifyJobs(id)).toBe(1);
     await save.click();

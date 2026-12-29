@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { turnOver } from "./support/arsenal";
 import { addTestArmRef, addTestSave, hasOwner, runPrefix, setTheme, signIn, useE2eMarker } from "./support/owner";
 
 // Screenshot gate for Chat 5 Phase 2: Arm Me (three mock cards streamed in,
@@ -51,6 +52,7 @@ test("arsenal phase 2 screens", async ({ page }, testInfo) => {
     await page.getByTestId("arm-room-boardroom").click();
     await page.getByTestId("arm-submit").click();
     await expect(page.getByTestId("arm-card")).toHaveCount(3);
+    await turnOver(page, page.getByTestId("arm-card").first());
     await page.getByTestId("arm-card").first().getByTestId("card-save").click();
     await expect(page.getByTestId("arm-card").first().getByTestId("card-check")).toHaveText("Checking");
     await snap(page, "arm-me", phone, theme);

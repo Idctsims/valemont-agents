@@ -53,7 +53,16 @@ const none = (seconds: number) => new Response(null, { status: 404, headers: { "
 export async function servePicture(pageUrl: string, width: number): Promise<Response> {
   try {
     const src = await pictureOf(pageUrl);
-    if (!src) return none(DAY);
+    return src ? await serveImage(src, width) : none(DAY);
+  } catch (e) {
+    console.warn(`picture: ${new URL(pageUrl).hostname}: ${e instanceof Error ? e.message : "failed"}`);
+    return none(600);
+  }
+}
+
+/** One picture by its own address, shrunk. */
+export async function serveImage(src: string, width: number): Promise<Response> {
+  try {
     const img = await read(src, "image/avif,image/webp,image/*", IMAGE_BYTES);
     if (!img || !/^image\/(?!svg)/i.test(img.res.headers.get("content-type") ?? "")) return none(DAY);
     const out = await sharp(img.body, { limitInputPixels: 60_000_000 })
@@ -65,7 +74,7 @@ export async function servePicture(pageUrl: string, width: number): Promise<Resp
       headers: { "content-type": "image/webp", "cache-control": `private, max-age=${7 * DAY}, immutable` },
     });
   } catch (e) {
-    console.warn(`picture: ${new URL(pageUrl).hostname}: ${e instanceof Error ? e.message : "failed"}`);
+    console.warn(`picture: ${new URL(src).hostname}: ${e instanceof Error ? e.message : "failed"}`);
     return none(600);
   }
 }

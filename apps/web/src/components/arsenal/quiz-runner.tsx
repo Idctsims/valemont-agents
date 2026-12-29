@@ -52,8 +52,8 @@ export function QuizRunner({ quizId, questions, initial }: {
   if (!q) {
     const right = questions.filter((x) => answers[x.no]?.correct).length;
     return (
-      <section data-testid="quiz-done" aria-label="Quiz results" className="lg:max-w-3xl">
-        <p className="label-mono text-text-muted">This week</p>
+      <section data-testid="quiz-done" aria-label="Quiz results" className="ars-paper ars-quiz">
+        <p className="text-sm text-text-muted">This week</p>
         <p data-testid="quiz-score" className="mt-2 font-display text-5xl leading-none text-text">
           {right} of {questions.length}
         </p>
@@ -63,16 +63,16 @@ export function QuizRunner({ quizId, questions, initial }: {
             return (
               <li key={x.no} data-testid="quiz-review-item" data-correct={a?.correct ?? false}
                   className="border-b border-border py-4">
-                <p className="label-mono text-text-muted">{x.no}. {KIND_ASK[x.kind]}</p>
+                <p className="text-sm text-text-muted">{x.no}. {KIND_ASK[x.kind]}</p>
                 <p className="mt-1 text-base text-text text-pretty">{x.prompt}</p>
                 {a && (
                   <>
                     <p className="mt-2 text-sm text-text text-pretty">
-                      <span className="label-mono mr-2 text-text-muted">Answer</span>{x.options[a.answer]}
+                      <span className="text-sm mr-2 text-text-muted">Answer</span>{x.options[a.answer]}
                     </p>
                     {!a.correct && (
                       <p className="mt-1 text-sm text-text-muted text-pretty">
-                        <span className="label-mono mr-2">Yours</span>{x.options[a.chosen]}
+                        <span className="text-sm mr-2">Yours</span>{x.options[a.chosen]}
                       </p>
                     )}
                   </>
@@ -86,8 +86,8 @@ export function QuizRunner({ quizId, questions, initial }: {
   }
 
   return (
-    <section data-testid="quiz" aria-label="Quiz" aria-busy={busy} className="lg:max-w-3xl">
-      <p data-testid="quiz-progress" className="label-mono text-text-muted">
+    <section data-testid="quiz" aria-label="Quiz" aria-busy={busy} className="ars-paper ars-quiz">
+      <p data-testid="quiz-progress" className="text-sm text-text-muted">
         Question {q.no} of {questions.length}
       </p>
       <h2 className="mt-3 text-lg text-text-muted">{KIND_ASK[q.kind]}</h2>
@@ -111,7 +111,7 @@ export function QuizRunner({ quizId, questions, initial }: {
                 <span>{o}</span>
                 {/* Said in words, not only by colour (owner, Oct 21). */}
                 {state === "right" && (
-                  <span data-testid="quiz-right-label" className="label-mono shrink-0 text-accent">Right answer</span>
+                  <span data-testid="quiz-right-label" className="text-sm shrink-0 text-accent">Right answer</span>
                 )}
               </button>
             </li>

@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import { openPack, openStory } from "./support/arsenal";
 import {
   addTestArsenalDrop, addTestArsenalRef, addTestArsenalWord, arsenalReactions, hasOwner, runPrefix, signIn,
   useE2eMarker,
@@ -17,10 +18,10 @@ import {
 //     and Undo brings it back;
 //   * every reaction button shows its short label (Love / Not for me /
 //     Know it), its accessible name contains it, it is at least 44 px,
-//     and the reactions sit on their own row below the room chip;
+//     and in its story the reactions sit on their own row below the room chip;
 //   * the Power Word's Already know it does the same: hidden into the
 //     fold, still hidden after a reload, Undo restores it;
-//   * the Unverified fold starts closed and shows the reason, muted (never
+//   * the Not confirmed fold starts closed and shows the reason, muted (never
 //     danger red), two lines with "more", never a Checked tag;
 //   * a test drop is invisible without the marker.
 // Test rows are permanent (append-only); names carry the run prefix.
@@ -77,6 +78,7 @@ test.describe("owner", () => {
 
   test("a drop renders the Power Word and every card field, in slot order", async () => {
     await page.goto("/arsenal");
+    await openPack(page);
     await expect(page.getByTestId("power-word-lemma")).toHaveText(lemma);
     await expect(page.getByTestId("power-word-ipa")).toHaveText("/ˈtɛst/");
     await expect(page.getByTestId("power-word-sentence")).toContainText("test word");
@@ -102,14 +104,18 @@ test.describe("owner", () => {
 
   test("a reaction writes, reads back as a test reaction, and persists", async () => {
     await page.goto("/arsenal");
+    await openPack(page);
+    await openStory(page, card(titles[0]));
     await card(titles[0]).getByTestId("card-love").click();
     await expect(card(titles[0]).getByTestId("card-love")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("arsenal-drop")).toHaveAttribute("aria-busy", "false");
     await expect(page.getByTestId("arsenal-error")).toHaveCount(0);
     await expect.poll(() => arsenalReactions(ids[0])).toEqual([{ reaction: "love", is_test: true }]);
     await page.reload();
+    await openPack(page);
     await expect(card(titles[0]).getByTestId("card-reactions")).toHaveAttribute("data-reaction", "love");
     // Tapping it again takes it back.
+    await openStory(page, card(titles[0]));
     await card(titles[0]).getByTestId("card-love").click();
     await expect(card(titles[0]).getByTestId("card-reactions")).toHaveAttribute("data-reaction", "none");
     await expect(page.getByTestId("arsenal-drop")).toHaveAttribute("aria-busy", "false");
@@ -118,11 +124,14 @@ test.describe("owner", () => {
 
   test("Already know it hides the reference, and Undo brings it back", async () => {
     await page.goto("/arsenal");
+    await openPack(page);
+    await openStory(page, card(titles[1]));
     await card(titles[1]).getByTestId("card-known").click();
     await expect(card(titles[1])).toHaveCount(0);
     await expect(page.getByTestId("arsenal-drop")).toHaveAttribute("aria-busy", "false");
     await expect.poll(() => arsenalReactions(ids[1])).toEqual([{ reaction: "known", is_test: true }]);
     await page.reload();
+    await openPack(page);
     await expect(page.getByTestId("power-word")).toBeVisible();
     await expect(card(titles[1])).toHaveCount(0);
     await expect(page.getByTestId("arsenal-card")).toHaveCount(2);
@@ -137,7 +146,10 @@ test.describe("owner", () => {
 
   test("every reaction button shows a short label and keeps its accessible name, at 44 px", async () => {
     await page.goto("/arsenal");
+    await openPack(page);
     for (const prefix of ["word", "card"]) {
+      const holder = prefix === "word" ? page.getByTestId("power-word") : page.getByTestId("arsenal-card").first();
+      await openStory(page, holder);
       const group = page.getByTestId(`${prefix}-reactions`).first();
       for (const [id, name, short] of [["love", "Love", "Love"], ["not-interested", "Not for me", "Not for me"],
                                        ["known", "Already know it", "Know it"]]) {
@@ -148,17 +160,17 @@ test.describe("owner", () => {
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
       }
-    }
-    // Their own row: below the room chip (and Source), never beside it.
-    for (const scope of [page.getByTestId("power-word"), page.getByTestId("arsenal-card").first()]) {
-      const chip = (await scope.getByTestId("room-chip").boundingBox())!;
-      const group = (await scope.locator("[role=group]").boundingBox())!;
-      expect(group.y).toBeGreaterThanOrEqual(chip.y + chip.height);
+      // Their own row: below the room chip (and Source), never beside it.
+      const chip = (await holder.getByTestId("room-chip").boundingBox())!;
+      expect((await group.boundingBox())!.y).toBeGreaterThanOrEqual(chip.y + chip.height);
+      await holder.getByTestId("card-story-close").click();
     }
   });
 
   test("Already know it on the Power Word hides it into the fold, and Undo brings it back", async () => {
     await page.goto("/arsenal");
+    await openPack(page);
+    await openStory(page, page.getByTestId("power-word"));
     await page.getByTestId("word-known").click();
     await expect(page.getByTestId("power-word")).toHaveCount(0);
     await expect(page.getByTestId("arsenal-drop")).toHaveAttribute("aria-busy", "false");
@@ -166,6 +178,7 @@ test.describe("owner", () => {
     await expect.poll(() => arsenalReactions(wordId, "word_id")).toEqual([{ reaction: "known", is_test: true }]);
     // Excluded after a reload too, like a known reference; the cards stay.
     await page.reload();
+    await openPack(page);
     await expect(page.getByTestId("arsenal-card").first()).toBeVisible();
     await expect(page.getByTestId("power-word")).toHaveCount(0);
     const fold = page.getByTestId("arsenal-known");
@@ -178,7 +191,7 @@ test.describe("owner", () => {
       .toEqual(["known", "none"]);
   });
 
-  test("the Unverified fold shows the reason, never a Checked tag", async () => {
+  test("the Not confirmed fold shows the reason, never a Checked tag", async () => {
     const title = `${P}unverified ${stamp}`;
     await addTestArsenalRef({ category: "film_tv", title, room: "pitch", verification: "unverified",
                               note: "contradicted: the source names a different film" });
@@ -186,8 +199,9 @@ test.describe("owner", () => {
     await addTestArsenalRef({ category: "film_tv", title: long, room: "pitch", verification: "unverified",
                               note: "insufficient: " + "the excerpt covers the film's release and cast but never the scene ".repeat(5).trim() });
     await page.goto("/arsenal");
+    await openPack(page);
     const fold = page.getByTestId("arsenal-unverified");
-    const toggle = fold.getByRole("button", { name: /Unverified/ });
+    const toggle = fold.getByRole("button", { name: /Not confirmed/ });
     // Starts closed.
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
@@ -217,7 +231,7 @@ test.describe("owner", () => {
     try {
       await context.unroute(`${baseURL}/**`);
       await page.goto("/arsenal");
-      await expect(page.getByRole("heading", { name: "The Arsenal" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Today’s pack" })).toBeVisible();
       for (const t of titles) await expect(page.getByText(t)).toHaveCount(0);
       await expect(page.getByText(lemma)).toHaveCount(0);
       await expect(page.getByText(P, { exact: false })).toHaveCount(0);

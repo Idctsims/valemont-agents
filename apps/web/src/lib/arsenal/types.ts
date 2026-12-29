@@ -159,6 +159,10 @@ export const CHECK_TAG_LABEL: Record<Exclude<CheckTagKind, null>, string> = {
   seed: "Your canon",
 };
 
+/** Said on a card's back only when it is not a checked one. */
+export const backFlag = (tag: CheckTagKind): string | null =>
+  tag === "unverified" ? "Not confirmed" : tag === "unchecked" ? "Unchecked until saved" : tag === "checking" ? "Checking" : null;
+
 /** "Thu, Oct 16" for a YYYY-MM-DD date (no timezone shift). */
 export function dropDate(day: string): string {
   const [y, m, d] = day.split("-").map(Number);

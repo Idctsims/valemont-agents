@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import { openStory } from "./support/arsenal";
 import {
   addTestArmRef, addTestSave, addTestTitle, addTestTitleHookCards, arsenalSaves, hasOwner, runPrefix, signIn,
   titleHookCards, titleHookJobs, titleHooks, useE2eMarker,
@@ -95,6 +96,7 @@ test.describe("owner", () => {
     }
     expect((await page.getByTestId("saved-filter-from-screening").boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
+    await openStory(page, fromTitle);
     await fromTitle.getByTestId("card-from-title").click();
     await expect(page).toHaveURL(new RegExp(`${titlePage()}$`));
     await expect(page.getByTestId("title-name")).toHaveText(name);
@@ -113,13 +115,14 @@ test.describe("owner", () => {
     expect(page.viewportSize()!.width).toBe(390);
     await page.goto("/arsenal/saved");
     const item = page.locator(`[data-testid="saved-item"][data-id="${cardId}"]`);
+    await openStory(page, item);
     const name = item.getByTestId("card-from-title-name");
     await expect(item.getByTestId("card-from-title")).toHaveText(long); // the whole name is still there
     await expect(item.getByTestId("card-from-title")).toHaveAttribute("title", long);
     const box = await name.evaluate((el) => {
       const s = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      const card = el.closest('[data-testid="saved-item"]')!.getBoundingClientRect();
+      const card = el.closest("dialog")!.getBoundingClientRect();
       return { overflow: s.textOverflow, wrap: s.whiteSpace, hidden: s.overflowX, cut: el.scrollWidth > el.clientWidth,
                right: r.right, cardRight: card.right, page: document.documentElement.scrollWidth };
     });

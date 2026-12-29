@@ -2,16 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { PackCard } from "@/components/arsenal/pack-card";
 import { RefCardBody } from "@/components/arsenal/ref-card";
 import { SaveButton } from "@/components/arsenal/save-button";
-import { button } from "@/components/ui/button";
-import { ChipFace } from "@/components/ui/chip";
 import { MAX_SITUATION, parseArmLine, type ArmCard } from "@/lib/arsenal/arm-stream";
-import { checkTagKind, ROOM_LABEL, ROOMS, type Room } from "@/lib/arsenal/types";
+import { backFlag, checkTagKind, ROOM_LABEL, ROOMS, type Room } from "@/lib/arsenal/types";
 
-// Arm Me (Chat 5 Phase 2; docs/arsenal.md §9.3): describe the room, pick
-// one optionally, and three references stream in, card 1 as soon as it is
-// written. Each is the same card as the daily drop's, with Save. A new card
+// Arm Me (Chat 5 Phase 2; docs/arsenal.md §9.3): say what you are walking
+// into, pick the room if you like, and three references stream in, card 1 as soon as it is
+// written. Each turns over like the pack's. A new card
 // is "Unchecked until saved"; saving it sends it to the verifier ("Checking").
 // A card that already exists comes back with its real tag, and one the
 // owner already has is marked "From your Arsenal". A refusal (rate limit,
@@ -80,43 +79,43 @@ export function ArmMe() {
   }
 
   const left = MAX_SITUATION - situation.length;
+  const typed = situation.trim().length > 0;
   return (
-    <section aria-label="Arm Me" data-testid="arm-me" className="mb-10 border-y border-border py-6 lg:max-w-3xl">
-      <form data-testid="arm-form" onSubmit={arm}>
-        <label htmlFor="arm-situation" className="label-mono text-text-muted">Arm Me</label>
-        <textarea id="arm-situation" data-testid="arm-situation" value={situation} rows={3} maxLength={MAX_SITUATION}
-                  onChange={(e) => setSituation(e.target.value)} placeholder="Describe the room"
-                  aria-describedby="arm-count"
-                  className="mt-2 block w-full resize-y rounded-inner border border-border bg-surface px-3 py-2 text-base text-text placeholder:text-text-muted focus:border-accent focus:outline-none" />
-        <p id="arm-count" className={`mt-1 text-right font-mono text-xs ${left < 40 ? "text-accent" : "text-text-muted"}`}>
-          {left} left
-        </p>
-        <div role="radiogroup" aria-label="Room (optional)" className="-ml-1 mt-1 flex flex-wrap gap-x-1">
-          {ROOMS.map((r) => (
-            <button key={r} type="button" role="radio" aria-checked={room === r} data-testid={`arm-room-${r}`}
-                    onClick={() => setRoom(room === r ? null : r)} className="tap group inline-flex items-center px-1">
-              <ChipFace selected={room === r} mono>{ROOM_LABEL[r]}</ChipFace>
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 flex items-center gap-3">
-          <button type="submit" data-testid="arm-submit" disabled={!situation.trim() || status === "arming"}
-                  className={button.primary}>
+    <section aria-label="Arm me" data-testid="arm-me" className="arm">
+      <form data-testid="arm-form" onSubmit={arm} aria-describedby={left < 40 ? "arm-count" : undefined}>
+        <div className="arm-bar">
+          <textarea id="arm-situation" data-testid="arm-situation" value={situation} rows={1} maxLength={MAX_SITUATION}
+                    aria-label="What are you walking into?" placeholder="What are you walking into?"
+                    onChange={(e) => setSituation(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }} />
+          <button type="submit" data-testid="arm-submit" disabled={!typed || status === "arming"}>
             {status === "arming" ? "Arming" : "Arm me"}
           </button>
-          {status === "arming" && (
-            <p data-testid="arm-status" role="status" className="label-mono text-text-muted">
-              {cards.length} of 3{budgetMode ? " · budget mode" : ""}
-            </p>
-          )}
         </div>
+        {left < 40 && <p id="arm-count" className="arm-count">{left} letters left</p>}
+        {typed && (
+          <div role="radiogroup" aria-label="Room (optional)" className="ars-tabs arm-rooms">
+            {ROOMS.map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={room === r} data-testid={`arm-room-${r}`}
+                      onClick={() => setRoom(room === r ? null : r)}>{ROOM_LABEL[r]}</button>
+            ))}
+          </div>
+        )}
       </form>
 
-      {error && <p role="alert" data-testid="arm-error" className="mt-4 text-sm text-danger">{error}</p>}
-      {note && <p data-testid="arm-note" className="mt-4 text-sm text-text-muted">{note}</p>}
+      {status === "arming" && (
+        <p data-testid="arm-status" role="status" className="ars-note">{cards.length} of 3 cards ready{budgetMode ? ", on the cheaper writer" : ""}</p>
+      )}
+      {error && <p role="alert" data-testid="arm-error" className="ars-note text-danger">{error}</p>}
+      {note && <p data-testid="arm-note" className="ars-note">{note}</p>}
 
       {cards.length > 0 && (
-        <ol data-testid="arm-cards" aria-busy={status === "arming"} className="mt-4">
+        <ol data-testid="arm-cards" aria-busy={status === "arming"} className="pc-row">
           {cards.map((c) => <ArmCardItem key={c.id} c={c} />)}
         </ol>
       )}
@@ -126,18 +125,16 @@ export function ArmMe() {
 
 function ArmCardItem({ c }: { c: ArmCard }) {
   const [saved, setSaved] = useState(c.saved);
+  const tag = checkTagKind({ verification: c.verification, status: c.status, saved, held: c.held });
   return (
-    <li data-testid="arm-card" data-ref-id={c.id} data-key={c.canonical_key} className="border-b border-border py-6 last:border-b-0">
+    <PackCard data-testid="arm-card" data-ref-id={c.id} data-key={c.canonical_key} flag={backFlag(tag)}
+              face={{ kind: "ref", id: c.id, title: c.title, work: c.source_work, line: c.deploy_line, meaning: c.meaning, room: c.room }}
+              star={<SaveButton refId={c.id} saved={saved} label={c.title} onChange={setSaved} />}>
       <RefCardBody c={{
         category: c.category, title: c.title, sourceWork: c.source_work, origin: c.origin, quote: c.quote,
         quoteBy: c.quote_by, meaning: c.meaning, deployLine: c.deploy_line, room: c.room, sourceUrl: c.source_url,
-        tag: checkTagKind({ verification: c.verification, status: c.status, saved, held: c.held }),
-        tagNote: c.verification_note, isTest: c.is_test, fromArsenal: c.in_arsenal, sayNoSource: true,
-      }}>
-        <div className="-ml-2 mt-3 flex">
-          <SaveButton refId={c.id} saved={saved} label={c.title} onChange={setSaved} />
-        </div>
-      </RefCardBody>
-    </li>
+        tag, tagNote: c.verification_note, isTest: c.is_test, fromArsenal: c.in_arsenal, sayNoSource: true,
+      }} />
+    </PackCard>
   );
 }

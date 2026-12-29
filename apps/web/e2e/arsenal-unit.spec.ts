@@ -12,6 +12,7 @@ import { parseArmLine, type ArmCard } from "../src/lib/arsenal/arm-stream";
 import {
   buildQuestions, MASK, maskTitle, nextCard, orderItems, quizSize, swapWord, weekStart, type QuizItem,
 } from "../src/lib/arsenal/quiz";
+import { plainWork, under, wordLines } from "../src/lib/arsenal/pack";
 import { hookBusy, type HookCard, type TitleHook } from "../src/lib/arsenal/hook-view";
 import { fromScreening, keptCount, listWithHeld, savedKey } from "../src/lib/arsenal/saved-view";
 import { checkTagKind, quoteCredit, saveLabel, titleHref, workTitle } from "../src/lib/arsenal/types";
@@ -320,4 +321,23 @@ test("the title page refreshes while the hook is drafting or a card is still che
   expect(hookBusy(h("drafted", [c("verified"), c("pending")]))).toBe(true);
   expect(hookBusy(h("drafted", [c("verified"), c("unverified")]))).toBe(false);
   expect(hookBusy(h("drafted", [c("corrected")], { verification: "pending" } as TitleHook["word"]))).toBe(true);
+});
+
+test("a card names the thing, not the page it was read on", () => {
+  expect(plainWork("Derek Jeter, Wikipedia")).toBe("Derek Jeter");
+  expect(plainWork("Netflix (Wikipedia)")).toBe("Netflix");
+  expect(plainWork("Zeno of Citium (Wikipedia), citing Diogenes")).toBe("Zeno of Citium");
+  expect(plainWork("Rounders (1998)")).toBe("Rounders (1998)");
+  expect(plainWork("Wikipedia")).toBe("Wikipedia");
+  expect(under("Saratoga", "Saratoga (Wikipedia)")).toBeNull();
+});
+
+test("the day's word breaks into at most three lines and loses nothing", () => {
+  expect(wordLines("dispositive")).toEqual(["dis", "posi", "tive"]);
+  expect(wordLines("moat")).toEqual(["moat"]);
+  expect(wordLines("quid pro quo")).toEqual(["quid", "pro", "quo"]);
+  for (const w of ["asymmetric", "incumbent", "counterfactual", "sprezzatura", "rhythm"]) {
+    expect(wordLines(w).join("")).toBe(w);
+    expect(wordLines(w).length).toBeLessThanOrEqual(3);
+  }
 });

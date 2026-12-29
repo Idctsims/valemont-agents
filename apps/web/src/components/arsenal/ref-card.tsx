@@ -41,10 +41,10 @@ export function RefCardBody({ c, children }: { c: CardData; children?: React.Rea
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <span data-testid="card-category" className="label-mono text-text-muted">{CATEGORY_LABEL[c.category]}</span>
+        <span data-testid="card-category" className="text-sm text-text-muted">{CATEGORY_LABEL[c.category]}</span>
         <CheckTag kind={c.tag} note={c.tagNote ?? null} />
         {c.fromArsenal && (
-          <span data-testid="arm-from-arsenal" className="label-mono normal-case tracking-normal text-accent">
+          <span data-testid="arm-from-arsenal" className="text-sm text-accent">
             From your Arsenal
           </span>
         )}
@@ -63,7 +63,7 @@ export function RefCardBody({ c, children }: { c: CardData; children?: React.Rea
         </p>
       )}
       <h3 data-testid="card-title" className="mt-2 font-display text-3xl leading-tight text-text text-balance">{c.title}</h3>
-      <p data-testid="card-source-work" className="mt-1 text-sm italic text-text-muted">{c.sourceWork}</p>
+      <p data-testid="card-source-work" className="mt-1 text-sm text-text-muted">{c.sourceWork}</p>
       <p data-testid="card-origin" className="mt-3 text-base text-text-muted text-pretty">{c.origin}</p>
       {c.quote && (
         <p data-testid="card-quote" className="mt-3 text-base text-text text-pretty">
@@ -96,7 +96,7 @@ export function RefCardBody({ c, children }: { c: CardData; children?: React.Rea
 export function RoomPill({ room }: { room: Room }) {
   return (
     <span data-testid="room-chip"
-          className="inline-flex h-8 items-center rounded-pill border border-border px-3 font-mono text-xs text-text">
+          className="inline-flex h-8 items-center rounded-pill border border-border px-3 text-sm text-text">
       {ROOM_LABEL[room]}
     </span>
   );
@@ -111,12 +111,12 @@ export function CheckTag({ kind, note }: { kind: CheckTagKind; note: string | nu
         : "border-border text-text-muted";
   return (
     <span data-testid="card-check" data-tag={kind} title={note ?? undefined}
-          className={`label-mono inline-flex h-6 items-center rounded-pill border px-2 normal-case tracking-normal ${tone}`}>
+          className={`inline-flex h-6 items-center rounded-pill border px-2 text-sm ${tone}`}>
       {CHECK_TAG_LABEL[kind]}
     </span>
   );
 }
 
 export function TestTag() {
-  return <span className="label-mono rounded-pill border border-text-muted px-2 normal-case tracking-normal text-text">test</span>;
+  return <span className="rounded-pill border border-text-muted px-2 text-sm text-text">test</span>;
 }

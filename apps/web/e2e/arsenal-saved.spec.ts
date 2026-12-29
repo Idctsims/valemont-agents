@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import { openPack, turnOver } from "./support/arsenal";
 import {
   addTestArmRef, addTestArsenalDrop, addTestArsenalRef, addTestArsenalWord, addTestSave, arsenalSaves, hasOwner,
   runPrefix, signIn, useE2eMarker,
@@ -69,7 +70,9 @@ test.describe("owner", () => {
 
   test("Save on a drop card lands in My Arsenal; Unsave leaves Undo; Undo saves again", async () => {
     await page.goto("/arsenal");
+    await openPack(page);
     const card = page.getByTestId("arsenal-card").filter({ hasText: titles[0] });
+    await turnOver(page, card);
     await card.getByTestId("card-save").click();
     await expect(card.getByTestId("card-save")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(async () => (await arsenalSaves(ids[0])).map((s) => `${s.action}:${s.is_test}`)).toEqual(["save:true"]);
@@ -77,6 +80,7 @@ test.describe("owner", () => {
     await page.goto("/arsenal/saved");
     await expect(item(titles[0])).toHaveCount(1);
     await expect(item(titles[0]).getByTestId("card-check")).toHaveText("Checked");
+    await turnOver(page, item(titles[0]));
     await item(titles[0]).getByTestId("saved-unsave").click();
     const removed = page.getByTestId("saved-removed").filter({ hasText: titles[0] });
     await expect(removed).toHaveText(new RegExp(`Removed ${titles[0]}`));
@@ -89,12 +93,15 @@ test.describe("owner", () => {
 
   test("the Power Word saves too, and unsaves with Undo", async () => {
     await page.goto("/arsenal");
+    await openPack(page);
+    await turnOver(page, page.getByTestId("power-word"));
     await page.getByTestId("word-save").click();
     await expect(page.getByTestId("word-save")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(async () => (await arsenalSaves(wordId, "word_id")).map((s) => s.action)).toEqual(["save"]);
     await page.goto("/arsenal/saved");
     const word = item(lemma);
     await expect(word.getByTestId("card-title")).toHaveText(lemma);
+    await turnOver(page, word);
     await word.getByTestId("saved-unsave").click();
     await page.getByTestId("saved-removed").filter({ hasText: lemma }).getByTestId("saved-undo").click();
     await expect(item(lemma)).toHaveCount(1);
@@ -115,7 +122,7 @@ test.describe("owner", () => {
     await expect(item(titles[0])).toHaveCount(0);
     for (const room of await page.getByTestId("saved-item").getByTestId("room-chip").allTextContents()) expect(room).toBe("Homies");
     await page.getByTestId("saved-filter-room-all").click();
-    await page.getByTestId("saved-filter-category-history_military").click();
+    await page.getByTestId("saved-filter-category").selectOption("history_military");
     await expect(item(titles[0])).toHaveCount(1);
     await expect(item(titles[2])).toHaveCount(0);
     await expect(item(lemma)).toHaveCount(0); // a word has no category
@@ -130,7 +137,7 @@ test.describe("owner", () => {
     try {
       await context.unroute(`${baseURL}/**`);
       await page.goto("/arsenal/saved");
-      await expect(page.getByRole("heading", { name: "My Arsenal" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Your binder" })).toBeVisible();
       for (const t of [...titles, armTitle, lemma]) await expect(page.getByText(t)).toHaveCount(0);
       await expect(page.getByText(P, { exact: false })).toHaveCount(0);
     } finally {

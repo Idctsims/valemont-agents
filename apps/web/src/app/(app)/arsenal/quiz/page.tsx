@@ -3,12 +3,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 
-import { ArsenalNav } from "@/components/arsenal/arsenal-nav";
+import { ArsenalRoom } from "@/components/arsenal/arsenal-nav";
 import { QuizRunner } from "@/components/arsenal/quiz-runner";
-import { PageHeader } from "@/components/ui/page-header";
 import { QUIZ_MIN_SAVED } from "@/lib/arsenal/quiz";
 import { ensureWeekQuiz } from "@/lib/arsenal/saved";
-import { dropDate } from "@/lib/arsenal/types";
 import { requireOwner } from "@/lib/auth";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
 import { createClient } from "@/lib/supabase/server";
@@ -29,15 +27,11 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
   const quiz = await ensureWeekQuiz(supabase, { withTests, freshTest: fresh });
 
   return (
-    <>
-      <PageHeader label="Culture · The Arsenal" title="Monday quiz"
-                  summary={`The week of ${dropDate(quiz.weekStart)}: ten questions on what you saved, scheduled so the ones you miss come back sooner.`}>
-        <ArsenalNav current="quiz" />
-      </PageHeader>
+    <ArsenalRoom current="quiz" title="Quiz me">
       {quiz.state === "ready" ? (
         <QuizRunner key={quiz.id} quizId={quiz.id} questions={quiz.questions} initial={quiz.answers} />
       ) : (
-        <div data-testid="quiz-locked" className="border-t border-border pt-4 lg:max-w-3xl">
+        <div data-testid="quiz-locked" className="ars-paper ars-quiz">
           <p className="text-lg text-text">
             {quiz.state === "locked"
               ? `Save at least ${QUIZ_MIN_SAVED} to unlock the quiz.`
@@ -49,6 +43,6 @@ export default async function QuizPage({ searchParams }: { searchParams: Promise
           </p>
         </div>
       )}
-    </>
+    </ArsenalRoom>
   );
 }
