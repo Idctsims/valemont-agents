@@ -67,11 +67,11 @@ export function AppShell({ theme, bar, children }: { theme: Theme; bar: string[]
 
       {/* Phones: no top bar (the approved redesign, Dec 29). The clock's strip
           is dark green, so iOS's white status text reads in both themes. */}
-      <div aria-hidden className="h-notch fixed inset-x-0 top-0 z-30 bg-bar lg:hidden" />
+      <div aria-hidden className="h-notch notch fixed inset-x-0 top-0 z-30 bg-bar lg:hidden" />
 
       <PushOffBanner />
 
-      <main id="main" className="pt-safe pb-tabbar lg:pt-0 lg:pb-20 lg:pl-rail">
+      <main id="main" className="overflow-x-clip pt-safe pb-tabbar lg:pt-0 lg:pb-20 lg:pl-rail">
         <div className="mx-auto max-w-shell px-safe pt-6 lg:px-10 lg:pt-10">{children}</div>
       </main>
 

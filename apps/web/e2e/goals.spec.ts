@@ -174,13 +174,9 @@ test("navigation shows only built pages", async ({ page }, testInfo) => {
   expect(res?.status()).toBe(404);
 });
 
-test("home shows the date, the ISO week and this week's goals", async ({ page }) => {
+test("home shows the day, the clock and this week's goals", async ({ page }) => {
   await signIn(page, "/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), [A-Z][a-z]+ \d{1,2}$/,
-  );
-  await expect(page.getByText(/^Week \d{1,2} · Q[1-4]$/)).toBeVisible();
-  await expect(page.getByTestId("goals-fraction")).toHaveText(/^\d+ done · \d+ of 10$/);
-  await expect(page.getByRole("heading", { level: 2, name: "This week" })).toBeVisible();
-  await expect(page.getByTestId("progress-strip")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/);
+  await expect(page.getByTestId("home-sky").getByText(/^\d{1,2}:\d{2} [AP]M$/)).toBeVisible();
+  await expect(page.getByTestId("tile-goals")).toHaveAttribute("href", "/goals");
 });

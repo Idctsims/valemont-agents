@@ -50,7 +50,7 @@ test("brief screens", async ({ page }, testInfo) => {
   for (const theme of ["night", "day"] as const) {
     await setTheme(page, theme);
     await page.goto("/");
-    await expect(page.getByTestId("brief-headline")).toHaveText(BODY.headline);
+    await expect(page.getByTestId("tile-move")).toBeVisible();
     await shot(page, "home-brief", phone, theme);
 
     await page.goto("/brief");

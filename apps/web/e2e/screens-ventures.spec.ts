@@ -58,7 +58,7 @@ test("ventures screens", async ({ page }, testInfo) => {
 
       await page.goto("/");
       await page.waitForLoadState("networkidle");
-      await expect(page.getByTestId("today-row").filter({ hasText: label })).toBeVisible();
+      await expect(page.getByTestId("venture-today")).toBeVisible();
       await capture(page, "home-today", phone, theme);
 
       await page.goto("/ventures");
