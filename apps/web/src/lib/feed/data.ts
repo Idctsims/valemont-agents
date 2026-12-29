@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { facesOf, type Face } from "./faces";
 import {
   PAGE_SIZE, REPO_TOPICS_SHOWN, hides, otherOutlets, starSurge, type FeedCategory, type FeedStory, type Pillar,
   type PublishedPrecision, type RepoInfo, type Sport, type Stars7dSource, type TrailerMatch,
@@ -234,7 +235,7 @@ export async function storiesInOrder(
  * dismissed (neutral, not interested). `hasMore` when another page exists. */
 export async function latestStories(
   supabase: SupabaseClient,
-  opts: { pillar: Pillar; page: number; withTests?: boolean; sport?: Sport | null; category?: FeedCategory | null },
+  opts: { pillar: Pillar; page: number; withTests?: boolean; sport?: Sport | null; category?: FeedCategory | null; words?: string[] },
 ): Promise<{ stories: FeedStory[]; hasMore: boolean }> {
   const from = (opts.page - 1) * PAGE_SIZE;
   // One extra row tells whether a next page exists.
@@ -255,6 +256,7 @@ export async function latestStories(
       .not("id", "in", notHidden);
     if (opts.sport) q = q.eq("sport", opts.sport);
     if (opts.category) q = q.eq("category", opts.category);
+    if (opts.words) q = q.overlaps("entities", opts.words);
     const { data, error } = await q
       .order("first_seen_at", { ascending: false })
       .order("id", { ascending: false })
@@ -276,6 +278,7 @@ export async function latestStories(
       .not("id", "in", notHidden);
     if (opts.sport) q = q.eq("sport", opts.sport);
     if (opts.category) q = q.eq("category", opts.category);
+    if (opts.words) q = q.overlaps("entities", opts.words);
     const { data, error } = await q
       .order("lead_published_at", { ascending: false })
       .order("id", { ascending: false })
@@ -299,6 +302,30 @@ function viewStory(r: ViewRow & { official?: boolean | null; published_precision
 
 function viewMeta(r: ViewRow): Meta {
   return { id: r.id, leadItemId: r.lead_item_id, sourceName: r.source_name, itemCount: r.item_count };
+}
+
+/** The faces on Sports News: tier-1 follows of the sports world, with how many
+ * stories each has from the last 24 hours. */
+export async function sportsFaces(supabase: SupabaseClient, now: number): Promise<Face[]> {
+  const { data, error } = await supabase
+    .from("follows")
+    .select("entity:entities(id, name, sport, aliases, is_test)")
+    .eq("tier", 1);
+  if (error) throw new Error(`Couldn't read who you follow: ${error.message}`);
+  const rows = ((data ?? []) as unknown as { entity: { id: number; name: string; sport: string | null; aliases: string[] | null; is_test: boolean } | null }[])
+    .flatMap((r) => (r.entity?.sport && !r.entity.is_test ? [r.entity] : []))
+    .sort((a, b) => a.id - b.id);
+  const words = facesOf(rows, []).flatMap((f) => f.words);
+  if (words.length === 0) return [];
+  const recent = await supabase
+    .from("v_feed_stories")
+    .select("entities")
+    .contains("pillars", ["sports"])
+    .gte("lead_published_at", new Date(now - 24 * 3600_000).toISOString())
+    .overlaps("entities", words)
+    .limit(300);
+  if (recent.error) throw new Error(`Couldn't count their stories: ${recent.error.message}`);
+  return facesOf(rows, (recent.data ?? []) as { entities: string[] | null }[]);
 }
 
 /** One page of For you: db/043 feed_for_you() (the learned score minus
