@@ -14,6 +14,15 @@ export type BetNow = { c?: number; w?: number; x?: number; at: number; l: Record
 export type Play = { id: number; at: number; m: string; s: "yes" | "no"; k: "in" | "out" | "up" | "down"; was: number; p: number; d: number; t?: string };
 export type Night = { bets: Record<string, BetNow>; night: Play[] };
 
+/** When a bet first alerts: this many times what was put in. "0" is off (db/113). */
+export const ALERT_STEPS = ["0", "2", "3", "5"] as const;
+export type AlertStep = (typeof ALERT_STEPS)[number];
+export const asAlertStep = (x: unknown): AlertStep | null => ALERT_STEPS.find((s) => s === String(x)) ?? null;
+export function alertWords(s: AlertStep): string {
+  const n = Number(s);
+  return n ? `When a bet is worth ${n}, ${n * 2} and ${n * 4} times what you put in, or Kalshi has a good offer.` : "You won't get any.";
+}
+
 export function parseNight(raw: unknown): Night {
   const n = raw as Night | null;
   if (!n || typeof n !== "object" || !n.bets || typeof n.bets !== "object" || Array.isArray(n.bets) || !Array.isArray(n.night)

@@ -200,6 +200,7 @@ class Live112(MyBetsCase):
             self.assertEqual([r[:3] for r in mine], [(t, "yes", 100)])
             names = ("my_bets_live_version", "my_bets_live_last", "my_bets_live_save", "combo_legs")
             patches = [mock.patch.object(ledger, "my_bets_live_open", lambda **_: mine)]
+            patches += [mock.patch.object(lj.bet_alerts, "run", lambda *_: "alerts=0")]          # never a push from a test
             patches += [mock.patch.object(ledger, n, lambda *x, _f=getattr(ledger, n), **k: _f(*x, **{**k, "conn": conn})) for n in names]
             for p in patches:
                 p.start()
@@ -260,6 +261,61 @@ class Live112(MyBetsCase):
                 roles = ("anon", "authenticated", "valemont_readonly")[:len(want)]
                 got = tuple(conn.execute("SELECT has_function_privilege(%s, %s, 'EXECUTE')", (r, f"public.{f}")).fetchone()[0] for r in roles)
                 self.assertEqual(got, want, f)
+
+
+class Alerts113(MyBetsCase):
+    """Cash-out alerts (db/113): the worker's SQL and the owner's one setting. Nothing is pushed."""
+
+    def setUp(self) -> None:
+        with _rolled_back() as conn:
+            if conn.execute("SELECT to_regclass('public.my_bet_alerts')").fetchone()[0] is None:
+                self.skipTest("db/113 not pasted")
+
+    def test_what_was_said_is_read_back(self) -> None:
+        def row(t: str, kind: str, step: float | None, offer: float | None, nid: int) -> dict:
+            return {"ticker": t, "kind": kind, "step": step, "chance": .3, "worth": 6, "offer": offer, "staked": 1, "notification": nid}
+        t, u = (f"TLA-{secrets.token_hex(5).upper()}" for _ in range(2))
+        with _rolled_back() as conn:
+            before = ledger.bet_alert_state([t, u], conn=conn)
+            self.assertEqual(before.said, {})
+            self.assertIn(before.first_step, (0, 2, 3, 5))
+            # One push that passed a step and found an offer is one alert of the night's.
+            ledger.bet_alert_save([row(t, "worth", 6, 5.5, -1), row(t, "offer", None, 5.5, -1)], conn=conn)
+            ledger.bet_alert_save([row(t, "worth", 6, None, -2), row(u, "worth", 3, 1, -3)], conn=conn)
+            st = ledger.bet_alert_state([t, u], conn=conn)
+            self.assertEqual(st.said, {t: (6.0, 5.5), u: (3.0, 0.0)})
+            self.assertEqual(st.tonight, before.tonight + 2)
+            conn.execute("UPDATE my_bet_alert_settings SET first_step = 5 WHERE NOT is_test")
+            self.assertEqual(ledger.bet_alert_state([], conn=conn), ledger.BetAlertState(5, st.tonight, {}))
+
+    def test_a_leg_finds_its_game(self) -> None:
+        with _rolled_back() as conn:
+            se = conn.execute("SELECT kalshi_event_ticker, espn_id, league FROM sports_events WHERE kind = 'game' AND NOT is_test "
+                              "AND league = 'nba' AND kalshi_event_ticker IS NOT NULL ORDER BY id DESC LIMIT 1").fetchone()
+            t = f"TLA-{secrets.token_hex(5).upper()}"
+            event = None if se is None else f"KXNBAPTS-{se[0].split('-')[1]}"
+            conn.execute("INSERT INTO my_bet_legs (ticker, event_ticker, title) VALUES (%s, %s, 'P One: 6+ assists'), (%s, NULL, NULL)",
+                         (t, event, t + "-X"))
+            got = ledger.bet_alert_legs([t, t + "-X", "TLA-NONE"], conn=conn)
+            self.assertEqual(sorted(got), [t, t + "-X"])
+            self.assertEqual(got[t + "-X"], ledger.AlertLeg(None, None, None, False))
+            if se is not None:
+                self.assertEqual((got[t].title, got[t].espn_id, got[t].path), ("P One: 6+ assists", se[1], "basketball/nba"))
+
+    def test_the_owner_changes_the_setting_and_nothing_else(self) -> None:
+        with _rolled_back() as conn:
+            _act_as(conn.cursor(), "authenticated", self.owner)
+            conn.execute("SET LOCAL ROLE authenticated")
+            self.assertEqual(conn.execute("UPDATE my_bet_alert_settings SET first_step = 2 WHERE is_test").rowcount, 1)
+            for sql in ("UPDATE my_bet_alert_settings SET is_test = true", "DELETE FROM my_bet_alert_settings",
+                        "INSERT INTO my_bet_alerts (ticker, kind, step, chance, worth, staked) VALUES ('X', 'worth', 3, .1, 1, 1)"):
+                with self.subTest(sql), self.assertRaises(errors.InsufficientPrivilege), conn.transaction():
+                    conn.execute(sql)
+        with _rolled_back() as conn:
+            _act_as(conn.cursor(), "authenticated", "00000000-0000-4000-8000-000000000001")
+            conn.execute("SET LOCAL ROLE authenticated")
+            self.assertEqual(conn.execute("SELECT count(*) FROM my_bet_alert_settings").fetchone()[0], 0)
+            self.assertEqual(conn.execute("UPDATE my_bet_alert_settings SET first_step = 2").rowcount, 0)
 
 
 class Access(MyBetsCase):

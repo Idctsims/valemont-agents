@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import unittest
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from core import ledger
+from core import ledger, push
 from venues.kalshi import live_job as lj
 from venues.kalshi.client import KalshiError
 
@@ -41,8 +42,8 @@ class Public:
         return {"markets": [self.m[t] for t in self.asked[-1] if t in self.m]}
 
 
-def combo(ticker: str = "COMBO", side: str = "yes", n: float = 100, legs: tuple[str, ...] = (A, B), misses: int | None = 0):
-    return (ticker, side, n, [{"m": t, "e": t.rsplit("-", 1)[0], "s": "yes"} for t in legs], misses)
+def combo(ticker: str = "COMBO", side: str = "yes", n: float = 100, legs: tuple[str, ...] = (A, B), misses: int | None = 0, put_in: float = 10):
+    return (ticker, side, n, [{"m": t, "e": t.rsplit("-", 1)[0], "s": "yes"} for t in legs], misses, put_in, n)
 
 
 class LiveCase(unittest.TestCase):
@@ -60,7 +61,18 @@ class LiveCase(unittest.TestCase):
             return self.open
 
         from dataclasses import replace
-        for target, name, fn in ((ledger, "my_bets_live_version", lambda **_: self.version), (ledger, "my_bets_live_open", opened),
+        self.alerts: list[dict] = []
+        self.pushed: list = []
+        self.first = 0
+
+        def pushes(m: object) -> list:
+            self.pushed.append(m)
+            return [SimpleNamespace(notification_id=len(self.pushed), status="sent")]
+
+        for target, name, fn in ((push, "send", pushes), (ledger, "bet_alert_save", lambda r, **_: self.alerts.extend(r)),
+                                 (ledger, "bet_alert_legs", lambda t, **_: {}),
+                                 (ledger, "bet_alert_state", lambda t, **_: ledger.BetAlertState(self.first, 0, {})),
+                                 (ledger, "my_bets_live_version", lambda **_: self.version), (ledger, "my_bets_live_open", opened),
                                  (ledger, "my_bets_live_last", lambda **_: self.last), (ledger, "combo_legs", lambda t, **_: list(t)),
                                  (ledger, "my_bets_live_save", lambda *a, **_: self.saved.append(a)),
                                  (lj, "leg_rows", lambda ts: {r.market_ticker: replace(r, starts_at=self.starts) for r in self.board
@@ -86,7 +98,7 @@ class Worth(LiveCase):
         self.assertIsNone(row["pays"])
         self.assertEqual(row["legs"], {f"{A}:yes": .5, f"{B}:yes": .5})
         self.assertEqual((len(points), moments), (1, []))
-        self.assertEqual(note, "open=1, legs=2 (0 over), no price=0, offers=0, points=1, plays=0")
+        self.assertEqual(note, "open=1, legs=2 (0 over), no price=0, offers=0, points=1, plays=0, alerts=0")
 
     def test_the_offer(self) -> None:
         self.price(.5, .5, bid=.20)
@@ -99,7 +111,7 @@ class Worth(LiveCase):
         self.assertAlmostEqual(self.saved[0][0][0]["chance"], .75)
 
     def test_one_market_on_the_no_side(self) -> None:
-        self.open = [(A, "no", 10, [{"m": A, "e": "KXNFLGAME-G1", "s": "no"}], None)]
+        self.open = [(A, "no", 10, [{"m": A, "e": "KXNFLGAME-G1", "s": "no"}], None, 5, 10)]
         self.price(.3, .5)
         self.run_job()
         self.assertAlmostEqual(self.saved[0][0][0]["chance"], .7)
@@ -255,6 +267,60 @@ class Plays(LiveCase):
         self.last, self.state = [("COMBO", 37.5, None, {f"{A}:yes": .75, f"{B}:yes": .5})], lj.State()
         self.run_job(1)
         self.assertEqual(self.saved[1][1:], ([], []))
+
+
+class Alerting(LiveCase):
+    """The job hands each priced bet to the alerts (tests/test_bet_alerts.py has their rules)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.first = 3
+
+    def test_after_two_pricings_and_after_the_save(self) -> None:
+        self.price(.8, .5)                                      # 40 of 100, on 10 put in
+        self.run_job()
+        self.assertEqual(self.pushed, [])
+        self.assertIn("alerts=1", self.run_job(1))
+        self.assertEqual((self.alerts[0]["step"], self.alerts[0]["worth"], self.alerts[0]["staked"]), (3.0, 40.0, 10.0))
+        self.run_job(2)
+        self.assertEqual(len(self.pushed), 1)
+
+    def test_not_before_the_games(self) -> None:
+        self.price(.8, .5)
+        self.starts = NOW + timedelta(hours=3)
+        self.run_job()
+        self.run_job(5)
+        self.assertEqual((len(self.saved), self.pushed), (2, []))
+
+    def test_a_game_that_just_ended_still_counts(self) -> None:
+        from dataclasses import replace
+        self.price(.5, .5)
+        self.run_job()
+        self.state.board[B] = replace(self.state.board[B], starts_at=NOW + timedelta(days=1))
+        self.kalshi.m[A] = over(A, "yes")
+        self.run_job(1)
+        self.run_job(2)
+        self.assertEqual(len(self.pushed), 1)
+
+    def test_and_not_long_after(self) -> None:
+        from dataclasses import replace
+        self.run_job()
+        self.state.board[B] = replace(self.state.board[B], starts_at=NOW + timedelta(days=1))
+        self.kalshi.m[A] = over(A, "yes")
+        self.first = 0
+        self.run_job(1)
+        self.first = 3
+        for i in (20, 25, 30):
+            self.run_job(i)
+        self.assertEqual((len(self.saved), self.pushed), (5, []))
+
+    def test_a_failure_leaves_the_prices_saved(self) -> None:
+        self.price(.8, .5)
+        self.run_job()
+        with mock.patch.object(ledger, "bet_alert_state", side_effect=RuntimeError("down")), self.assertRaises(RuntimeError):
+            self.run_job(1)
+        self.assertEqual(len(self.saved), 2)
+        self.assertEqual(self.state.priced_at, NOW + timedelta(minutes=1))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Early-payout alerts: design
 
-Status: **written 2026-12-28, waiting for the owner's approval.**
+Status: **approved by the owner 2026-12-28** (mock: `apps/web/design-mocks/alerts-mock.html`), built the same day.
 Builds on the live tracker (db/112, PR #200). Every figure below is made up.
 
 ## 1. Intent
@@ -42,7 +42,8 @@ most parlays nobody does. So the alert goes mostly by what the bet is worth.
 
 ## 4. When it pushes
 
-Only for open bets, only while one of their games is under way.
+Only for open bets, only while one of their games is under way, or within 15
+minutes of its last leg coming in (often the moment a bet's worth jumps).
 
 **Worth a look.** The bet is worth at least **3 times** what was put in, and at
 least **$3**. Again at 6 times and 12 times. Each step once per bet, ever, so
@@ -71,7 +72,9 @@ Kalshi will pay $6.10 now
 Your $24.10 bet is worth about $6.75. You put in $1.00.
 ```
 
-At most two legs are named, the least likely first, then "and 3 more". Tapping
+At most two legs are named, the least likely first, then "and 3 more". The
+"19 so far" comes from ESPN's box score, read only when an alert is going out;
+without it the alert goes out without the count. Tapping
 opens that bet's page, on "Cash out or hold". A later push about the same bet
 replaces the earlier one on the lock screen.
 
@@ -101,6 +104,8 @@ how many alerts had one. The line itself belongs to step 3, insights.
 - db/113: `my_bet_alerts` (append-only; one row per bet, kind and step; worth,
   offer, chance, notification) and `my_bet_alert_settings` (one row; the owner may
   change only the step). RLS as in db/112. Real and test rows never mix.
+- A price and an offer that arrive together are one push (the offer's), and both
+  are written down. A push no phone received is tried again five minutes later.
 - No Kalshi key is read and no path is added.
 
 ## 9. Checks

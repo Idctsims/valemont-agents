@@ -91,6 +91,20 @@ test.describe("owner", () => {
     await page.goto("/betting/mybets");
   });
 
+  test("the cash-out alerts' setting is kept", async () => {
+    const box = page.getByTestId("my-bets-alerts");
+    const pick = async (s: string, words: string) => {
+      await page.getByTestId(`my-bets-alert-${s}`).click();
+      await expect(box).toHaveAttribute("aria-busy", "false");
+      await page.reload();
+      await expect(page.getByTestId(`my-bets-alert-${s}`)).toHaveAttribute("aria-pressed", "true");
+      await expect(box).toContainText(words);
+    };
+    await pick("0", "You won't get any.");
+    await pick("5", "5, 10 and 20 times");
+    await pick("3", "3, 6 and 12 times");
+  });
+
   test("the page doesn't scroll sideways", async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });

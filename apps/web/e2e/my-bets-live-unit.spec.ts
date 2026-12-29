@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { trackedPoints } from "../src/lib/betting/bet-worth-points";
 import {
-  fate, holdWords, lastPlay, livePage, lostToday, parseNight, pct, playWords, pricedAt, withNow, type BetNow, type Night, type Play,
+  alertWords, asAlertStep, fate, holdWords, lastPlay, livePage, lostToday, parseNight, pct, playWords, pricedAt, withNow, type BetNow, type Night, type Play,
 } from "../src/lib/betting/live-bets";
 import { parseBetDetail, standing, type BetDetail, type BetLeg, type MyBet } from "../src/lib/betting/my-bets";
 
@@ -129,4 +129,10 @@ test("the worker's own line, from what was paid to what came back", () => {
   const kept = trackedPoints(open, many, NOW)!;
   expect(kept.length).toBeLessThan(250);
   expect(kept.some((p) => p.v === 9)).toBe(true);
+});
+
+test("the cash-out alerts' setting", () => {
+  expect([0, 2, 3, 5, "3", 4, null, undefined].map(asAlertStep)).toEqual(["0", "2", "3", "5", "3", null, null, null]);
+  expect(alertWords("0")).toBe("You won't get any.");
+  expect(alertWords("3")).toContain("worth 3, 6 and 12 times what you put in");
 });

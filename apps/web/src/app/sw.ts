@@ -83,8 +83,10 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
       tag: data.tag,
+      // A newer push about the same thing takes the old one's place, and still buzzes.
+      ...(data.tag ? { renotify: true } : {}),
       data: { url: safePath(data.url) },
-    }),
+    } as NotificationOptions),
   );
 });
 
