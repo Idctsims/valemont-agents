@@ -89,28 +89,39 @@ test("Inspo: a test extraction's chips, and a box nudge kept as an edit", async 
   expect(await boxEdits(coat)).toEqual([[210, 200, 800, 520]]);
 });
 
-test("the size profile saves a new (test) version", async ({ page }, testInfo) => {
+test("sizes: the first-time questions or the cards, each change saved as a new (test) version", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await useE2eMarker(page.context(), testInfo.project.use.baseURL!);
   await signIn(page, "/lookbook/profile");
   await page.goto("/lookbook/profile");
-  await page.getByTestId("profile-ft").fill("6");
-  await page.getByTestId("profile-in").fill("5");
-  await page.getByTestId("profile-letter").selectOption("4XL");
-  await page.getByTestId("profile-tall").selectOption("yes");
-  await page.getByTestId("profile-waist").fill("46");
-  await page.getByTestId("profile-inseam").fill("34");
-  await page.getByTestId("profile-shoe").fill("14");
-  await page.getByTestId("profile-trouser_break").selectOption("slight");
-  await page.getByTestId("profile-save").click();
-  await expect(page.getByTestId("profile-saved")).toContainText("Saved as version");
-
-  // 3 ft 5 in is under the 48-inch floor: refused by the server, nothing saved.
-  await page.getByTestId("profile-ft").fill("3");
-  // An edit says so in the save bar until it's saved (owner, Dec 2).
-  await expect(page.getByTestId("profile-unsaved")).toContainText("Unsaved changes");
-  await page.getByTestId("profile-save").click();
-  await expect(page.getByTestId("profile-error")).toContainText("height");
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible();
+  if ((await heading.textContent()) !== "Your sizes") {
+    // No test profile yet: answer the six questions.
+    await page.getByTestId("size-height").fill("77");
+    await page.getByTestId("size-next").click();
+    await page.getByTestId("size-tops-4XL").click();
+    await page.getByTestId("size-tall").check();
+    await page.getByTestId("size-next").click();
+    await page.getByTestId("size-waist").fill("46");
+    await page.getByTestId("size-next").click();
+    await page.getByTestId("size-inseam").fill("34");
+    await page.getByTestId("size-next").click();
+    await page.getByTestId("size-shoe").fill("14");
+    await page.getByTestId("size-next").click();
+    await page.getByTestId("size-skip").click();
+    await page.getByTestId("profile-save").click();
+    await expect(heading).toHaveText("Your sizes");
+  }
+  // A card changes one size; Done saves it, and it survives a reload.
+  const waist = page.getByTestId("size-card-waist");
+  const next = (await waist.textContent())!.includes("46") ? "48" : "46";
+  await waist.click();
+  await page.getByTestId("size-waist").fill(next);
+  await page.getByTestId("size-done").click();
+  await expect(page.getByTestId("profile-saved")).toHaveText("Saved.");
+  await page.reload();
+  await expect(waist).toContainText(next);
 });
 
 test("6.1b: a screenshot added on the Inspo page is uploaded, recorded and read", async ({ page, browser }, testInfo) => {

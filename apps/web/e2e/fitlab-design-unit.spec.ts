@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { buildTotal, colourStrip, pinsFor, safeHex, sizeCells } from "../src/lib/fitlab/design";
+import { buildTotal, colourStrip, pinsFor, safeHex } from "../src/lib/fitlab/design";
 
 // The Lookbook redesign (the approved mock, Dec 1): the pure parts.
 
@@ -40,19 +40,4 @@ test("buildTotal: one currency sums and counts the wants; mixed or missing price
   expect(buildTotal([p(168, "USD", "owned"), p(20, "GBP", "want")])).toEqual({ count: 2, total: null, currency: null, toBuy: 1 });
   expect(buildTotal([p(null, null, "owned")])).toEqual({ count: 1, total: null, currency: null, toBuy: 0 });
   expect(buildTotal([])).toEqual({ count: 0, total: null, currency: null, toBuy: 0 });
-});
-
-test("sizeCells: the tape band's cells from the size profile, optional ones only when filled", () => {
-  expect(sizeCells({ height_in: 77, tops: { letter: "4XL", tall: true }, waist: 46, inseam: 34, shoe: { size: 14, width: "W" },
-                     hat: "7 5/8", trouser_break: "full" })).toEqual([
-    { value: "6′5″", label: "Height" }, { value: "4XLT", label: "Tops" }, { value: "46×34", label: "Waist × inseam" },
-    { value: "14 W", label: "Shoes" }, { value: "7 5/8", label: "Hat" }, { value: "Full", label: "Trouser break" },
-  ]);
-  expect(sizeCells({ height_in: 70.5, tops: { letter: "XL", tall: false }, waist: 38, inseam: 32, shoe: { size: 11.5 } }).map((c) => c.value))
-    .toEqual(["5′10.5″", "XL", "38×32", "11.5"]);
-});
-
-test("sizeCells: a height that rounds up to the next foot reads 6′0″, never 5′12″", () => {
-  expect(sizeCells({ height_in: 71.96, tops: { letter: "XL", tall: false }, waist: 38, inseam: 32, shoe: { size: 11 } })[0].value)
-    .toBe("6′0″");
 });
