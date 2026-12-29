@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { weekStart } from "@/lib/goals/period";
-import { GOAL_COLUMNS, type Goal } from "@/lib/goals/types";
+import { GOAL_COLUMNS, counted, type Goal } from "@/lib/goals/types";
 
 import {
   DATE_COLUMNS,
@@ -42,17 +42,30 @@ export async function listVentures(supabase: SupabaseClient): Promise<VentureLis
  */
 export async function ventureLinks(
   supabase: SupabaseClient,
-): Promise<{ options: { id: string; name: string }[]; names: Record<string, string> }> {
+): Promise<{ options: { id: string; name: string; next_action: string | null }[]; names: Record<string, string> }> {
   const { data, error } = await supabase
     .from("ventures")
-    .select("id, name, archived_at")
+    .select("id, name, next_action, archived_at")
     .order("sort_order")
     .order("created_at");
   if (error) fail("ventures", error);
   return {
-    options: data.filter((v) => !v.archived_at).map(({ id, name }) => ({ id, name })),
+    options: data.filter((v) => !v.archived_at).map(({ id, name, next_action }) => ({ id, name, next_action })),
     names: Object.fromEntries(data.map((v) => [v.id, v.name])),
   };
+}
+
+/** The workstreams of these ventures, in the owner's order: a long-term goal's floors. */
+export async function floorsFor(supabase: SupabaseClient, ventureIds: string[]): Promise<Workstream[]> {
+  if (!ventureIds.length) return [];
+  const { data, error } = await supabase
+    .from("venture_workstreams")
+    .select(WORKSTREAM_COLUMNS)
+    .in("venture_id", ventureIds)
+    .order("sort_order")
+    .order("created_at");
+  if (error) fail("workstreams", error);
+  return data as Workstream[];
 }
 
 export type VentureDetail = {
@@ -93,7 +106,7 @@ export async function ventureBySlug(
     workstreams: w.data as Workstream[],
     dates: d.data as VentureDate[],
     log: l.data as LogEntry[],
-    goals: (g.data as Omit<Goal, "moved">[]).map((x) => ({ ...x, moved: false })),
+    goals: (g.data as Omit<Goal, "moved">[]).map((x) => ({ ...counted(x), moved: false })),
   };
 }
 

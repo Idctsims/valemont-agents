@@ -1,0 +1,15 @@
+/* A page's opening picture runs edge to edge and up behind the clock. */
+@layer components {
+  .scene {
+    position: relative;
+    overflow: hidden;
+    color: var(--vm-on-sky);
+    margin-top: calc(-1.5rem - env(safe-area-inset-top, 0px));
+    margin-inline: calc(50% - 50vw);
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  @media (width >= 64rem) {
+    .scene { margin-top: -2.5rem; margin-inline: calc(50% - (100vw - var(--vm-rail-width)) / 2); }
+  }
+}
+body:has(.scene) .notch { background: transparent; }

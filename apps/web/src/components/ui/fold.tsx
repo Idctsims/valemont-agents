@@ -36,7 +36,7 @@ export function Fold({
         aria-controls={id}
         disabled={locked}
         onClick={() => setOpen((o) => !o)}
-        className="tap flex w-full items-center justify-between font-mono text-xs text-text-muted transition-colors enabled:hover:text-text"
+        className="tap flex w-full items-center justify-between text-sm text-text-muted transition-colors enabled:hover:text-text"
       >
         <span>
           {label} · {count}

@@ -41,6 +41,8 @@ function goal(over: Partial<Goal>): Goal {
     carry_count: 0,
     venture_id: null,
     sort_order: 0,
+    target: 1,
+    progress: 0,
     created_at: "2026-10-05T12:00:00Z",
     completed_at: null,
     moved: false,

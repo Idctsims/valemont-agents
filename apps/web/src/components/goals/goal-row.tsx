@@ -1,11 +1,14 @@
 "use client";
 
-import { ArrowBendUpRight, Check, DotsThree } from "@phosphor-icons/react";
+import { Check, DotsThree } from "@phosphor-icons/react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ChipFace } from "@/components/ui/chip";
 import { AREAS, type Area } from "@/lib/goals/period";
+import { amount, percent, statusText, stepOf } from "@/lib/goals/city";
 import { rowState, type Goal } from "@/lib/goals/types";
+
+import { KindIcon } from "./kind-icon";
 
 // One goal, as a ledger line: a completion ring, the title, a mono area tag
 // and, for a goal that has slipped, "↻ n". Full-bleed, separated by hairline
@@ -18,10 +21,12 @@ import { rowState, type Goal } from "@/lib/goals/types";
 
 export type GoalRowActions = {
   onToggle: () => void;
+  /** One more of a goal that counts: what its ring does until it is done. */
+  onAdd?: () => void;
   onDrop: () => void;
   onRestore: () => void;
   onMove?: () => void;
-  onEdit: (title: string, area: Area | null, ventureId: string | null) => void;
+  onEdit: (title: string, area: Area | null, ventureId: string | null, target: number) => void;
 };
 
 /** An active venture a goal can be linked to (db/022). */
@@ -39,6 +44,8 @@ export function GoalRow({
   overCap = false,
   ventureName,
   ventures = [],
+  counts = false,
+  onPick,
 }: {
   goal: Goal;
   actions?: GoalRowActions;
@@ -50,6 +57,10 @@ export function GoalRow({
   ventureName?: string;
   /** Active ventures, offered when editing a business goal. */
   ventures?: VentureOption[];
+  /** Goals can count (db/114 is in). */
+  counts?: boolean;
+  /** Tapping the title picks this goal's building. */
+  onPick?: () => void;
 }) {
   const state = rowState(goal);
   const live = !!actions && state !== "moved";
@@ -118,7 +129,7 @@ export function GoalRow({
       data-testid="goal-row"
       data-state={state}
       data-over-cap={overCap || undefined}
-      className="relative overflow-hidden border-b border-border"
+      className="relative overflow-hidden border-b border-border last:border-b-0"
     >
       {/* Behind the row: the complete hint (right swipe) or the actions (left). */}
       {live && (
@@ -171,28 +182,29 @@ export function GoalRow({
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         style={dx ? { transform: `translateX(${dx}px)` } : undefined}
-        className={`relative flex touch-pan-y items-start gap-2 bg-bg py-2 ${
+        className={`relative flex touch-pan-y items-center gap-3 bg-bg py-2 ${
           dragging ? "" : "transition-transform"
         }`}
       >
         {overCap && <span aria-hidden className="absolute inset-y-3 left-0 w-0.5 bg-danger" />}
 
-        <Ring goal={goal} onToggle={live ? actions?.onToggle : undefined} />
+        <Ring goal={goal} onToggle={live ? actions?.onToggle : undefined} onAdd={live ? actions?.onAdd : undefined} />
 
-        <div className={`min-w-0 flex-1 py-1.5 transition-opacity ${struck || state === "moved" ? "opacity-55" : ""}`}>
+        <div className={`min-w-0 flex-1 transition-opacity ${struck || state === "moved" ? "opacity-55" : ""}`}>
           {editing && actions ? (
             <EditForm
               goal={goal}
               ventures={ventures}
               onCancel={() => setEditing(false)}
-              onSave={(title, area, ventureId) => {
+              counts={counts}
+              onSave={(title, area, ventureId, target) => {
                 setEditing(false);
-                actions.onEdit(title, area, ventureId);
+                actions.onEdit(title, area, ventureId, target);
               }}
             />
           ) : (
             <>
-              <p className="text-base text-text text-pretty">
+              <p className="text-base text-text text-pretty" onClick={onPick}>
                 <span className={`strike-draw ${struck ? "strike-draw-on" : ""}`}>{goal.title}</span>
               </p>
               <Meta goal={goal} overCap={overCap} ventureName={ventureName} />
@@ -200,6 +212,9 @@ export function GoalRow({
           )}
         </div>
 
+        {!editing && state !== "moved" && state !== "dropped" && (
+          <span className="shrink-0 self-center text-sm text-text tabular-nums">{statusText(goal)}</span>
+        )}
         {live && !editing && (
           <RowMenu
             goal={goal}
@@ -216,39 +231,41 @@ export function GoalRow({
   );
 }
 
-function Ring({ goal, onToggle }: { goal: Goal; onToggle?: () => void }) {
+function Ring({ goal, onToggle, onAdd }: { goal: Goal; onToggle?: () => void; onAdd?: () => void }) {
   const state = rowState(goal);
-  const mark =
-    state === "moved" ? (
-      <ArrowBendUpRight size={18} className="text-text-muted" aria-hidden />
-    ) : (
-      <span
-        className={`flex size-6 items-center justify-center rounded-pill border-2 transition-colors ${
-          state === "done"
-            ? "border-accent bg-accent text-on-accent"
-            : state === "dropped"
-              ? "border-dashed border-dead"
-              : "border-text-muted"
-        }`}
-      >
-        {state === "done" && <Check size={14} weight="bold" aria-hidden />}
-      </span>
+  const done = state === "done";
+  const face = (
+    <span
+      className={`goal-ring ${done ? "goal-ring-done" : ""}`}
+      style={{ "--p": state === "moved" || state === "dropped" ? 0 : percent(goal) } as React.CSSProperties}
+    >
+      <KindIcon title={goal.title} area={goal.area} />
+      {done && (
+        <span aria-hidden className="goal-ring-tick">
+          <Check size={12} weight="bold" />
+        </span>
+      )}
+    </span>
+  );
+  if (!onToggle) return <span className="shrink-0">{face}</span>;
+  if (onAdd && state === "open") {
+    return (
+      <button type="button" aria-label={`Add ${amount(goal, stepOf(goal.target))} to ${goal.title}`} onClick={onAdd} className="shrink-0 rounded-pill">
+        {face}
+      </button>
     );
-
-  if (!onToggle) {
-    return <span className="tap inline-flex shrink-0 items-center justify-center">{mark}</span>;
   }
   return (
     <button
       type="button"
       role="checkbox"
-      aria-checked={state === "done"}
-      aria-label={state === "done" ? `Reopen ${goal.title}` : `Complete ${goal.title}`}
+      aria-checked={done}
+      aria-label={done ? `Reopen ${goal.title}` : `Complete ${goal.title}`}
       onClick={onToggle}
       disabled={state === "dropped"}
-      className="tap inline-flex shrink-0 items-center justify-center rounded-pill transition-colors hover:bg-surface-2 disabled:cursor-default disabled:hover:bg-transparent"
+      className="shrink-0 rounded-pill disabled:cursor-default"
     >
-      {mark}
+      {face}
     </button>
   );
 }
@@ -256,13 +273,12 @@ function Ring({ goal, onToggle }: { goal: Goal; onToggle?: () => void }) {
 function Meta({ goal, overCap, ventureName }: { goal: Goal; overCap: boolean; ventureName?: string }) {
   const state = rowState(goal);
   const bits: React.ReactNode[] = [];
-  if (goal.area) bits.push(<span key="area">{goal.area}</span>);
+  if (goal.area) bits.push(<span key="area" className={ventureName ? "sr-only" : "capitalize"}>{goal.area}</span>);
   if (ventureName) bits.push(<span key="venture" data-testid="goal-venture">{ventureName}</span>);
   if (goal.carry_count > 0) {
     bits.push(
       <span key="carry" title={`Carried over ${goal.carry_count} time${goal.carry_count === 1 ? "" : "s"}`}>
-        <span aria-hidden>↻ {goal.carry_count}</span>
-        <span className="sr-only">carried over {goal.carry_count} times</span>
+        {goal.carry_count === 1 ? "from last time" : `moved ${goal.carry_count} times`}
       </span>,
     );
   }
@@ -271,23 +287,26 @@ function Meta({ goal, overCap, ventureName }: { goal: Goal; overCap: boolean; ve
   if (overCap) bits.push(<span key="over" className="text-danger">over ten</span>);
   if (goal.pending) bits.push(<span key="pending">saving</span>);
   if (bits.length === 0) return null;
-  return <p className="mt-1 flex flex-wrap gap-x-3 font-mono text-xs text-text-muted">{bits}</p>;
+  return <p className="flex flex-wrap gap-x-3 text-sm text-text-muted">{bits}</p>;
 }
 
 function EditForm({
   goal,
   ventures,
+  counts,
   onSave,
   onCancel,
 }: {
   goal: Goal;
   ventures: VentureOption[];
-  onSave: (title: string, area: Area | null, ventureId: string | null) => void;
+  counts: boolean;
+  onSave: (title: string, area: Area | null, ventureId: string | null, target: number) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(goal.title);
   const [area, setArea] = useState<Area | null>(goal.area);
   const [venture, setVenture] = useState<string | null>(goal.venture_id);
+  const [target, setTarget] = useState(goal.target);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
 
@@ -295,7 +314,7 @@ function EditForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (title.trim()) onSave(title, area, area === "business" ? venture : null);
+        if (title.trim()) onSave(title, area, area === "business" ? venture : null, target);
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") onCancel();
@@ -311,6 +330,7 @@ function EditForm({
       />
       <AreaChips value={area} onChange={setArea} />
       {area === "business" && <VentureChips ventures={ventures} value={venture} onChange={setVenture} />}
+      {counts && <HowMany value={target} onChange={setTarget} />}
       <div className="mt-2 flex gap-2">
         <button type="submit" className="tap rounded-pill px-3 text-sm font-medium text-accent hover:bg-surface-2">
           Save
@@ -320,6 +340,26 @@ function EditForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/** "How many": 1 for a goal that is simply done or not. */
+export function HowMany({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <label className="mt-2 flex min-h-11 items-center gap-3 text-sm text-text">
+      How many
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={1000000}
+        value={value || ""}
+        onChange={(e) => onChange(Math.max(0, Math.floor(Number(e.target.value))))}
+        onBlur={() => value < 1 && onChange(1)}
+        className="min-h-11 w-28 rounded-inner border border-border bg-bg px-3 text-base text-text tabular-nums"
+      />
+      {value === 1 && <span className="text-text-muted">just done or not</span>}
+    </label>
   );
 }
 

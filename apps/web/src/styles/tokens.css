@@ -236,6 +236,19 @@
   --sky-city: #101a2c;
   --sky-lit: #ffd98a;
   --sky-sun: #ffe9a8;
+  /* Goals' skyline and its rooms. */
+  --city-rose: #b9565f;
+  --city-peach: #f59b62;
+  --city-plum: #45437a;
+  --city-sea: #1f4e79;
+  --city-ground: #0d1426;
+  --city-wall: #141d33;
+  --city-pick: #24345f;
+  --city-dark: #2a3658;
+  --city-dark-2: #3a4875;
+  --city-room: #1d2747;
+  --city-wood: #4a3420;
+  --city-brick: #c9502f;
 }
 
 /* Night keeps an ink tile readable against its own page. */

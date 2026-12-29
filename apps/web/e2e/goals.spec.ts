@@ -30,15 +30,24 @@ const row = (page: Page, title: string): Locator =>
   week(page).getByTestId("goal-row").filter({ hasText: title });
 
 async function addGoal(page: Page, title: string) {
+  // With goals already up, the add form opens from an empty lot (past ten there are none).
+  const composer = week(page).getByTestId("goal-composer");
+  if (!(await composer.isVisible())) await week(page).getByRole("button", { name: "Empty lot, add a goal" }).first().click();
   const input = week(page).getByRole("textbox", { name: "Add a goal for this week" });
   await input.fill(title);
   await input.press("Enter");
   await expect(row(page, title)).toBeVisible();
 }
 
+/** The slots this week holds, from the "X of Y built" line. */
+async function heldCount(page: Page): Promise<number> {
+  const text = (await week(page).getByTestId("goals-fraction").textContent()) ?? "";
+  return Number(text.match(/^\d+ of (\d+) built$/)?.[1] ?? 0);
+}
+
 test("goals CRUD on the phone", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "phone project");
-  await signIn(page, "/goals");
+  await signIn(page, "/goals?view=week");
   const title = `${runPrefix()}crud`;
 
   await addGoal(page, title);
@@ -95,7 +104,7 @@ test("goals CRUD on the phone", async ({ page }, testInfo) => {
 
 test("a server-side refusal reads as its message, not a React error", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "phone project");
-  await signIn(page, "/goals");
+  await signIn(page, "/goals?view=week");
   const title = `${runPrefix()}gone`;
   await addGoal(page, title);
   await expect(row(page, title)).not.toContainText("saving");
@@ -117,10 +126,10 @@ test("a server-side refusal reads as its message, not a React error", async ({ p
   await expect(row(page, title)).toHaveAttribute("data-state", "open");
 });
 
-test("an 11th weekly goal shows the cap warning",async ({ page }, testInfo) => {
+test("an 11th weekly goal shows the cap warning", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "phone project");
-  await signIn(page, "/goals");
-  const held = await week(page).locator('[data-segment="done"], [data-segment="open"]').count();
+  await signIn(page, "/goals?view=week");
+  const held = await heldCount(page);
   await expect(week(page).getByTestId("cap-warning")).toHaveCount(held > 10 ? 1 : 0);
   const stamp = Date.now();
   for (let i = held; i < 11; i++) await addGoal(page, `${runPrefix()}cap ${stamp} ${i + 1}`);
@@ -128,7 +137,6 @@ test("an 11th weekly goal shows the cap warning",async ({ page }, testInfo) => {
   await expect(week(page).getByTestId("cap-warning")).toHaveText(
     `${total} of 10. Something's not getting done.`,
   );
-  await expect(week(page).locator("[data-over]")).toHaveCount(total - 10);
   await expect(week(page).locator("[data-over-cap]")).toHaveCount(total - 10);
   // And it is the server's count, not only the optimistic one.
   await expect(week(page)).toHaveAttribute("aria-busy", "false");
@@ -140,12 +148,11 @@ test("an 11th weekly goal shows the cap warning",async ({ page }, testInfo) => {
 
 test("history renders", async ({ page }) => {
   await signIn(page, "/goals?view=history");
-  await expect(page.getByRole("link", { name: "History" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("tab", { name: "Past" })).toHaveAttribute("aria-selected", "true");
   const list = page.getByTestId("goals-history");
-  const empty = page.getByText("No finished weeks yet.");
-  await expect(list.or(empty)).toBeVisible();
+  await expect(page.getByTestId("goals-past")).toBeVisible();
   if (await list.isVisible()) {
-    await expect(list.getByTestId("history-fraction").first()).toHaveText(/^\d+\/\d+$/);
+    await expect(list.getByTestId("history-fraction").first()).toHaveText(/^\d+ of \d+ done$/);
     await list.locator("summary").first().click();
     await expect(list.locator("details[open] [data-testid=goal-row]").first()).toBeVisible();
   }
