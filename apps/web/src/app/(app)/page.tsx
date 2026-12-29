@@ -3,24 +3,29 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { BriefCard } from "@/components/brief/brief-card";
-import { HomeFeed } from "@/components/feed/home-feed";
-import { GoalLedger } from "@/components/goals/goal-ledger";
-import { TodayModule } from "@/components/ventures/today";
+import { LiveSlate } from "@/components/home/live-slate";
+import { Sky, type Tonight } from "@/components/home/sky";
+import { Wall } from "@/components/home/wall";
 import { requireOwner } from "@/lib/auth";
 import { briefFor } from "@/lib/brief/data";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
-import { forYouStories } from "@/lib/feed/data";
-import { HOME_SHORT_CROSS, HOME_TOP, feedHref, pageFromParam, tabFromParam } from "@/lib/feed/types";
+import { feedHref, pageFromParam, tabFromParam } from "@/lib/feed/types";
+import { loadSlate } from "@/lib/gameday/data";
+import { gameDay } from "@/lib/gameday/slate";
 import { ensureRollover, weekGoals } from "@/lib/goals/data";
-import { localToday, longDate, weekRange, weekStamp, weekStart } from "@/lib/goals/period";
+import { localToday } from "@/lib/goals/period";
+import { hourAt, partAt } from "@/lib/home/day";
+import { forYou } from "@/lib/screening/recs";
 import { createClient } from "@/lib/supabase/server";
-import { ventureLinks, ventureToday } from "@/lib/ventures/data";
+import { tmdbImage } from "@/lib/tmdb/services";
+import { ventureToday } from "@/lib/ventures/data";
 
 export const metadata: Metadata = { title: "Home" };
 
 type HomeParams = { feed?: string | string[]; latest?: string | string[]; foryou?: string | string[] };
 
+// Home (the approved mock, owner, Dec 29): the sky, what is next, and a wall
+// that rearranges for the hour. The feed and the bets stream in after.
 export default async function Home({ searchParams }: { searchParams: Promise<HomeParams> }) {
   await requireOwner();
   const params = await searchParams;
@@ -32,43 +37,37 @@ export default async function Home({ searchParams }: { searchParams: Promise<Hom
   }
   const supabase = await createClient();
   const today = localToday();
-  await ensureRollover(supabase);
-  const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
-  const [goals, todayRows, links, brief, feed] = await Promise.all([
-    weekGoals(supabase, today),
-    ventureToday(supabase),
-    ventureLinks(supabase),
-    briefFor(supabase, today, { withTests }),
-    // The short list allows at most HOME_SHORT_CROSS tier-1 sports stories (db/043).
-    forYouStories(supabase, { pillar: "home", page: 1, crossCap: HOME_SHORT_CROSS }),
-  ]);
-  // Display only ("3h"): rendered per request.
+  // Rendered per request: the hour is the page.
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
+  const day = gameDay(new Date(now));
+  await ensureRollover(supabase);
+  const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
+  // The sky's games and tonight's title are extras: Home stands without them.
+  const extra = <T,>(what: string, read: Promise<T>, none: T) =>
+    read.catch((e: Error) => {
+      console.error(`home ${what}: ${e.message}`);
+      return none;
+    });
+  const [goals, due, brief, slate, recs] = await Promise.all([
+    weekGoals(supabase, today),
+    ventureToday(supabase),
+    briefFor(supabase, today, { withTests }),
+    extra("slate", loadSlate(supabase, { day, all: false, withTests }), []),
+    extra("tonight", forYou(supabase, { withTests, limit: 6 }), []),
+  ]);
+  const pick = recs.find((r) => r.tonight.length && r.posterPath) ?? recs.find((r) => r.posterPath);
+  const poster = tmdbImage(pick?.posterPath, "w780");
+  const tonight: Tonight | null = pick && poster
+    ? { name: pick.name, href: `/screening/${pick.kind}/${pick.tmdbId}`, poster, line: pick.tonight.length ? `Tonight on ${pick.tonight[0]}` : "For you tonight" }
+    : null;
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+  const games = slate.filter((r) => r.day === day || r.status === "live" || r.status === "delayed");
 
   return (
-    <>
-      <header className="mb-10 lg:mb-14">
-        <h1 className="font-display text-4xl text-text lg:text-display">{longDate(today)}</h1>
-        <p className="mt-2 font-mono text-sm text-text-muted">{weekStamp(today)}</p>
-      </header>
-
-      {/* The Morning Brief, above TODAY, once today's brief exists. */}
-      {brief && <BriefCard brief={brief} />}
-
-      <div className="lg:max-w-3xl">
-        {/* Venture dates due today or earlier; renders nothing when none are. */}
-        <TodayModule rows={todayRows} />
-        <GoalLedger
-          goals={goals}
-          horizon="weekly"
-          periodLabel={weekRange(weekStart(today))}
-          ventures={links.options}
-          ventureNames={links.names}
-        />
-      </div>
-
-      <HomeFeed stories={feed.stories.slice(0, HOME_TOP)} now={now} />
-    </>
+    <LiveSlate rows={games} now={now}>
+      <Sky day={day} weekday={weekday} tonight={tonight} />
+      <Wall supabase={supabase} part={partAt(hourAt(now))} day={day} today={today} brief={brief} goals={goals} due={due} tonight={tonight} withTests={withTests} />
+    </LiveSlate>
   );
 }

@@ -88,14 +88,7 @@ test("a Love on /news is a Home reaction", async () => {
   await expect.poll(() => storyReactions(id)).toEqual([{ pillar: "home", reaction: "love" }]);
 });
 
-test("Home: For you's top 10, no tabs, and See all news", async () => {
-  await page.goto("/");
-  const feed = page.getByTestId("home-feed");
-  await expect(feed).toBeVisible();
-  expect(await feed.getByTestId("feed-card").count()).toBeLessThanOrEqual(10);
-  await expect(page.getByTestId("feed-tabs")).toHaveCount(0);
-  await feed.getByTestId("see-all-news").click();
-  await expect(page).toHaveURL(/\/news$/);
+test("an old Home feed URL lands on News", async () => {
   // An old Home feed URL lands on the same view here.
   await page.goto("/?feed=latest&latest=2");
   await expect(page).toHaveURL(/\/news\?feed=latest&latest=2$/);

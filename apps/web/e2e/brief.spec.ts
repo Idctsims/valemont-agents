@@ -47,25 +47,12 @@ test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "phone project");
 });
 
-test("Home: the brief sits on top, above TODAY, and opens inline", async () => {
+test("Home: the brief's one move leads to the brief", async () => {
   await page.goto("/");
-  const card = page.getByTestId("brief-card");
-  await expect(card.getByTestId("brief-headline")).toHaveText(HEADLINE);
-  await expect(card.getByTestId("brief-label")).toContainText(/^Morning brief · \d{1,2}:\d{2} [AP]M/i);
-  await expect(card.getByTestId("brief-plain")).toHaveText("plain mode");
-  await expect(card.getByTestId("brief-test")).toHaveText("test");
-  await expect(card.getByTestId("brief-one-move")).toContainText(`${P}file the DEP application before noon.`);
-  // Above TODAY and This week: first after the date.
-  const order = await page.evaluate(() => {
-    const at = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().top ?? Infinity;
-    return { brief: at('[data-testid="brief-card"]'), week: at('[data-testid="goals-weekly"]'), today: at('[data-testid="venture-today"]') };
-  });
-  expect(order.brief).toBeLessThan(order.week);
-  expect(order.brief).toBeLessThan(order.today);
-  await expect(card.getByTestId("brief-section")).toHaveCount(0);
-  await card.getByRole("button", { name: "Read the brief" }).click();
-  await expect(card.getByTestId("brief-section")).toHaveCount(2);
-  await expect(card.getByRole("button", { name: "Hide the brief" })).toHaveAttribute("aria-expanded", "true");
+  const move = page.getByTestId("tile-move");
+  await expect(move).toContainText(`${P}file the DEP application before noon.`);
+  await move.click();
+  await expect(page).toHaveURL(/\/brief$/);
 });
 
 test("/brief renders today's brief: headline, sections, one move last", async () => {
@@ -94,12 +81,13 @@ test("history lists past dates in a fold and opens one by date", async () => {
 });
 
 test("Ask Wags about this opens the sheet with Context · Brief", async () => {
-  await page.goto("/");
-  await page.getByTestId("brief-card").getByTestId("brief-ask-wags").click();
+  await page.goto("/brief");
+  await page.getByTestId("brief-ask-wags").first().click();
   const sheet = page.getByTestId("wags-sheet");
   await expect(sheet.getByTestId("wags-context-chip")).toHaveText("Context · Brief");
   await sheet.getByRole("button", { name: "Close", exact: true }).click();
-  // Opened from the dock afterwards, Home is Home again.
+  // Opened from the dock on Home afterwards, Home is Home again.
+  await page.goto("/");
   await page.getByTestId("dock-wags").click();
   await expect(page.getByTestId("wags-sheet").getByTestId("wags-context-chip")).toHaveText("Context · Home");
   await page.getByTestId("wags-sheet").getByRole("button", { name: "Close", exact: true }).click();

@@ -211,6 +211,38 @@
   --vm-linen: #2a2722;
 }
 
+/* The redesign's scenes (owner, Dec 29): the same in both themes, because a
+   picture has its own light. Home's sky by the hour, words on it, and the
+   solid tiles. */
+:root {
+  --vm-on-sky: #ffffff;
+  --vm-onair: #ff5a4d;
+  --vm-green-fill: #17462f;
+  --vm-ink-fill: #191a17;
+  --sky-dawn-1: #2c3a6b;
+  --sky-dawn-2: #f2b38a;
+  --sky-morning-1: #5ca0d6;
+  --sky-morning-2: #bedeee;
+  --sky-noon-1: #3484cc;
+  --sky-noon-2: #9cceea;
+  --sky-sunset-1: #4a6aaa;
+  --sky-sunset-2: #ffba78;
+  --sky-dusk-1: #3a346e;
+  --sky-dusk-2: #f27054;
+  --sky-evening-1: #10183a;
+  --sky-evening-2: #3c3668;
+  --sky-night-1: #060a1c;
+  --sky-night-2: #161e3e;
+  --sky-city: #101a2c;
+  --sky-lit: #ffd98a;
+  --sky-sun: #ffe9a8;
+}
+
+/* Night keeps an ink tile readable against its own page. */
+[data-theme="night"] {
+  --vm-ink-fill: #262c26;
+}
+
 /* ------------------------------------------------------- tailwind theme */
 
 @theme inline {

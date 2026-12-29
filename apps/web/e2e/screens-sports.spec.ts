@@ -82,9 +82,5 @@ test("news screens", async ({ page }, testInfo) => {
     await page.goto("/news?category=deals");
     await expect(page.getByTestId("category-chip-deals")).toHaveAttribute("aria-current", "page");
     await snap(page, "news-deals", phone, theme);
-
-    await page.goto("/");
-    await page.getByTestId("home-feed").scrollIntoViewIfNeeded();
-    await snap(page, "home-short-feed", phone, theme);
   }
 });
