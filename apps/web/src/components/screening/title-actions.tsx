@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, DotsThree, Eye, Heart, PlayCircle } from "@phosphor-icons/react";
+import { Check, Clock, DotsThree, Eye, Heart, PlayCircle } from "@phosphor-icons/react";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { reactToTitle, setShelf } from "@/app/(app)/screening/actions";
@@ -51,28 +51,27 @@ export function TitleActions({ target, kind, shelf: current, reaction: currentRe
   };
 
   const buttons: { id: string; on: boolean; label: [string, string]; icon: React.ReactNode; tone: string; tap: () => void }[] = [
-    { id: "watched", on: shelf === "finished", label: ["Watch", "Watched"], tone: "text-hit",
-      icon: <Eye size={40} weight={shelf === "finished" ? "fill" : "light"} aria-hidden />, tap: () => tapShelf("finished") },
+    { id: "watched", on: shelf === "finished", label: ["Watch", "Watched"], tone: "var(--scr-seen)",
+      icon: <Eye size={34} weight={shelf === "finished" ? "fill" : "regular"} aria-hidden />, tap: () => tapShelf("finished") },
     ...(kind === "tv" ? [{ id: "watching", on: shelf === "watching", label: ["Watching", "Watching"] as [string, string],
-      tone: "text-accent-ink", icon: <PlayCircle size={40} weight={shelf === "watching" ? "fill" : "light"} aria-hidden />,
+      tone: "var(--scr-on)", icon: <PlayCircle size={34} weight={shelf === "watching" ? "fill" : "regular"} aria-hidden />,
       tap: () => tapShelf("watching") }] : []),
-    { id: "liked", on: reaction === "love", label: ["Like", "Liked"], tone: "text-accent-strong",
-      icon: <Heart size={40} weight={reaction === "love" ? "fill" : "light"} aria-hidden />, tap: tapLike },
-    { id: "watchlist", on: shelf === "want", label: ["Watchlist", "Watchlist"], tone: "text-accent-ink",
-      icon: <Clock size={40} weight={shelf === "want" ? "fill" : "light"} aria-hidden />, tap: () => tapShelf("want") },
+    { id: "liked", on: reaction === "love", label: ["Like", "Liked"], tone: "var(--scr-like)",
+      icon: <Heart size={34} weight={reaction === "love" ? "fill" : "regular"} aria-hidden />, tap: tapLike },
+    { id: "watchlist", on: shelf === "want", label: ["Watchlist", "Watchlist"], tone: "var(--scr-want)",
+      icon: <Clock size={34} weight={shelf === "want" ? "fill" : "regular"} aria-hidden />, tap: () => tapShelf("want") },
   ];
 
   return (
     <div>
       <div role="group" aria-label="Your record" aria-busy={pending} data-testid="title-actions"
            data-shelf={shelf ?? "none"} data-reaction={reaction ?? "none"}
-           className={`grid rounded-inner bg-surface ${kind === "tv" ? "grid-cols-4" : "grid-cols-3"}`}>
+           className="scr-acts">
         {buttons.map((b) => (
           <button key={b.id} type="button" onClick={b.tap} aria-pressed={b.on} data-testid={`title-${b.id}`}
-                  className={`tap flex flex-col items-center gap-1.5 py-4 text-sm transition-colors ${
-                    b.on ? b.tone : "text-text-muted hover:text-text"}`}>
+                  style={{ "--t": b.tone } as React.CSSProperties}>
             {b.icon}
-            <span className={b.on ? "text-text" : ""}>{b.label[b.on ? 1 : 0]}</span>
+            {b.label[b.on ? 1 : 0]}
           </button>
         ))}
       </div>
@@ -111,7 +110,7 @@ export function TitleMore({ target, reaction: currentReaction }: { target: Targe
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="More" data-testid="title-more"
-              className="tap inline-flex size-11 items-center justify-center rounded-pill bg-bg/70 text-text backdrop-blur-sm hover:bg-bg">
+              className="scr-round">
         <DotsThree size={26} weight="bold" aria-hidden />
       </button>
       {open && (
@@ -123,7 +122,7 @@ export function TitleMore({ target, reaction: currentReaction }: { target: Targe
                       data-testid={`title-${r.replace("_", "-")}`}
                       className="flex w-full items-center justify-between border-b border-border px-4 py-3 text-left text-base text-text hover:bg-band">
                 {label}
-                {reaction === r && <span className="label-mono text-accent-ink">On</span>}
+                {reaction === r && <Check size={18} weight="bold" aria-hidden />}
               </button>
             </li>
           ))}

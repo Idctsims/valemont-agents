@@ -43,21 +43,10 @@ export function SeenBanner({ left, total }: { left: number; total: number }) {
   if (dismissedAt === String(left) || left === 0) return null;
   const started = left < total;
   return (
-    <aside data-testid="seen-banner" className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border bg-surface px-4 py-3 lg:max-w-3xl">
-      <p className="min-w-0 flex-1 text-sm text-text">
-        {started ? `${left} of ${total} left in the seen-it pass.` : `Seen these? ${total} titles near your favorites.`}
-        <span className="text-text-muted"> What you&apos;ve watched never comes up as a pick.</span>
-      </p>
-      <div className="flex items-center gap-1">
-        <Link href="/screening/seen" data-testid="seen-start"
-              className="tap inline-flex items-center rounded-pill bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent/90">
-          {started ? "Resume" : "Start"}
-        </Link>
-        <button type="button" data-testid="seen-dismiss" onClick={() => dismiss(left)}
-                className="tap inline-flex items-center rounded-pill px-3 text-sm text-text-muted hover:bg-surface-2 hover:text-text">
-          Not now
-        </button>
-      </div>
+    <aside data-testid="seen-banner" className="scr-ask">
+      <p>{started ? `Seen it? ${left} left.` : `Seen any of these ${total}?`}</p>
+      <Link href="/screening/seen" data-testid="seen-start">{started ? "Carry on" : "Start"}</Link>
+      <button type="button" data-testid="seen-dismiss" onClick={() => dismiss(left)}>Not now</button>
     </aside>
   );
 }

@@ -19,6 +19,28 @@ export const MY_SERVICES: Readonly<Record<number, string>> = {
   613: "Prime Video",
 };
 
+/** Each service's own mark on TMDB, for a list that carries only the name. */
+export const SERVICE_LOGOS: Readonly<Record<string, string>> = {
+  Netflix: "/gkBLKY6aHLKHmlyUlZW21l6hW4X.png",
+  "HBO Max": "/skypuy7SXuugIQeYg0IglmzoKaS.png",
+  "Paramount+": "/g4Y6n2mUMQbkhEVvZwMKBLLRRTU.png",
+  Starz: "/zkkd3PT46wNOzXRXm2ECvqrIFam.png",
+  "Prime Video": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png",
+};
+
+/** Where a service's button goes: its own search for the title when it has one, else its front door. */
+export function serviceUrl(service: string, title: string): string {
+  const q = encodeURIComponent(title);
+  switch (service) {
+    case "Netflix": return `https://www.netflix.com/search?q=${q}`;
+    case "Prime Video": return `https://www.amazon.com/s?k=${q}&i=instant-video`;
+    case "HBO Max": return "https://play.hbomax.com/";
+    case "Paramount+": return "https://www.paramountplus.com/";
+    case "Starz": return "https://www.starz.com/";
+    default: return "https://www.justwatch.com/us";
+  }
+}
+
 export const STREAM_KINDS = ["flatrate", "ads", "free"] as const;
 export const PAY_KINDS = ["rent", "buy"] as const;
 type Kind = (typeof STREAM_KINDS)[number] | (typeof PAY_KINDS)[number];

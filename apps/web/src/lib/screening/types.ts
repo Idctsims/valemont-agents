@@ -58,6 +58,12 @@ export function yearOf(day: string | null): string | null {
   return day && /^\d{4}/.test(day) ? day.slice(0, 4) : null;
 }
 
+/** "2h 15m", "48m". */
+export function runLength(minutes: number): string {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return [h && `${h}h`, m && `${m}m`].filter(Boolean).join(" ");
+}
+
 /** `?tab=` on /screening: the shelves (default) or the trailers. */
 export type ScreeningTab = "shelves" | "trailers";
 export function screeningTabFromParam(raw: string | string[] | undefined): ScreeningTab {

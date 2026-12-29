@@ -65,18 +65,6 @@ async function ensureTitle(kind: string, tmdbIdRaw: number): Promise<number> {
   return (again.data as { id: number }).id;
 }
 
-/** Put a TMDB title on a shelf: add it to `titles` first if it is new. */
-export async function putOnShelf(input: { kind: string; tmdbId: number; shelf: string }): Promise<ActionResult<{ titleId: number }>> {
-  return settle(async () => {
-    await requireOwner();
-    const shelf = checkShelf(input.shelf);
-    const titleId = await ensureTitle(input.kind, input.tmdbId);
-    await move(titleId, shelf);
-    refresh();
-    return { titleId };
-  });
-}
-
 // ---------------------------------------------------------------- Phase 4
 // Title reactions (db/053 title_reactions, append-only): Love / Neutral /
 // Not interested from a For you card or a title page, and the seen-it
@@ -131,18 +119,6 @@ export async function answerSeen(input: { titleId: number; answer: string }): Pr
     const a = ANSWERS[input.answer];
     if (!a) throw new Refusal("Unknown answer.");
     await insertReaction(await targetId({ titleId: input.titleId }), a.reaction, a.seen, "seen_pass");
-  });
-}
-
-/** Move a title already in the database to another shelf. */
-export async function moveTitle(input: { titleId: number; shelf: string }): Promise<ActionResult> {
-  return settle(async () => {
-    await requireOwner();
-    const shelf = checkShelf(input.shelf);
-    const titleId = Number(input.titleId);
-    if (!Number.isSafeInteger(titleId) || titleId < 1) throw new Refusal("Unknown title.");
-    await move(titleId, shelf);
-    refresh();
   });
 }
 

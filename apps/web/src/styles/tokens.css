@@ -284,6 +284,12 @@
   --ars-pitch: #a34a24;
   --ars-deal: #27406f;
   --ars-homies: #7a2743;
+  /* The Screening Room. */
+  --scr-page: #1c1512;
+  --scr-seen: #5fd08b;
+  --scr-on: #6cb8ff;
+  --scr-like: #ff7a5c;
+  --scr-want: #ffc94d;
   /* Capital. */
   --cap-cream: #f5f0e1;
   --cap-mute: #b4c4b9;
@@ -351,6 +357,29 @@
 .place-bank { --p-sky: #b8d0b4; --p-on: #17462f; --p-ground: #2f4a3a; --p-sun: #f1dfa6; }
 .place-web { --p-sky: #d3c4ec; --p-on: #35265c; --p-ground: #35265c; --p-sun: #f4b9a0; }
 .place-off { --p-sky: #4a5170; --p-on: #ffffff; --p-ground: #252b45; --p-sun: #5d6484; }
+
+/* The Screening Room is dark whatever the theme. Each title paints --c (the
+   page) and --c2 (a panel) from its own picture, always this dark or darker
+   (lib/pictures/tone.ts). */
+.screen {
+  --c: #1c1512;
+  --c2: #33261f;
+  color-scheme: dark;
+  --vm-bg: var(--c);
+  --vm-surface: var(--c2);
+  --vm-surface-2: var(--c2);
+  --vm-surface-3: #4a3b32;
+  --vm-band: var(--c2);
+  --vm-border: #ffffff33;
+  --vm-text: #ffffff;
+  --vm-text-muted: #ffffffcc;
+  --vm-accent: #ffd27a;
+  --vm-accent-ink: #ffd27a;
+  --vm-on-accent: #16130f;
+  --vm-accent-strong: #ff7a5c;
+  --vm-hit: #5fd08b;
+  --vm-danger: #ffb4a2;
+}
 
 /* The Arsenal is claret whatever the theme; its sheets are cream paper. */
 .ars {
@@ -605,11 +634,7 @@
 /* A swipeable row with no visible scrollbar (Game Day's game strip and
    tabs, owner Nov 21: Google's look). Touch, wheel and keys still scroll it. */
 /* Game Day's team search: the results scroll inside the box, the keyboard's room left. */
-/* A ToolDialog's box: below the phone's top inset, the keyboard's room left. */
-/* The Letterboxd-style title page's backdrop: 16:9, never taller than this. */
-@utility max-h-hero {
-  max-height: 26rem;
-}
+/* A sheet over the page (betting's boxes): the keyboard's room left. */
 @utility max-h-tool {
   max-height: min(85dvh, 48rem);
 }

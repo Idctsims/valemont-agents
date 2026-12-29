@@ -407,3 +407,12 @@ Watchlist grid, Popular this week).
   latest `none` out and `v_title_state.shelf` is `nullif(latest, 'none')`, so
   every shelf reader is unchanged; `finished` stays "ever finished" (an
   un-watched title stays out of For you; the Arsenal hook fired once).
+
+## 10. The big screen (owner, 2026-12-29)
+
+Replaces the look of §9 and the two search boxes of §8. The data, the rules and the actions are unchanged.
+
+- **Front:** six picks, one at a time across the top; the page takes each picture's colour (`lib/pictures/tone.ts`). Then Keep watching, What's the mood (TMDB genres and keywords on the owner's services, no AI, `lib/screening/moods.ts`), New trailers, Coming up, the other picks, Watchlist and Watched.
+- **Search:** `/screening/find`, one box. Typing finds titles and people by name; "Find things that feel like …" sends the words to `/api/screening/vibe`.
+- **Title page:** the trailer plays in the picture; cast and TMDB's own recommendations; "Ask Wags" runs More like… on the title.
+- Wide pictures, seasons and colours come from TMDB, cached a day (`lib/screening/big.ts`). Without them the page shows posters on its own brown.
