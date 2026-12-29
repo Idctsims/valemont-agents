@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { FitBoard } from "@/components/fitlab/fit-board";
-import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { boardStartFromBuild } from "@/lib/fitlab/builds";
 import { boardPalette, inspoImage } from "@/lib/fitlab/fits";
@@ -32,11 +31,9 @@ export default async function NewFitPage({ searchParams }: PageProps<"/lookbook/
   const start = fromBuild ?? (inspo ? { fitId: null, name: "", occasion: [], season: [], layout: [], background: "surface-2" as const, inspo } : null);
   const comparing = !!start?.inspo;
   return (
-    <>
-      <LookbookHeader title={comparing ? "Compare a fit" : "New fit"}
-                      summary={comparing ? "Your take on the look, beside it. Lay pieces from your Rack on the table, then save."
-                        : "Lay pieces from your Rack on the table, then save."} />
+    <div className="fits">
+      <div className="look-head"><h1>{comparing ? "Compare a fit" : "New fit"}</h1></div>
       <FitBoard palette={palette} start={start} />
-    </>
+    </div>
   );
 }

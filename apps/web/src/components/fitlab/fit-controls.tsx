@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 
 import { setArchived } from "@/app/(app)/lookbook/fits/actions";
-import { button } from "@/components/ui/button";
 import type { Background, Placed } from "@/lib/fitlab/board";
 import type { BoardPiece } from "@/lib/fitlab/fits";
 
@@ -28,25 +27,23 @@ export function FitControls({ fitId, name, archived, layout, pieces, background,
     }
   });
   return (
-    <div className="flex flex-col gap-2" aria-busy={busy}>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" data-testid="fit-export" className={button.secondary} disabled={busy} onClick={() => exportImage(false)}>
-          Export image
+    <div className="contents" aria-busy={busy}>
+        <button type="button" data-testid="fit-export" className="look-soft" disabled={busy} onClick={() => exportImage(false)}>
+          Share a picture
         </button>
         {inspoUrl && (
-          <button type="button" data-testid="fit-export-compare" className={button.secondary} disabled={busy} onClick={() => exportImage(true)}>
-            Export beside the inspo
+          <button type="button" data-testid="fit-export-compare" className="look-soft" disabled={busy} onClick={() => exportImage(true)}>
+            Share it beside the look
           </button>
         )}
-        <button type="button" data-testid="fit-archive" className={button.ghost} disabled={busy}
+        <button type="button" data-testid="fit-archive" className="look-soft" disabled={busy}
                 onClick={() => run(async () => {
                   const res = await setArchived({ fitId, archived: !archived });
                   setError(res.ok ? null : res.error);
                 })}>
-          {archived ? "Restore" : "Archive"}
+          {archived ? "Bring it back" : "Put it away"}
         </button>
-      </div>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="basis-full text-sm text-danger">{error}</p>}
     </div>
   );
 }

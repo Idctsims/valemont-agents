@@ -40,8 +40,11 @@ export function place(p: Placed): Placed {
 export function nextSpot(existing: Placed[], pieceId: number): Placed {
   const n = existing.length;
   return place({ piece_id: pieceId, x: 300 + (n % 3) * 200, y: 250 + (Math.floor(n / 3) % 3) * 250, w: 320,
-                 rot: 0, z: Math.max(0, ...existing.map((e) => e.z)) + 1, cutout: false });
+                 rot: 0, z: Math.max(0, ...existing.map((e) => e.z)) + 1, cutout: true });
 }
+
+/** A tag as it reads on the page: "dinner" is "Dinner". */
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Comma-separated occasions, cleaned: at most 6, each 1-30 characters. */
 export function parseOccasions(text: string): string[] {
@@ -64,7 +67,7 @@ export function layOut(pieces: { id: number; slot: string }[]): Placed[] {
     seen.set(slot, n + 1);
     const [x, y, w, rot] = LAID[slot];
     const left = layered && slot === "top" ? -230 : 0;
-    return place({ piece_id: p.id, x: x + left + n * 60, y: y + n * 90, w: layered && slot === "top" ? 500 : w, rot, z: i + 1, cutout: false });
+    return place({ piece_id: p.id, x: x + left + n * 60, y: y + n * 90, w: layered && slot === "top" ? 500 : w, rot, z: i + 1, cutout: true });
   });
 }
 
@@ -83,4 +86,21 @@ export function wear(on: number[], piece: { id: number; slot: string }, pieces: 
   if (on.includes(piece.id)) return on.filter((x) => x !== piece.id);
   const slotOf = new Map(pieces.map((p) => [p.id, p.slot]));
   return [...on.filter((x) => piece.slot === "accessories" || slotOf.get(x) !== piece.slot), piece.id];
+}
+
+/** The bed's empty places: every part of an outfit nothing on it fills yet (accessories are extra). */
+export function openPlaces(slots: string[]): { slot: string; x: number; y: number }[] {
+  const has = new Set(slots);
+  const spot: Record<string, [number, number]> = { head: [180, 150], top: [560, 260], outer: [150, 480], bottom: [690, 720], shoes: [260, 850] };
+  return Object.entries(spot).filter(([slot]) => !has.has(slot)).map(([slot, [x, y]]) => ({ slot, x, y }));
+}
+
+/** Where a new piece goes: its part's own place when that is free, else beside the rest. */
+export function spotFor(existing: { placed: Placed; slot: string }[], piece: { id: number; slot: string }): Placed {
+  const placed = existing.map((e) => e.placed);
+  if (existing.some((e) => e.slot === piece.slot)) return nextSpot(placed, piece.id);
+  const [x, y] = piece.slot === "outer" ? [230, 480] : [0, 0];
+  const laid = { ...layOut([piece])[0], z: Math.max(0, ...placed.map((e) => e.z)) + 1 };
+  // A layer under a top goes to the side of the bed; everything else has its own place.
+  return x && existing.some((e) => e.slot === "top") ? place({ ...laid, x, y, w: 380, rot: -4 }) : laid;
 }

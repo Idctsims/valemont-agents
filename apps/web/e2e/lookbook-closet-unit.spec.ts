@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { layOut, outfitFor, wear } from "../src/lib/fitlab/board";
+import { layOut, openPlaces, outfitFor, spotFor, wear } from "../src/lib/fitlab/board";
 import { trimBox } from "../src/lib/fitlab/cutout";
 
 // The closet's pure parts (the redesign, Dec 29).
@@ -46,4 +46,15 @@ test("a cut is trimmed to the piece, and refused when the cut ate into it", () =
   for (let i = 0; i < w; i++) thin[(i * w + i) * 4 + 3] = 255;
   expect(trimBox(thin, w, w)).toBeNull();
   expect(trimBox(new Uint8ClampedArray(w * w * 4), w, w)).toBeNull();
+});
+
+test("the bed offers a place for each part not on it, and a second top lies beside the first", () => {
+  expect(openPlaces([]).map((p) => p.slot)).toEqual(["head", "top", "outer", "bottom", "shoes"]);
+  expect(openPlaces(["top", "shoes", "accessories"]).map((p) => p.slot)).toEqual(["head", "outer", "bottom"]);
+  const top = spotFor([], P(3, "top"));
+  const second = spotFor([{ placed: top, slot: "top" }], P(9, "top"));
+  expect([second.x, second.y]).not.toEqual([top.x, top.y]);
+  expect(second.z).toBeGreaterThan(top.z);
+  expect(spotFor([{ placed: top, slot: "top" }], P(4, "outer")).x).toBeLessThan(top.x);
+  expect(top.cutout).toBe(true);
 });

@@ -15,7 +15,7 @@ import type { InspoImage } from "@/lib/fitlab/board";
 /** The inspo in a frame the table's shape (4:5), the whole image shown. */
 export function InspoFrame({ inspo, className = "" }: { inspo: InspoImage; className?: string }) {
   return (
-    <figure data-testid="inspo-frame" className={`relative aspect-4/5 w-full overflow-hidden rounded-inner bg-surface ${className}`}>
+    <figure data-testid="inspo-frame" className={`relative aspect-4/5 w-full overflow-hidden rounded-card bg-surface ${className}`}>
       {inspo.url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={inspo.url} alt="The inspo" draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />
@@ -28,11 +28,9 @@ export function InspoFrame({ inspo, className = "" }: { inspo: InspoImage; class
   );
 }
 
-export function InspoCompare({ inspo, children, frameStyle }: {
+export function InspoCompare({ inspo, children }: {
   inspo: InspoImage | null;
   children: React.ReactNode;
-  /** The table's size limit, so the inspo matches it. */
-  frameStyle?: React.CSSProperties;
 }) {
   const [view, setView] = useState<"mine" | "inspo">("mine");
   const [peek, setPeek] = useState(false);
@@ -46,7 +44,7 @@ export function InspoCompare({ inspo, children, frameStyle }: {
           <button type="button" data-testid="compare-mine" aria-pressed={view === "mine"} className={chip(view === "mine")}
                   onClick={() => setView("mine")}>Mine</button>
           <button type="button" data-testid="compare-inspo" aria-pressed={view === "inspo"} className={chip(view === "inspo")}
-                  onClick={() => setView("inspo")}>Inspo</button>
+                  onClick={() => setView("inspo")}>The look</button>
         </div>
         <Link href={`/lookbook/inspo/${inspo.id}`} className="tap inline-flex items-center text-sm text-accent-ink underline underline-offset-4">
           Inspired by this look
@@ -54,10 +52,10 @@ export function InspoCompare({ inspo, children, frameStyle }: {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className={`${view === "inspo" ? "" : "hidden"} mx-auto w-full lg:block`} style={frameStyle}>
+        <div className={`${view === "inspo" ? "" : "hidden"} mx-auto w-full lg:block`}>
           <InspoFrame inspo={inspo} />
         </div>
-        <div className={`${view === "mine" ? "" : "hidden"} relative mx-auto w-full lg:block`} style={frameStyle}>
+        <div className={`${view === "mine" ? "" : "hidden"} relative mx-auto w-full lg:block`}>
           {children}
           {peek && (
             <div data-testid="inspo-peek" className="pointer-events-none absolute inset-0 lg:hidden" style={{ zIndex: 200 }}>
@@ -73,7 +71,7 @@ export function InspoCompare({ inspo, children, frameStyle }: {
                 onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerLeave={hold(false)} onPointerCancel={hold(false)}
                 onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setPeek(true); } }}
                 onKeyUp={hold(false)} onBlur={hold(false)} onContextMenu={(e) => e.preventDefault()}>
-          Hold to see the inspo
+          Hold to see the look
         </button>
       )}
     </div>

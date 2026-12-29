@@ -3,14 +3,13 @@
 import { useState, useTransition } from "react";
 
 import { checkColours } from "@/app/(app)/lookbook/fits/colour-actions";
-import { button } from "@/components/ui/button";
-import type { Background, Placed } from "@/lib/fitlab/board";
+import type { Placed } from "@/lib/fitlab/board";
 import type { ColourResult, Verdict } from "@/lib/fitlab/colour";
 import { colourStrip } from "@/lib/fitlab/design";
 import type { BoardPiece } from "@/lib/fitlab/fits";
 
 import { boardJpeg } from "./fit-image";
-import { PieceArt } from "./fit-table";
+import { PieceCut } from "./piece-cut";
 
 // The colour check (Fit Lab 6.5; the redesign, Dec 1): the fit's colours as a
 // strip, sized by how much of the table each covers; a stylist's verdict and
@@ -19,9 +18,9 @@ import { PieceArt } from "./fit-table";
 // nothing changes without it. A saved fit's check is reused until Check again.
 
 const VERDICT: Record<Verdict, { label: string; tone: string }> = {
-  works: { label: "Works", tone: "bg-accent text-on-accent" },
-  close: { label: "Close", tone: "bg-tape text-on-tape" },
-  clashes: { label: "Clashes", tone: "bg-danger text-bg" },
+  works: { label: "Works", tone: "fit-works" },
+  close: { label: "Close", tone: "fit-close" },
+  clashes: { label: "Clashes", tone: "fit-clashes" },
 };
 const ROLE: Record<string, string> = { anchor: "Anchor", support: "Support", accent: "Accent", neutral: "Neutral" };
 
@@ -36,8 +35,8 @@ const Swatch = ({ hex, className = "" }: { hex: string | null; className?: strin
         style={hex ? ({ "--vm-swatch": hex } as React.CSSProperties) : undefined} />
 );
 
-export function ColourPanel({ layout, pieces, background, fitId = null, version = null, initial = null, onSwap }: {
-  layout: Placed[]; pieces: BoardPiece[]; background: Background;
+export function ColourPanel({ layout, pieces, fitId = null, version = null, initial = null, onSwap }: {
+  layout: Placed[]; pieces: BoardPiece[];
   fitId?: number | null; version?: number | null; initial?: InitialCheck;
   onSwap?: (fromPieceId: number, toPieceId: number) => void;
 }) {
@@ -54,12 +53,12 @@ export function ColourPanel({ layout, pieces, background, fitId = null, version 
       setError(null);
       setNote(null);
       const ids = [...new Set(layout.map((l) => l.piece_id))];
-      if (ids.length < 2) return setError("Add at least 2 pieces to check their colours.");
+      if (ids.length < 2) return setError("Add at least 2 pieces to check their colors.");
       let image = "";
       try {
-        image = await boardJpeg(layout, pieces, background);
+        image = await boardJpeg(layout, pieces);
       } catch {
-        return setError("Couldn't draw the table to check it.");
+        return setError("Couldn't draw the fit to check it.");
       }
       const res = await checkColours({ pieceIds: ids, fitId, version, image, again });
       if (!res.ok) return setError(res.error);
@@ -74,13 +73,13 @@ export function ColourPanel({ layout, pieces, background, fitId = null, version 
   return (
     <section aria-labelledby="colour-h" data-testid="colour-panel" aria-busy={busy} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="colour-h" className="font-display text-3xl text-text">Colours</h2>
-        <button type="button" data-testid="colour-check" className={c ? button.secondary : button.primary} disabled={busy}
+        <h2 id="colour-h" className="font-display text-3xl text-text">Colors</h2>
+        <button type="button" data-testid="colour-check" className={c ? "look-soft" : "look-go"} disabled={busy}
                 onClick={() => check(!!c && fitId !== null)}>
-          {busy ? "Checking" : c ? "Check again" : "Check colours"}
+          {busy ? "Checking" : c ? "Check again" : "Do the colors work?"}
         </button>
       </div>
-      {!c && !busy && !error && <p className="text-sm text-text-muted">A stylist&apos;s read on whether these colours work together.</p>}
+      {!c && !busy && !error && <p className="text-sm text-text-muted">A stylist&apos;s read on whether these colors work together.</p>}
       {c && (
         <div data-testid="colour-result" data-verdict={c.verdict} className="flex flex-col">
           {strip.length > 0 && (
@@ -91,14 +90,14 @@ export function ColourPanel({ layout, pieces, background, fitId = null, version 
                         style={{ width: `${s.share}%`, ...(s.hex ? { "--vm-swatch": s.hex } : {}) } as React.CSSProperties} />
                 ))}
               </div>
-              <p className="mt-1 font-mono text-xs text-text-muted">The fit&apos;s colours, by how much of it they cover</p>
+              <p className="mt-1 text-sm text-text-muted">The fit&apos;s colors, by how much of it they cover</p>
             </>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span data-testid="colour-verdict" className={`inline-flex items-center rounded-pill px-3 py-1 font-mono text-xs ${VERDICT[c.verdict].tone}`}>
+            <span data-testid="colour-verdict" className={`fit-said font-semibold ${VERDICT[c.verdict].tone}`}>
               {VERDICT[c.verdict].label}
             </span>
-            {shown?.at && <span className="font-mono text-xs text-text-muted">Checked {when(shown.at)}</span>}
+            {shown?.at && <span className="text-sm text-text-muted">Checked {when(shown.at)}</span>}
           </div>
           <p className="mt-3 font-display text-xl text-text text-pretty">{c.summary}</p>
           {c.pieces.length > 0 && (
@@ -111,7 +110,7 @@ export function ColourPanel({ layout, pieces, background, fitId = null, version 
                       <span className="block truncate text-sm text-text">{names[p.pieceId] ?? "A piece"}</span>
                       <span className="block text-sm text-text-muted">{p.note}</span>
                     </span>
-                    <span className="shrink-0 font-mono text-xs text-text-muted">{ROLE[p.role] ?? p.role}</span>
+                    <span className="shrink-0 text-sm text-text-muted">{ROLE[p.role] ?? p.role}</span>
                   </span>
                 </li>
               ))}
@@ -127,23 +126,23 @@ export function ColourPanel({ layout, pieces, background, fitId = null, version 
                     <h3 className="font-display text-xl text-text">{c.fixes.length === 1 ? "One swap fixes it" : `Fix ${i + 1}`}</h3>
                     <div className="mt-3 grid grid-cols-swap items-center gap-2">
                       <span className="flex aspect-square items-center justify-center overflow-hidden rounded-tile bg-surface p-1">
-                        {from ? <PieceArt piece={from} cutout={!!from.cutoutUrl} /> : <Swatch hex={hexOf.get(f.swapPieceId) ?? null} className="size-full" />}
+                        {from ? <PieceCut piece={from} /> : <Swatch hex={hexOf.get(f.swapPieceId) ?? null} className="size-full" />}
                       </span>
                       <span aria-hidden className="text-center font-display text-xl text-text-muted">&rarr;</span>
                       <span className="flex aspect-square items-center justify-center overflow-hidden rounded-tile bg-surface p-1 text-center text-xs text-text-muted">
-                        {to ? <PieceArt piece={to} cutout={!!to.cutoutUrl} /> : "?"}
+                        {to ? <PieceCut piece={to} /> : "?"}
                       </span>
                       <span className="min-w-0 text-sm text-text">
                         {names[f.swapPieceId] ?? "A piece"}
                         {f.rackPieceId ? <> for your <span className="font-semibold">{names[f.rackPieceId] ?? "Rack piece"}</span></> : f.lookFor ? <>: look for <span className="font-semibold">{f.lookFor}</span></> : ""}
-                        <span className="mt-0.5 block font-mono text-xs text-text-muted">{f.rackPieceId ? "On your Rack" : "To find"}</span>
+                        <span className="mt-0.5 block text-sm text-text-muted">{f.rackPieceId ? "On your Rack" : "To find"}</span>
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-text-muted">{f.why}</p>
                     {f.rackPieceId && onSwap && onBoard.has(f.swapPieceId) && (
-                      <button type="button" data-testid="colour-swap" className={`${button.primary} mt-3`}
+                      <button type="button" data-testid="colour-swap" className={"look-go mt-3"}
                               onClick={() => onSwap(f.swapPieceId, f.rackPieceId!)}>
-                        Swap it on the table
+                        Swap it on the bed
                       </button>
                     )}
                   </div>
