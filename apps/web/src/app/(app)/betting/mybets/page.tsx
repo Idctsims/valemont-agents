@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { MyBetsView } from "@/components/betting/my-bets-view";
 import { requireOwner } from "@/lib/auth";
 import { asLimit, asShow } from "@/lib/betting/my-bets";
-import { loadAlertStep, loadMyBets, loadNight } from "@/lib/betting/my-bets-data";
+import { loadAlertStep, loadMyBets, loadNight, loadTonight } from "@/lib/betting/my-bets-data";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,11 +21,12 @@ export default async function MyBetsRoute({ searchParams }: { searchParams: Prom
   const q = await searchParams;
   const show = asShow(one(q.show)), limit = asLimit(one(q.n));
   const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
-  let page, night, alerts;
+  let page, night, alerts, tonight;
   try {
     const supabase = await createClient();
-    [page, night, alerts] = await Promise.all([
+    [page, night, alerts, tonight] = await Promise.all([
       loadMyBets(supabase, withTests, show, limit), loadNight(supabase, withTests), loadAlertStep(supabase, withTests),
+      loadTonight(supabase, withTests),
     ]);
   } catch (e) {
     console.error(`my bets: ${(e as Error).message}`);
@@ -35,5 +36,5 @@ export default async function MyBetsRoute({ searchParams }: { searchParams: Prom
       </p>
     );
   }
-  return <MyBetsView page={page} night={night} alerts={alerts} show={show} limit={limit} />;
+  return <MyBetsView page={page} night={night} tonight={tonight?.tonight ?? null} lost={tonight?.lost ?? []} alerts={alerts} show={show} limit={limit} />;
 }
