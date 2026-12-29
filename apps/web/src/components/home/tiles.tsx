@@ -5,7 +5,7 @@ import type { FeedStory } from "@/lib/feed/types";
 import { countLabel } from "@/lib/goals/types";
 import { money } from "@/lib/betting/my-bets";
 import type { TodayRow } from "@/lib/ventures/types";
-import { dueLabel } from "@/lib/ventures/types";
+import { dueWords } from "@/lib/ventures/types";
 
 // The wall under the sky. Each tile is one thing and one tap; a tile with
 // nothing to say is not drawn, and the wall closes up around it.
@@ -68,7 +68,7 @@ export function DueTile({ rows, today }: { rows: TodayRow[]; today: string }) {
   if (!first) return null;
   return (
     <Link href={`/ventures/${first.venture_slug}`} data-testid="venture-today" className="tile tile-due">
-      <span className="text-sm">{dueLabel(first.due_on, today).replace(" · ", ", ")}</span>
+      <span className="text-sm">{dueWords(first.due_on, today)}</span>
       <span className="tile-small font-display">{first.label}</span>
       <span className="truncate text-sm text-text-muted">{rows.length > 1 ? `${first.venture_name}, and ${rows.length - 1} more` : first.venture_name}</span>
     </Link>

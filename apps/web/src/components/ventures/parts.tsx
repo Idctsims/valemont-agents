@@ -21,6 +21,7 @@ export function InlineText({
   maxLength,
   className = "",
   testId,
+  actions,
 }: {
   value: string | null;
   placeholder: string;
@@ -30,6 +31,8 @@ export function InlineText({
   maxLength: number;
   className?: string;
   testId?: string;
+  /** Buttons under the text while it is not being edited; `edit` opens the field. */
+  actions?: (edit: () => void) => React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? "");
@@ -45,22 +48,27 @@ export function InlineText({
     if (next !== (value ?? null)) onSave(next);
   };
 
+  const edit = () => {
+    setDraft(value ?? "");
+    setEditing(true);
+  };
+
   if (!editing) {
     return (
+      <>
       <button
         type="button"
         data-testid={testId}
         aria-label={`${label}: ${value || "not set"}. Tap to edit`}
-        onClick={() => {
-          setDraft(value ?? "");
-          setEditing(true);
-        }}
+        onClick={edit}
         className={`tap block w-full text-left text-pretty whitespace-pre-line transition-colors hover:text-accent ${
           value ? "" : "text-text-muted"
         } ${className}`}
       >
         {value || placeholder}
       </button>
+      {actions?.(edit)}
+      </>
     );
   }
 
@@ -172,7 +180,7 @@ export function MoreMenu({
   );
 }
 
-/** A single-choice row of mono chips. */
+/** A single-choice row of chips. */
 export function Chips<T extends string>({
   label,
   options,
@@ -198,7 +206,7 @@ export function Chips<T extends string>({
           onClick={() => onChange(value === o && allowNone ? null : o)}
           className="tap group inline-flex items-center justify-center px-1"
         >
-          <ChipFace selected={value === o} mono>
+          <ChipFace selected={value === o}>
             {render(o)}
           </ChipFace>
         </button>
@@ -207,12 +215,12 @@ export function Chips<T extends string>({
   );
 }
 
-/** A section heading: the small mono label the ledger uses. */
+/** A section heading. */
 export function SectionLabel({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-4">
-      <h2 className="label-mono text-text-muted">{children}</h2>
-      {aside && <span className="font-mono text-xs text-text-muted">{aside}</span>}
+      <h2 className="font-display text-2xl text-text">{children}</h2>
+      {aside && <span className="text-sm text-text-muted">{aside}</span>}
     </div>
   );
 }

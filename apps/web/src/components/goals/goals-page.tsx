@@ -234,7 +234,7 @@ function Period({
       {adding || !focus ? (
         <Adder horizon={horizon} placeholder={copy.placeholder} ideas={ideas} counts={counts} ventures={ventures} onAdd={add} onClose={focus ? () => setAdding(false) : undefined} />
       ) : (
-        <div className="goals-focus" data-testid="goal-focus">
+        <div className="scene-card" data-testid="goal-focus">
           <p className="text-sm text-text-muted">
             {(focus.venture_id && ventureNames[focus.venture_id]) || (focus.area && focus.area[0].toUpperCase() + focus.area.slice(1)) || copy.heading}
           </p>
@@ -244,17 +244,17 @@ function Period({
             {mine?.length && !isDone(focus) ? `${mine.filter((f) => f.state === "done").length} of ${mine.length} floors lit` : focus.pending ? "Saving" : statusText(focus)}
           </p>
           {!focus.pending && (
-            <div className="goals-acts">
+            <div className="scene-acts">
               {isDone(focus) ? (
                 <button type="button" onClick={() => reopen(focus)}>Undo</button>
               ) : (
                 <>
                   {focus.target > 1 ? (
-                    <button type="button" className="goals-go" onClick={() => step(focus, stepOf(focus.target))}>
+                    <button type="button" className="scene-go" onClick={() => step(focus, stepOf(focus.target))}>
                       Add {amount(focus, Math.min(stepOf(focus.target), focus.target - focus.progress))}
                     </button>
                   ) : (
-                    <button type="button" className="goals-go" onClick={() => complete(focus)}>Mark it done</button>
+                    <button type="button" className="scene-go" onClick={() => complete(focus)}>Mark it done</button>
                   )}
                   {copy.move && <button type="button" onClick={() => next(focus)}>Do it {copy.move.toLowerCase()}</button>}
                 </>
@@ -333,7 +333,7 @@ function Adder({
   return (
     <form
       data-testid="goal-composer"
-      className="goals-focus"
+      className="scene-card"
       onSubmit={(e) => {
         e.preventDefault();
         if (title) onAdd(title, area, area === "business" ? venture : null, Math.max(1, target));
@@ -349,7 +349,7 @@ function Adder({
         onChange={(e) => setValue(e.target.value)}
         placeholder="Type a goal"
         aria-label={placeholder}
-        className="goals-input"
+        className="scene-input"
       />
       {title ? (
         <>
@@ -359,7 +359,7 @@ function Adder({
         </>
       ) : (
         ideas.length > 0 && (
-          <div className="goals-chips">
+          <div className="scene-chips">
             {ideas.map((i) => (
               <button key={i.title} type="button" title={i.why} onClick={() => onAdd(i.title, i.area, i.ventureId, counts ? targetFrom(i.title) : 1)}>
                 <span className="truncate">{i.title}</span>
@@ -368,8 +368,8 @@ function Adder({
           </div>
         )
       )}
-      <div className="goals-acts">
-        <button type="submit" className="goals-go">Add goal</button>
+      <div className="scene-acts">
+        <button type="submit" className="scene-go">Add goal</button>
         {onClose && <button type="button" onClick={onClose}>Cancel</button>}
       </div>
     </form>
@@ -395,7 +395,7 @@ function Past({ tabs, year, months, weeks }: { tabs: React.ReactNode; year: numb
         <YearCity months={months} picked={month} onPick={(m) => { setMonth(m); setAll(false); }} />
         <div aria-hidden className="goals-ground" />
       </div>
-      <div className="goals-focus" role="status">
+      <div className="scene-card" role="status">
         <h3 className="font-display text-3xl text-text">{list.length ? `${list.length} finished in ${MONTHS[month]}` : `Nothing finished in ${MONTHS[month]}`}</h3>
       </div>
       <div className="mt-6">

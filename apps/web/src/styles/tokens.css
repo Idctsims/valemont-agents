@@ -263,7 +263,32 @@
   --office-mint: #cfe3d5;
   --office-rose: #d8737a;
   --office-lilac: #a99bd0;
+  /* Ventures: the bay. */
+  --bay-water: #3aa7ab;
+  --bay-deep: #2f979d;
+  --bay-mid: #4ab6b6;
+  --bay-near: #5cc3bf;
+  --bay-grass: #7fae5c;
+  --bay-sand: #f3dfae;
+  --bay-shallow: #8fd6cf;
+  --bay-shadow: #2b8c93;
+  --bay-cove: #58c0bd;
+  --bay-cove-edge: #7fd3cd;
+  --bay-label: #fbfaf6;
+  --bay-ink: #191a17;
+  --bay-ink-2: #4c4f47;
+  --bay-jib: #e2563d;
 }
+
+/* Each venture's own weather, for the top of its page. */
+.place-sail { --p-sky: #f7c873; --p-on: #7a2b1f; --p-ground: #1f7680; --p-sun: #f08a5d; }
+.place-time { --p-sky: #f0b8a8; --p-on: #5a1830; --p-ground: #5a1830; --p-sun: #e2738a; }
+.place-clip { --p-sky: #a9cfe6; --p-on: #14305a; --p-ground: #14305a; --p-sun: #f3d27a; }
+.place-grow { --p-sky: #e9e3a4; --p-on: #17462f; --p-ground: #17462f; --p-sun: #f5b85c; }
+.place-excu { --p-sky: #9fd0c9; --p-on: #143f4d; --p-ground: #8a3a1d; --p-sun: #f7dd9a; }
+.place-bank { --p-sky: #b8d0b4; --p-on: #17462f; --p-ground: #2f4a3a; --p-sun: #f1dfa6; }
+.place-web { --p-sky: #d3c4ec; --p-on: #35265c; --p-ground: #35265c; --p-sun: #f4b9a0; }
+.place-off { --p-sky: #4a5170; --p-on: #ffffff; --p-ground: #252b45; --p-sun: #5d6484; }
 
 /* His office: dark wood whatever the theme, and paper lying on it. */
 .office {

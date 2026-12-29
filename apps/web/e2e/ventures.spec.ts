@@ -53,7 +53,7 @@ async function settled(page: Page) {
 
 test("a workstream date due today shows in Home TODAY, and leaves when done", async ({ page }) => {
   await signIn(page, `/ventures/${temp!.slug}`);
-  await page.getByRole("button", { name: "+ Workstream" }).click();
+  await page.getByRole("button", { name: "Add a piece" }).click();
   await page.getByRole("textbox", { name: "Workstream name" }).fill("Track");
   await page.getByRole("textbox", { name: "Workstream name" }).press("Enter");
   await settled(page);
@@ -61,7 +61,7 @@ test("a workstream date due today shows in Home TODAY, and leaves when done", as
 
   await detail(page).getByTestId("workstream-row").filter({ hasText: "Track" }).getByRole("button").first().click();
   const label = `${temp!.name} due today`;
-  await detail(page).getByRole("button", { name: "+ Date" }).first().click();
+  await detail(page).getByRole("button", { name: "Add a date" }).first().click();
   await page.getByRole("textbox", { name: "Date label" }).fill(label);
   await page.getByLabel("Due on").fill(localToday());
   await page.getByTestId("date-form").getByRole("button", { name: "Add" }).click();
@@ -90,35 +90,51 @@ test("editing the next action writes an auto log entry", async ({ page }) => {
 test("a decision goes into the log, marked", async ({ page }) => {
   await signIn(page, `/ventures/${temp!.slug}`);
   const composer = page.getByTestId("log-composer");
-  await composer.getByRole("button", { name: "decision" }).click();
+  await composer.getByRole("button", { name: "Decision" }).click();
   await composer.getByRole("textbox", { name: "Log entry" }).fill(`${temp!.name} decided`);
   await composer.getByRole("button", { name: "Add" }).click();
   await settled(page);
   await page.reload();
   const entry = detail(page).locator('[data-testid="log-entry"][data-kind="decision"]').filter({ hasText: `${temp!.name} decided` });
   await expect(entry).toHaveCount(1);
-  await expect(entry).toContainText("decision");
+  await expect(entry).toContainText("Decision");
 });
 
-test("archive moves it to the Archived fold; restore brings it back", async ({ page }) => {
+test("putting it away moves it off the bay; bringing it back returns it", async ({ page }) => {
   await signIn(page, `/ventures/${temp!.slug}`);
-  await page.getByRole("button", { name: "Venture actions" }).click();
-  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await page.getByRole("button", { name: "Put it away" }).click();
   await settled(page);
-  await expect(detail(page)).toContainText("archived");
+  await expect(detail(page)).toContainText("Put away");
 
   await page.goto("/ventures");
   const mine = page.locator(`[data-testid="venture-row"][data-slug="${temp!.slug}"]`);
   await expect(page.getByTestId("ventures").locator(`[data-slug="${temp!.slug}"]`)).toHaveCount(0);
-  await page.getByTestId("ventures-archived").getByRole("button", { name: /^Archived · \d+$/ }).click();
+  await page.getByTestId("ventures-archived").getByRole("button", { name: /^Put away/ }).click();
   await expect(mine).toBeVisible();
 
   await page.goto(`/ventures/${temp!.slug}`);
-  await page.getByRole("button", { name: "Venture actions" }).click();
-  await page.getByRole("menuitem", { name: "Restore" }).click();
+  await page.getByRole("button", { name: "Bring it back" }).click();
   await settled(page);
   await page.goto("/ventures");
   await expect(page.getByTestId("ventures").locator(`[data-slug="${temp!.slug}"]`)).toHaveCount(1);
+});
+
+test("done clears the next move and logs it; a new one turns the lights on", async ({ page }) => {
+  await signIn(page, `/ventures/${temp!.slug}`);
+  await detail(page).getByRole("button", { name: "Done", exact: true }).click();
+  await expect(detail(page).getByTestId("venture-next-form")).toBeVisible();
+  await settled(page);
+  await page.goto("/ventures");
+  await expect(page.locator(`[data-testid="venture-row"][data-slug="${temp!.slug}"]`)).toHaveAttribute("data-lit", "false");
+
+  await page.goto(`/ventures/${temp!.slug}`);
+  await expect(detail(page).locator('[data-testid="log-entry"][data-kind="milestone"]').filter({ hasText: "Done: Second move" })).toHaveCount(1);
+  const form = detail(page).getByTestId("venture-next-form");
+  await form.getByRole("textbox").fill("Third move");
+  await form.getByRole("button", { name: "Turn the lights on" }).click();
+  await settled(page);
+  await page.goto("/ventures");
+  await expect(page.locator(`[data-testid="venture-row"][data-slug="${temp!.slug}"]`)).toHaveAttribute("data-lit", "true");
 });
 
 test("a failed save reverts and says so", async ({ page }) => {

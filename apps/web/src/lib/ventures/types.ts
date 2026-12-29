@@ -98,31 +98,35 @@ export function slugify(name: string): string {
     .replace(/-+$/g, "");
 }
 
-/** "Co-owner & CEO · Pre-launch", leaving out what's not set. */
+/** "Co-owner & CEO, Pre-launch", leaving out what's not set. */
 export function metaLine(v: Pick<Venture, "role" | "stage">): string {
-  return [v.role, v.stage ? STAGE_LABEL[v.stage] : null].filter(Boolean).join(" · ");
+  return [v.role, v.stage ? STAGE_LABEL[v.stage] : null].filter(Boolean).join(", ");
 }
 
 function dayDiff(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-/** "Oct 14 · 3d", "Oct 9 · today", "Oct 7 · 2d late". */
-export function dueLabel(dueOn: string, today: string): string {
+/** "Oct 14, in 3 days", "Oct 9, today", "Oct 7, 2 days late". */
+export function dueWords(dueOn: string, today: string): string {
   const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(
     new Date(`${dueOn}T00:00:00Z`),
   );
   const n = dayDiff(today, dueOn);
-  const rel = n === 0 ? "today" : n > 0 ? `${n}d` : `${-n}d late`;
-  return `${day} · ${rel}`;
+  const days = `${Math.abs(n)} ${Math.abs(n) === 1 ? "day" : "days"}`;
+  return `${day}, ${n === 0 ? "today" : n > 0 ? `in ${days}` : `${days} late`}`;
 }
 
-/** "Oct 9 · 13:42" in the owner's timezone. */
+/** "Oct 9, 1:42 PM" in the owner's timezone. */
 export function logStamp(iso: string, tz: string = OWNER_TZ): string {
-  const d = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: tz }).format(d);
-  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }).format(d);
-  return `${day} · ${time}`;
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(iso));
+}
+
+/** "Same next move since Oct 10": from the log's own auto entry for the move that stands now. */
+export function moveSince(log: Pick<LogEntry, "kind" | "entry" | "created_at">[], next: string | null, tz: string = OWNER_TZ): string | null {
+  const set = next && log.find((l) => l.kind === "auto" && l.entry.startsWith("Next action:") && l.entry.endsWith(next));
+  if (!set) return null;
+  return `Set ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: tz }).format(new Date(set.created_at))}`;
 }
 
 /** The nearest open date of a set, or null. */
