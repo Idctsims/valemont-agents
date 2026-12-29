@@ -196,10 +196,11 @@ class Live112(MyBetsCase):
             v0 = ledger.my_bets_live_version(conn=conn)
             t, a, b = self.open_bet(conn)
             self.assertNotEqual(ledger.my_bets_live_version(conn=conn), v0)
-            conn.execute("UPDATE my_bets SET status = 'lost', profit = 0, at_risk = 0, to_win = 0 WHERE status = 'open' AND ticker <> %s", (t,))
-            self.assertEqual([r[:3] for r in ledger.my_bets_live_open(conn=conn)], [(t, "yes", 100)])
-            names = ("my_bets_live_version", "my_bets_live_open", "my_bets_live_last", "my_bets_live_save", "combo_legs")
-            patches = [mock.patch.object(ledger, n, lambda *x, _f=getattr(ledger, n), **k: _f(*x, **{**k, "conn": conn})) for n in names]
+            mine = [r for r in ledger.my_bets_live_open(conn=conn) if r[0] == t]        # the real bets are left alone
+            self.assertEqual([r[:3] for r in mine], [(t, "yes", 100)])
+            names = ("my_bets_live_version", "my_bets_live_last", "my_bets_live_save", "combo_legs")
+            patches = [mock.patch.object(ledger, "my_bets_live_open", lambda **_: mine)]
+            patches += [mock.patch.object(ledger, n, lambda *x, _f=getattr(ledger, n), **k: _f(*x, **{**k, "conn": conn})) for n in names]
             for p in patches:
                 p.start()
                 self.addCleanup(p.stop)
