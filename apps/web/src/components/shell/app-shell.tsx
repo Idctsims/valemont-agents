@@ -9,6 +9,7 @@ import { AccountMenu } from "./account-menu";
 import { LogoutButton } from "./logout-button";
 import { RailNav } from "./rail-nav";
 import { Dock } from "./dock";
+import { PushOffBanner } from "./push-off-banner";
 import { ThemeToggle } from "./theme-toggle";
 
 /**
@@ -83,6 +84,8 @@ export function AppShell({ theme, children }: { theme: Theme; children: React.Re
           </div>
         </div>
       </header>
+
+      <PushOffBanner />
 
       <main id="main" className="pb-tabbar lg:pb-20 lg:pl-rail">
         <div className="mx-auto max-w-shell px-safe pt-8 lg:px-12 lg:pt-16">{children}</div>

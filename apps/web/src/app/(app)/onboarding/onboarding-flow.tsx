@@ -12,6 +12,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { StatusChip, type LegStatus } from "@/components/ui/badges";
 import { button } from "@/components/ui/button";
+import { readEnv, readPermission, type PushPermission } from "@/lib/push/device-env";
 import type { PushSummary } from "@/lib/push/send";
 
 import {
@@ -26,33 +27,10 @@ const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
 // ------------------------------------------------------------ environment
 
-type Platform = "ios" | "android" | "desktop";
-type Env = { platform: Platform; standalone: boolean; push: boolean };
-
-let cachedEnv: Env | null = null;
-function readEnv(): Env {
-  if (!cachedEnv) {
-    const ua = navigator.userAgent;
-    // iPadOS reports itself as a Mac; touch support gives it away.
-    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    cachedEnv = {
-      platform: ios ? "ios" : /Android/.test(ua) ? "android" : "desktop",
-      standalone,
-      push: "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
-    };
-  }
-  return cachedEnv;
-}
 const never = () => () => {};
 /** null during server render and hydration; the real environment after. */
 const useEnv = () => useSyncExternalStore(never, readEnv, () => null);
 
-type Permission = NotificationPermission | "unsupported";
-const readPermission = (): Permission =>
-  "Notification" in window ? Notification.permission : "unsupported";
 function subscribePermission(onChange: () => void) {
   let status: PermissionStatus | null = null;
   navigator.permissions
@@ -67,7 +45,7 @@ function subscribePermission(onChange: () => void) {
   };
 }
 const usePermission = () =>
-  useSyncExternalStore(subscribePermission, readPermission, () => "unsupported" as Permission);
+  useSyncExternalStore(subscribePermission, readPermission, () => "unsupported" as PushPermission);
 
 function applicationServerKey(base64url: string): Uint8Array<ArrayBuffer> {
   const base64 = (base64url + "=".repeat((4 - (base64url.length % 4)) % 4))

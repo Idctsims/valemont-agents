@@ -362,7 +362,7 @@ class BootGrace(SystemTestCase):
     def test_the_monitor_passes_its_boot_and_the_rows_carry_both_readings(self) -> None:
         with mock.patch.object(system_jobs, "BOOT_AT", self.BOOT):
             system_jobs.check_health(["sports_live"])
-        self.assertEqual(self.ledger.health_kw, {"boot_at": self.BOOT})
+        self.assertEqual(self.ledger.health_kw["boot_at"], self.BOOT)
         db_now = self.BOOT + timedelta(seconds=90)
         old_ok = self.BOOT - timedelta(minutes=3)
         conn = mock.Mock()
@@ -372,6 +372,31 @@ class BootGrace(SystemTestCase):
         self.assertEqual((r.stale, r.stale_since_boot), (True, False))
         [r] = REAL_JOB_HEALTH_ROWS(conn=conn)
         self.assertIsNone(r.stale_since_boot)
+
+    def test_the_grace_counts_from_the_jobs_own_first_run(self) -> None:
+        # bets_live (60 s) first runs 180 s after boot: 2 x 60 s from boot is
+        # over before it can have run (the false pairs of Dec 28).
+        old_ok = self.BOOT - timedelta(minutes=3)
+
+        def stale_at(seconds: int, delays: dict[str, int]) -> bool | None:
+            conn = mock.Mock()
+            conn.execute.return_value.fetchall.return_value = [
+                ("bets_live", 60, old_ok, None, 0, "ok", self.BOOT + timedelta(seconds=seconds), old_ok, None)]
+            [r] = REAL_JOB_HEALTH_ROWS(conn=conn, boot_at=self.BOOT, start_delays=delays)
+            return r.stale_since_boot
+
+        self.assertTrue(stale_at(150, {}))
+        self.assertFalse(stale_at(150, {"bets_live": 180}))
+        self.assertFalse(stale_at(299, {"bets_live": 180}))
+        self.assertTrue(stale_at(301, {"bets_live": 180}), "still never run 2 x 60 s after its first run was due")
+
+    def test_the_monitor_passes_every_jobs_start_delay(self) -> None:
+        with mock.patch.object(system_jobs, "BOOT_AT", None), mock.patch.object(system_jobs, "START_DELAYS", {}):
+            built = {j.name: j for j in system_jobs.build_system_jobs({})}
+            system_jobs.check_health(["bets_live"])
+            delays = self.ledger.health_kw["start_delays"]
+        self.assertEqual(delays, {name: j.start_delay_s for name, j in built.items()})
+        self.assertGreater(delays["bets_live"], 0)
 
     def test_build_system_jobs_stamps_the_boot(self) -> None:
         with mock.patch.object(system_jobs, "BOOT_AT", None):
