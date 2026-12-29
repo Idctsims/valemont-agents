@@ -3,7 +3,9 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 
 import { wornRefCount } from "./build";
+import type { PieceImage } from "./rack";
 import { STYLE_MIN_PIECES, STYLE_MIN_REFS, type StyleDna } from "./style-types";
+import { finishedWith, roomierBox, uniformLines, uniformPicks, type Part, type WornItem } from "./uniform";
 
 // Style DNA's reads (Fit Lab 6.5, db/100), through the owner's session (RLS).
 
@@ -46,4 +48,35 @@ export async function styleReadiness(tests: boolean): Promise<StyleReadiness> {
     ready: refs >= STYLE_MIN_REFS && (pieces.count ?? 0) >= STYLE_MIN_PIECES,
     pendingUntil: capped ? "tomorrow" : null,
   };
+}
+
+export type Uniform = { photos: Partial<Record<Part, PieceImage>>; finish: string | null };
+
+/** The photos for your uniform: each part's crop from a look marked as a style reference (signed for 10
+ *  minutes), and what those looks are finished with. A photo that can't be signed is left out. */
+export async function uniformPhotos(dna: StyleDna, tests: boolean): Promise<Uniform> {
+  const supabase = await createClient();
+  const { data: refs } = await supabase.from("v_style_refs").select("extraction_id").eq("is_test", tests).not("extraction_id", "is", null).limit(60);
+  const ids = (refs ?? []).map((r) => r.extraction_id as number);
+  if (ids.length === 0) return { photos: {}, finish: null };
+  const [{ data: rows }, { data: looks }] = await Promise.all([
+    supabase.from("extraction_items").select("id, extraction_id, category, slot, attributes, x0, y0, x1, y1").in("extraction_id", ids).not("slot", "is", null),
+    supabase.from("extractions").select("id, storage_path, width, height").in("id", ids).not("storage_path", "is", null),
+  ]);
+  const shots = new Map((looks ?? []).map((l) => [l.id as number, l]));
+  const items: WornItem[] = (rows ?? []).map((r) => ({
+    id: r.id, look: r.extraction_id, category: r.category, slot: r.slot, color: (r.attributes as { color?: string } | null)?.color ?? null, box: [r.x0, r.y0, r.x1, r.y1],
+  }));
+  const picks = Object.entries(uniformPicks(uniformLines(dna.staples), items.filter((i) => shots.has(i.look)))) as [Part, WornItem][];
+  const paths = [...new Set(picks.map(([, i]) => shots.get(i.look)!.storage_path as string))];
+  const { data: signed, error } = paths.length ? await supabase.storage.from("fitlab").createSignedUrls(paths, 10 * 60) : { data: [], error: null };
+  if (error) console.error("uniform: couldn't sign", paths.length, "photos:", error.message);
+  const url = new Map((signed ?? []).filter((x) => x.path && x.signedUrl).map((x) => [x.path!, x.signedUrl]));
+  const photos: Uniform["photos"] = {};
+  for (const [part, i] of picks) {
+    const shot = shots.get(i.look)!;
+    const at = url.get(shot.storage_path);
+    if (at) photos[part] = { url: at, crop: roomierBox(i.box, shot.width, shot.height), width: shot.width, height: shot.height };
+  }
+  return { photos, finish: finishedWith(items) };
 }
