@@ -39,7 +39,7 @@ test("sports screens", async ({ page }, testInfo) => {
   for (const theme of THEMES) {
     await setTheme(page, theme);
     await page.goto("/sports");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sports News");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sports");
     await expect(page.getByTestId("sport-chip-all")).toHaveAttribute("aria-current", "page");
     await snap(page, "sports-all", phone, theme);
 

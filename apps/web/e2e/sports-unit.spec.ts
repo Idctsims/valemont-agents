@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
 
 import { builtGroups } from "../src/lib/nav";
+import { facesOf, spellings, whoFromParam } from "../src/lib/feed/faces";
 import { SPORT_CHIPS, feedHref, sportFromParam } from "../src/lib/feed/types";
 
 // Sports News' pure helpers (Chat 3 Phase 3): the chips, their URL state, and
 // that Home's feed URLs are exactly Phase 2's. No page, no server.
 
 test.describe("sport chips", () => {
-  test("All, CFB, NFL, NBA, F1, Golf, in that order", () => {
-    expect(SPORT_CHIPS.map((c) => c.label)).toEqual(["All", "CFB", "NFL", "NBA", "F1", "Golf"]);
+  test("Everything, then the five, in that order", () => {
+    expect(SPORT_CHIPS.map((c) => c.label)).toEqual(["Everything", "College football", "NFL", "NBA", "F1", "Golf"]);
     expect(SPORT_CHIPS.map((c) => c.sport)).toEqual([null, "cfb", "nfl", "nba", "f1", "golf"]);
   });
 
@@ -16,6 +17,24 @@ test.describe("sport chips", () => {
     expect(sportFromParam("golf")).toBe("golf");
     expect(sportFromParam(["f1", "nba"])).toBe("f1");
     for (const raw of [undefined, "", "GOLF", "mlb", "none", ["x"]]) expect(sportFromParam(raw)).toBeNull();
+  });
+});
+
+test.describe("faces", () => {
+  const follows = [{ id: 1, name: "Alabama Crimson Tide", aliases: ["alabama", "alabama football"] }, { id: 4, name: "Lewis Hamilton", aliases: ["hamilton"] }, { id: 9, name: "New Person", aliases: null }];
+  const recent = [{ entities: ["Alabama", "SEC"] }, { entities: ["Alabama football"] }, { entities: ["Kyle Hamilton"] }, { entities: null }];
+
+  test("counts whole names only, and knows its pictures", () => {
+    const f = facesOf(follows, recent);
+    expect(f.map((x) => [x.short, x.count, !!x.img])).toEqual([["Alabama", 2, true], ["Hamilton", 0, true], ["Person", 0, false]]);
+    expect(spellings("A", ["b, c", "d-e f"])).toEqual(["A", "D-E F", "D-e f"]);
+  });
+
+  test("?who= is one of the faces, and stays through pages", () => {
+    const f = facesOf(follows, []);
+    expect(whoFromParam("4", f)?.name).toBe("Lewis Hamilton");
+    for (const raw of [undefined, "", "99", "x"]) expect(whoFromParam(raw, f)).toBeNull();
+    expect(feedHref("/sports", { tab: "latest", who: 4, page: 2, anchor: false })).toBe("/sports?who=4&feed=latest&latest=2");
   });
 });
 

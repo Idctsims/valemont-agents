@@ -66,7 +66,7 @@ test.describe("owner", () => {
     await expect(page.getByTestId("sport-chip-golf")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("sport-chip-all")).not.toHaveAttribute("aria-current", "page");
     await page.getByTestId("feed-tab-latest").click();
-    await expect(page).toHaveURL(/\/sports\?sport=golf&feed=latest#stories$/);
+    await expect(page).toHaveURL(/\/sports\?sport=golf&feed=latest$/);
     await expect(page.getByTestId("sport-chip-golf")).toHaveAttribute("aria-current", "page");
     // Changing the chip keeps the tab.
     await page.getByTestId("sport-chip-f1").click();
@@ -107,7 +107,8 @@ test.describe("owner", () => {
     const id = await addTestSportsStory({ sport: "nba", title, summary: "A test story.", url: `https://publisher.e2e.invalid/love-${stamp}` });
     await page.goto("/sports?sport=nba&feed=latest");
     const card = page.getByTestId("feed-latest").getByTestId("feed-card").filter({ hasText: title });
-    await card.getByTestId("react-love").click();
+    await card.getByTestId("photo-open").click();
+    await page.getByTestId("reader").getByTestId("react-love").click();
     await expect(page.getByTestId("feed-latest")).toHaveAttribute("aria-busy", "false");
     await expect.poll(() => storyReactions(id)).toEqual([{ pillar: "sports", reaction: "love" }]);
   });

@@ -122,8 +122,8 @@ export function tabFromParam(raw: string | string[] | undefined): FeedTab {
 /** Sports News chips (stories.sport). A story with no sport shows under All only. */
 export type Sport = "cfb" | "nfl" | "nba" | "f1" | "golf";
 export const SPORT_CHIPS: readonly { sport: Sport | null; label: string }[] = [
-  { sport: null, label: "All" },
-  { sport: "cfb", label: "CFB" },
+  { sport: null, label: "Everything" },
+  { sport: "cfb", label: "College football" },
   { sport: "nfl", label: "NFL" },
   { sport: "nba", label: "NBA" },
   { sport: "f1", label: "F1" },
@@ -195,11 +195,12 @@ export const HOME_SHORT_CROSS = 2;
  */
 export function feedHref(
   base: "/" | "/news" | "/sports" | "/tech",
-  o: { tab: FeedTab; page?: number; sport?: Sport | null; category?: FeedCategory | null; anchor?: boolean },
+  o: { tab: FeedTab; page?: number; sport?: Sport | null; category?: FeedCategory | null; who?: number | null; anchor?: boolean },
 ): string {
   const q = new URLSearchParams();
   if (o.sport) q.set("sport", o.sport);
   if (o.category) q.set("category", o.category);
+  if (o.who) q.set("who", String(o.who));
   if (o.tab === "latest") q.set("feed", "latest");
   const page = o.page ?? 1;
   if (page > 1) q.set(o.tab === "latest" ? "latest" : "foryou", String(page));
