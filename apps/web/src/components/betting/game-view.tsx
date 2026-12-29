@@ -436,7 +436,7 @@ export function GameView({ meta, tabs, initial }: { meta: GameMeta; tabs: GameTa
         <Scoreboard ctx={ctx} ev={winner} />
       </article>
 
-      <nav aria-label="Markets" className="sticky top-14 z-20 -mx-4 mt-4 bg-bg px-4 pt-1 lg:top-0 lg:mx-0 lg:px-0">
+      <nav aria-label="Markets" className="sticky top-below-header z-20 -mx-4 mt-4 bg-bg px-4 pt-1 lg:top-0 lg:mx-0 lg:px-0">
         <div className="flex gap-6 overflow-x-auto border-b border-border">
           {TABS.map((t) => (
             <button key={t} type="button" data-testid={`game-tab-${t}`} aria-pressed={tab === t} onClick={() => pickTab(t)}

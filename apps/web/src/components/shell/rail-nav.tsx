@@ -3,41 +3,32 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { builtGroups, isActive } from "@/lib/nav";
+import { TRAYS, pageAt } from "@/lib/trays";
 
-/**
- * Desktop navigation: every built page, grouped as in the brief, from the
- * same registry as the phone dock (src/lib/nav.ts). The current page gets
- * accent text and a short accent bar on the rail line.
- */
+/** Desktop navigation: the same pictures and trays as the phone's More page. */
 export function RailNav() {
-  const pathname = usePathname();
-  const groups = builtGroups();
-  // With one group built, its name would just repeat the wordmark's
-  // "Command" directly above it. Headings appear once there are two.
-  const headed = groups.length > 1;
+  const here = pageAt(usePathname());
 
   return (
-    <nav aria-label="Pages" className="flex flex-col gap-6">
-      {groups.map((g) => (
-        <div key={g.key}>
-          {headed && <h2 className="label-mono mb-2 px-3 text-text-muted">{g.name}</h2>}
-          <ul className="ml-3 border-l border-border pl-2">
-            {g.pages.map((p) => {
-              const active = isActive(pathname, p.href);
+    <nav aria-label="Pages" className="flex flex-col gap-3">
+      {TRAYS.map((t) => (
+        <div key={t.name}>
+          <h2 className="mb-0.5 px-2 text-tab text-text-muted">{t.name}</h2>
+          <ul>
+            {t.pages.map((p) => {
+              const active = here?.id === p.id;
               return (
-                <li key={p.href} className="relative">
-                  {active && (
-                    <span aria-hidden className="absolute top-2 -left-2.25 h-5 w-0.5 rounded-pill bg-accent" />
-                  )}
+                <li key={p.id}>
                   <Link
                     href={p.href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex h-9 items-center rounded-inner px-2.5 text-sm transition-colors hover:bg-surface-2 ${
-                      active ? "bg-surface-2 font-medium text-accent" : "text-text-muted hover:text-text"
+                    className={`flex h-9 items-center gap-3 rounded-tile px-2 text-sm text-text transition-colors ${
+                      active ? "bg-pick font-semibold" : "hover:bg-surface-2"
                     }`}
                   >
-                    {p.label}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.art} alt="" className="size-7 rounded-tile" />
+                    {p.name}
                   </Link>
                 </li>
               );

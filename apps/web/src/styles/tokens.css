@@ -22,20 +22,20 @@
 [data-theme="night"] {
   color-scheme: dark;
 
-  --vm-bg: #13191f;
-  --vm-surface: #1c2228;
-  --vm-surface-2: #2b2f2e;
-  --vm-surface-3: #594c3d;
-  --vm-border: #3a3833;
-  --vm-text: #f2ece1;
-  --vm-text-muted: #a89f90;
-  --vm-accent: #ca9c68;
+  --vm-bg: #101310;
+  --vm-surface: #181c18;
+  --vm-surface-2: #1f241f;
+  --vm-surface-3: #2a302a;
+  --vm-border: #353b34;
+  --vm-text: #eef0e8;
+  --vm-text-muted: #9aa093;
+  --vm-accent: #86cba3;
   --vm-accent-strong: #e8b04a;
   --vm-wood: #906d4b;
 
   /* Text on a filled accent. */
-  --vm-on-accent: #13191f;
-  --vm-on-accent-strong: #13191f;
+  --vm-on-accent: #101310;
+  --vm-on-accent-strong: #19130b;
 
   /* Status. Used as text on surfaces, so each clears 4.5:1. */
   --vm-hit: #5fb97a;
@@ -45,41 +45,51 @@
   --vm-live: #f06a6e; /* spec #E5484D is 4.10:1 on surface; lifted for AA */
 
   /* Status chip fills: 10% status over surface, opaque so contrast is exact. */
-  --vm-hit-fill: #233130;
-  --vm-on-pace-fill: #30302b;
-  --vm-danger-fill: #312b2d;
-  --vm-dead-fill: #2a2e32;
-  --vm-live-fill: #31292f;
+  --vm-hit-fill: #1f2c22;
+  --vm-on-pace-fill: #2d2b1d;
+  --vm-danger-fill: #2d2620;
+  --vm-dead-fill: #262a26;
+  --vm-live-fill: #2e2422;
 
   /* PAPER badge: accent on surface-3, per spec. Night accent on surface-3
      is 3.35:1, so the badge text is a lighter step of the accent. */
   --vm-paper-fg: #f0cf96;
-  --vm-paper-bg: #594c3d;
+  --vm-paper-bg: #4a3f2c;
 
   /* Accent as text and outline (the fill is --vm-accent), a slate band, a
      picked cell. App-wide they are existing values; /betting's palette sets
      them apart (below). */
-  --vm-accent-ink: #ca9c68;
-  --vm-band: #2b2f2e;
-  --vm-pick: #2b2f2e;
+  --vm-accent-ink: #86cba3;
+  --vm-band: #0c0f0c;
+  --vm-pick: #1c2f24;
+
+  /* The same in both themes (the approved redesign, owner Dec 29): the bottom
+     bar, its lit page, and brass, the colour of "your one move". */
+  --vm-bar: #14251c;
+  --vm-bar-ink: #dfe7e0;
+  --vm-bar-on: #f4efe0;
+  --vm-bar-on-ink: #17301f;
+  --vm-brass: #ca9c68;
+  --vm-gold: #e8b04a;
+  --vm-on-brass: #19130b;
 }
 
 [data-theme="day"] {
   color-scheme: light;
 
-  --vm-bg: #f7f3e8;
-  --vm-surface: #fffcf4;
-  --vm-surface-2: #efe7d3;
-  --vm-surface-3: #e2d6bc;
-  --vm-border: #e2d6bc;
-  --vm-text: #3f2f1c;
-  --vm-text-muted: #6e5e4a; /* spec #7A6A55 is 4.24:1 on surface-2; darkened */
-  --vm-accent: #4a3622;
-  --vm-accent-strong: #ffe08a;
+  --vm-bg: #f4f3ef;
+  --vm-surface: #fbfaf6;
+  --vm-surface-2: #eeede7;
+  --vm-surface-3: #dedfd8;
+  --vm-border: #cccec6;
+  --vm-text: #191a17;
+  --vm-text-muted: #62645b; /* spec #7A6A55 is 4.24:1 on surface-2; darkened */
+  --vm-accent: #17462f;
+  --vm-accent-strong: #e8b04a;
   --vm-wood: #906d4b;
 
-  --vm-on-accent: #fffcf4;
-  --vm-on-accent-strong: #3f2f1c;
+  --vm-on-accent: #ffffff;
+  --vm-on-accent-strong: #19130b;
 
   /* Status, darkened for light surfaces: the spec values are 1.6–3.8:1 here. */
   --vm-hit: #2c7344;
@@ -98,11 +108,19 @@
   --vm-live-fill: #f4d9d3;
 
   --vm-paper-fg: #4a3622;
-  --vm-paper-bg: #e2d6bc;
+  --vm-paper-bg: #ecdcc0;
 
-  --vm-accent-ink: #4a3622;
-  --vm-band: #efe7d3;
-  --vm-pick: #efe7d3;
+  --vm-accent-ink: #17462f;
+  --vm-band: #ebe9e2;
+  --vm-pick: #e3ece5;
+
+  --vm-bar: #14251c;
+  --vm-bar-ink: #dfe7e0;
+  --vm-bar-on: #f4efe0;
+  --vm-bar-on-ink: #17301f;
+  --vm-brass: #ca9c68;
+  --vm-gold: #e8b04a;
+  --vm-on-brass: #19130b;
 }
 
 /* /betting's own palette (owner, 2026-11-15: "use its palette"): the approved
@@ -233,6 +251,13 @@
   --color-live: var(--vm-live);
   --color-paper-fg: var(--vm-paper-fg);
   --color-paper-bg: var(--vm-paper-bg);
+  --color-bar: var(--vm-bar);
+  --color-bar-ink: var(--vm-bar-ink);
+  --color-bar-on: var(--vm-bar-on);
+  --color-bar-on-ink: var(--vm-bar-on-ink);
+  --color-brass: var(--vm-brass);
+  --color-gold: var(--vm-gold);
+  --color-on-brass: var(--vm-on-brass);
   /* The Lookbook's tape measure and linen table (.fitlab-theme only). */
   --color-tape: var(--vm-tape);
   --color-on-tape: var(--vm-on-tape);
@@ -299,7 +324,8 @@
   --vm-duration-card: 320ms;
   --vm-target-min: 2.75rem; /* 44px touch target */
   --vm-rail-width: 16.5rem;
-  --vm-tabbar-height: 4.25rem;
+  --vm-tabbar-height: 6.25rem; /* the floating bar (66px), its gap below and a little above */
+  --vm-bar-gap: 1.125rem;
   /* The goals composer pinned above the dock on phones: 12 + 44 + 12 px
      plus its two hairlines, rounded up. */
   --vm-composer-height: 4.5rem;
@@ -404,14 +430,56 @@
   padding-bottom: calc(var(--vm-tabbar-height) + env(safe-area-inset-bottom, 0px) + 1.5rem);
 }
 
+/* The phone's bar (design-mocks/bottom-bar, owner, Dec 29): a pill clear of
+   the edges, the page fading out behind it, and Wags looking over its middle. */
+@utility bar-fade {
+  height: calc(var(--vm-tabbar-height) + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(transparent, var(--vm-bg) 60%);
+}
+@utility bar-place {
+  left: 0.875rem;
+  right: 0.875rem;
+  bottom: calc(var(--vm-bar-gap) + env(safe-area-inset-bottom, 0px) * 0.4);
+}
+@utility bar-pill {
+  height: 4.125rem;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.11);
+}
+@utility bar-grow {
+  flex: 2.35 1 0%;
+  transition: flex 280ms var(--ease-standard);
+}
+@utility bar-lit {
+  width: 100%;
+  padding-inline: 0.5rem;
+}
+@utility bar-wags {
+  width: 4.75rem;
+  height: 4.125rem;
+}
+@utility bar-head {
+  width: 4.75rem;
+  height: 5.875rem;
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+@utility bar-head-on {
+  background: radial-gradient(closest-side, rgb(255 210 122 / 0.8), rgb(255 210 122 / 0)) center bottom / 100% 4.125rem no-repeat;
+}
+@utility bar-face {
+  left: 0.1875rem;
+  width: 4.375rem;
+}
+@utility size-tile {
+  width: 3.875rem;
+  height: 3.875rem;
+}
+@utility h-notch {
+  height: env(safe-area-inset-top, 0px);
+}
+
 /* Dock and the composer that sits on it (phones). */
 @utility bottom-dock {
   bottom: calc(var(--vm-tabbar-height) + env(safe-area-inset-bottom, 0px));
-}
-/* The More sheet: everything between the status bar (plus a sliver of the
-   page, so it reads as a sheet) and the dock. Taller lists scroll inside. */
-@utility max-h-above-dock {
-  max-height: calc(100dvh - var(--vm-tabbar-height) - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px) - 3rem);
 }
 /* Room for the pinned composer; the shell's pb-tabbar already clears the dock. */
 @utility pb-composer {
@@ -439,7 +507,7 @@
 /* /wags: the conversation fills what the shell leaves (phone: the top bar,
    the page's top padding and the dock; desktop: the page's padding). */
 @utility h-wags-page {
-  height: calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px) - 2rem - var(--vm-tabbar-height) - env(safe-area-inset-bottom, 0px) - 1.5rem);
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - 2rem - var(--vm-tabbar-height) - env(safe-area-inset-bottom, 0px) - 1.5rem);
   @media (width >= 64rem) {
     height: calc(100dvh - 4rem - 5rem);
   }
@@ -853,13 +921,12 @@
     visibility: hidden;
   }
 }
-/* Game Day (owner, Nov 20): the section bar sticks under the phone's top bar
-   (h-14 plus the notch) and at the top on desktop; a jump lands below both. */
+/* Game Day (owner, Nov 20): the section bar sticks under the phone's notch and at the top on desktop; a jump lands below both. */
 @utility top-below-header {
-  top: calc(3.5rem + env(safe-area-inset-top, 0px));
+  top: env(safe-area-inset-top, 0px);
 }
 @utility scroll-mt-gameday {
-  scroll-margin-top: calc(3.5rem + env(safe-area-inset-top, 0px) + 4.5rem);
+  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 4.5rem);
 }
 /* A score that just changed: a short live-coloured pop, none for reduced motion. */
 @keyframes vm-score-pop {

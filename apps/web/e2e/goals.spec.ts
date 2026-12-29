@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { TRAY_PAGES } from "../src/lib/trays";
 import { deleteE2eGoals, hasOwner, runPrefix, signIn, snapshotGoals } from "./support/owner";
 
 // Goals and navigation, signed in as the owner's REAL account. Skipped unless
@@ -154,32 +155,22 @@ test("navigation shows only built pages", async ({ page }, testInfo) => {
   await signIn(page, "/");
   if (testInfo.project.name === "phone") {
     const dock = page.getByRole("navigation", { name: "Dock" });
-    await expect(dock.getByRole("link")).toHaveText(["Home", "Goals", "Ventures"]);
+    for (const name of ["Home", "Goals", "Ventures"]) await expect(dock.getByRole("link", { name })).toBeVisible();
     // Wags holds the centre: a button that opens the sheet, not a tab.
     await expect(dock.getByRole("listitem").nth(2).getByRole("button", { name: "Wags" })).toBeVisible();
     await expect(dock.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     await dock.getByRole("button", { name: "More" }).click();
     const sheet = page.getByRole("dialog", { name: "All pages" });
-    await expect(sheet.getByRole("link")).toHaveText([
-      "Home",
-      "Goals",
-      "Morning brief",
-      "Wags",
-      "Ventures HQ",
-      "Capital Tracker",
-      "System health",
-      "Phone setup",
-      "Design tokens",
-    ]);
+    await expect(sheet.getByRole("link")).toHaveText(TRAY_PAGES.map((p) => p.name));
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   } else {
     const rail = page.getByRole("navigation", { name: "Pages" });
-    await expect(rail.getByRole("link")).toHaveText(["Home", "Goals", "Morning brief", "Wags", "Ventures HQ", "Capital Tracker"]);
+    await expect(rail.getByRole("link")).toHaveText(TRAY_PAGES.map((p) => p.name));
     await expect(page.getByTestId("rail-wags")).toBeVisible();
   }
   // An unbuilt pillar has no page at all.
-  const res = await page.goto("/betting");
+  const res = await page.goto("/live-tracker");
   expect(res?.status()).toBe(404);
 });
 

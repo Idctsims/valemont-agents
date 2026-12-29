@@ -26,7 +26,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: THEME_COLORS.night.bg,
+  themeColor: THEME_COLORS.day.bg,
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
