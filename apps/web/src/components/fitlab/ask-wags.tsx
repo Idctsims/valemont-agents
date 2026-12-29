@@ -8,13 +8,13 @@ import { useWags } from "@/components/wags/wags-provider";
 // Lab's context (db/100 ctx_fitlab), and on a fit's page that fit by id.
 // Wags stays read-only here.
 
-export function AskWagsFit({ label, slug }: { label: string; slug?: string }) {
+export function AskWagsFit({ label, slug, className, say = "Ask Wags about this" }: { label: string; slug?: string; className?: string; say?: string }) {
   const wags = useWags();
   return (
     <button type="button" data-testid="fitlab-ask-wags" onClick={() => wags.open({ label: `Fit Lab · ${label}`, pillar: "fitlab", slug })}
-            className="tap inline-flex items-center gap-2 rounded-pill px-3 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text">
+            className={className ?? "tap inline-flex items-center gap-2 rounded-pill px-3 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text"}>
       <ChatCircleText size={18} aria-hidden />
-      Ask Wags about this
+      {say}
     </button>
   );
 }
