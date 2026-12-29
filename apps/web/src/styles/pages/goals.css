@@ -1,0 +1,139 @@
+/* Goals: the skyline and its rooms (design-mocks/goals-skyline, owner,
+   Dec 29). Colours are tokens.css's; this file is geometry and motion. */
+@layer components {
+  .goals-hero { height: 30rem; background: linear-gradient(var(--sky-dusk-1), var(--city-rose) 70%, var(--city-peach)); }
+  .goals-clear { background: linear-gradient(var(--sky-evening-1), var(--city-plum) 65%, var(--city-rose)); }
+  .goals-month { background: linear-gradient(var(--sky-sunset-1), var(--city-plum) 60%, var(--city-peach)); }
+  .goals-long { background: linear-gradient(var(--city-sea), var(--sky-morning-1) 62%, var(--sky-sunset-2)); }
+  .goals-past { background: linear-gradient(var(--sky-night-1), var(--sky-night-2) 75%, var(--sky-evening-2)); }
+  .goals-today { height: auto; padding: calc(9.9rem + env(safe-area-inset-top, 0px)) 0.875rem 3.75rem; background: linear-gradient(var(--sky-evening-1), var(--city-plum) 60%, var(--city-rose)); }
+  .goals-all { background: linear-gradient(var(--sky-evening-1), var(--sky-evening-2) 60%, var(--city-plum)); }
+
+  .goals-tabs { position: absolute; z-index: 3; top: calc(0.875rem + env(safe-area-inset-top, 0px)); inset-inline: 0.875rem; display: flex; gap: 0.25rem; }
+  .goals-tabs button { flex: 1 0 auto; min-height: 2.75rem; padding: 0 0.3125rem; border-radius: 99px; font-size: 0.875rem; white-space: nowrap; }
+  .goals-tabs [aria-selected="true"] { background: var(--vm-on-sky); color: var(--sky-city); font-weight: 600; }
+  .goals-title { position: absolute; z-index: 2; left: 1.375rem; right: 1.375rem; top: calc(4.375rem + env(safe-area-inset-top, 0px)); }
+  .goals-title h2 { font-size: 2.875rem; line-height: 1.05; }
+  .goals-ground { position: absolute; z-index: 0; inset: auto 0 0; height: 2.125rem; background: var(--city-ground); }
+
+  .city { position: absolute; z-index: 1; inset: auto 0.875rem 2.125rem; height: 17.75rem; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.25rem; align-items: end; }
+  .tower { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-width: 0; color: var(--vm-on-sky); }
+  .tower-roof { display: grid; place-items: center; padding-bottom: 0.4375rem; font-size: 1.25rem; transition: color 400ms; }
+  .tower-roof-big { font-size: 2.75rem; }
+  .tower-done .tower-roof { color: var(--sky-lit); filter: drop-shadow(0 0 8px var(--sky-lit)); }
+  .tower-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3125rem 0.25rem; padding: 0.4375rem 0.3125rem 0.75rem; background: var(--city-wall); }
+  .tower-body i { height: 0.875rem; background: var(--city-dark); transition: background 500ms; }
+  .tower-body .lit { background: var(--sky-lit); box-shadow: 0 0 8px color-mix(in srgb, var(--sky-lit) 60%, transparent); }
+  .tower-body-wide, .city-wide .tower-body { grid-template-columns: repeat(4, 1fr); gap: 0.4375rem 0.375rem; padding: 0.625rem 0.5625rem 0.875rem; }
+  .tower-on .tower-body, .tower-on .tower-floors { background: var(--city-pick); outline: 2px solid color-mix(in srgb, var(--vm-on-sky) 60%, transparent); outline-offset: -2px; }
+  .tower-lot { display: grid; place-items: center; height: 3.25rem; border: 1.5px dashed color-mix(in srgb, var(--vm-on-sky) 60%, transparent); border-bottom: 0; }
+  .city-long { gap: 1.375rem; }
+  .tower-floors { display: grid; gap: 3px; padding: 6px 6px 0; background: var(--city-wall); font-size: 0.8125rem; }
+  .tower-floors span { display: block; height: 2.25rem; padding: 0 0.5rem; line-height: 2.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--city-dark); }
+  .tower-floors .floor-lit { background: var(--sky-lit); color: var(--vm-on-brass); }
+  .tower-floors .floor-later { background: none; outline: 1.5px dashed color-mix(in srgb, var(--vm-on-sky) 35%, transparent); outline-offset: -2px; }
+
+  .city-year { inset: auto 0.875rem 1.5rem; height: 18rem; }
+  .goals-past .goals-ground { height: 3.25rem; }
+  .month { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-width: 0; font-size: 0.75rem; }
+  .month-block { flex: 1; display: flex; align-items: end; gap: 2px; }
+  .month-block i { flex: 1; opacity: 0.75; background: repeating-linear-gradient(var(--sky-lit) 0 5px, var(--city-wall) 5px 9px); }
+  .month-on .month-block i { opacity: 1; box-shadow: 0 0 14px color-mix(in srgb, var(--sky-lit) 45%, transparent); }
+  .month-none .month-block i { background: var(--city-dark); opacity: 1; }
+  .month-name { position: relative; z-index: 2; height: 1.75rem; padding-top: 0.375rem; }
+  .month-on .month-name { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+  .goals-focus { position: relative; z-index: 4; margin-top: -1.5rem; padding: 1.125rem; border-radius: 1.25rem; background: var(--vm-surface); box-shadow: 0 10px 30px color-mix(in srgb, black 13%, transparent); }
+  .goals-bar { height: 0.625rem; overflow: hidden; border-radius: 9px; background: var(--vm-surface-3); }
+  .goals-bar i { display: block; height: 100%; border-radius: 9px; background: var(--vm-accent-ink); transition: width 400ms; }
+  .goals-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.875rem; }
+  .goals-acts button { min-height: 2.875rem; padding: 0 1.25rem; border: 1px solid var(--vm-border); border-radius: 99px; font-weight: 500; color: var(--vm-text); }
+  .goals-acts .goals-go { border-color: var(--vm-accent); background: var(--vm-accent); color: var(--vm-on-accent); }
+  .goals-input { width: 100%; min-height: 3.125rem; margin-top: 0.75rem; padding: 0 0.875rem; border: 1px solid var(--vm-border); border-radius: 0.875rem; background: var(--vm-bg); color: var(--vm-text); font-size: 1rem; }
+  .goals-chips { display: flex; gap: 0.5rem; margin: 0.75rem -1.125rem 0; padding: 0 1.125rem; overflow-x: auto; scrollbar-width: none; }
+  .goals-chips button { flex: none; max-width: 16rem; min-height: 2.75rem; padding: 0 0.875rem; border-radius: 99px; background: var(--vm-pick); color: var(--vm-text); font-size: 0.875rem; }
+  .goals-chips span { display: block; }
+  .goals-below { display: grid; gap: 2rem; padding-top: 1.75rem; }
+  .goals-below > * { min-width: 0; }
+  .goals-ideas { display: flex; gap: 0.625rem; margin: 0.5rem -1rem 0; padding: 0 1rem 0.25rem; overflow-x: auto; scrollbar-width: none; }
+  .goals-ideas button { display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; width: 11.875rem; min-height: 8.75rem; height: 100%; padding: 0.9375rem; border-radius: 1.125rem; background: var(--vm-pick); color: var(--vm-text); text-align: left; }
+  .goals-ideas b { font-size: 1.375rem; line-height: 1.1; font-weight: 400; }
+
+  .goal-ring {
+    --p: 0; position: relative; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 99px; color: var(--vm-text);
+    background: radial-gradient(closest-side, var(--vm-bg) 84%, transparent 86%), conic-gradient(var(--vm-hit) calc(var(--p) * 1%), var(--vm-surface-3) 0);
+  }
+  .goal-ring-done { color: var(--vm-hit); }
+  .goal-ring-tick { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 9px; background: var(--vm-hit); color: var(--vm-bg); }
+
+  /* Today's rooms. */
+  .goals-back { position: absolute; inset: auto 0 2.125rem; height: 70%; display: flex; align-items: end; gap: 5px; opacity: 0.55; }
+  .goals-back i { flex: 1; background: var(--city-wall); }
+  .goals-all .goals-back i {
+    background: repeating-linear-gradient(transparent 0 6px, var(--city-wall) 6px 12px),
+      linear-gradient(90deg, var(--city-wall) 0 18%, var(--sky-lit) 18% 42%, var(--city-wall) 42% 58%, var(--sky-lit) 58% 82%, var(--city-wall) 82%);
+  }
+  .house { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 41.25rem; margin: auto; padding: 6px; border-radius: 6px 6px 0 0; background: var(--city-ground); }
+  .house::before { content: ""; position: absolute; inset: -9px -7px auto; height: 10px; border-radius: 3px; background: var(--city-ground); }
+  .room { position: relative; height: 6.5rem; overflow: hidden; background: var(--city-room); color: var(--vm-on-sky); text-align: left; transition: background 300ms; }
+  .room-name { position: absolute; z-index: 2; left: 10px; right: 38px; top: 8px; font-size: 0.875rem; font-weight: 500; line-height: 1.2; }
+  .room-ok { position: absolute; z-index: 2; right: 8px; top: 7px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid color-mix(in srgb, var(--vm-on-sky) 50%, transparent); border-radius: 99px; }
+  .room-scene { position: absolute; inset: auto 0 0; width: 100%; height: 78px; color: var(--city-dark-2); }
+  .room .accent { color: var(--city-dark); transition: color 300ms; }
+  .room .fill { transform: scaleY(0.08); transform-origin: 50% 71px; transition: transform 900ms 200ms; }
+  .room .who { opacity: 0; }
+  .room-on { background: radial-gradient(circle at 50% 20%, var(--sky-sun), var(--sky-lit) 75%); color: var(--vm-on-brass); box-shadow: 0 0 26px color-mix(in srgb, var(--sky-lit) 55%, transparent); }
+  .room-on .room-scene { color: var(--city-wood); }
+  .room-on .room-ok { border-color: var(--vm-green-fill); background: var(--vm-green-fill); color: var(--vm-on-sky); }
+  .room-on .accent { color: var(--city-brick); }
+  .room-on .fill { transform: none; color: var(--sky-noon-1); }
+  .room-on .who { opacity: 1; }
+  .room-on .run { animation: vm-bob 420ms infinite alternate; }
+  .room-on .belt { stroke-dasharray: 7 5; animation: vm-belt 500ms linear infinite; }
+  .room-pop.room-on { animation: vm-flick 550ms; }
+  .room-pop .room-ok { animation: vm-pop 500ms 150ms backwards; }
+  .room-new:only-child { grid-column: 1 / -1; }
+  .room-new { display: grid; place-items: center; border: 1.5px dashed color-mix(in srgb, var(--vm-on-sky) 50%, transparent); background: none; font-size: 0.875rem; }
+  .week-lights { display: flex; gap: 4px; flex: none; }
+  .week-lights i { width: 0.75rem; height: 1.25rem; border-radius: 2px; background: var(--vm-surface-3); }
+  .week-lights .lit { background: var(--vm-gold); }
+  .week-lights .is-today { outline: 2px solid var(--vm-accent-ink); outline-offset: 1px; }
+
+  .firework {
+    position: absolute; z-index: 4; width: 8px; height: 8px; border-radius: 9px; opacity: 0; pointer-events: none; animation: vm-burst 1.5s 3 ease-out;
+    box-shadow: 0 -60px, 42px -42px, 60px 0, 42px 42px, 0 60px, -42px 42px, -60px 0, -42px -42px, 23px -28px var(--sky-lit), -26px -22px var(--sky-lit), 22px 27px var(--sky-lit), -24px 25px var(--sky-lit);
+  }
+  .firework-a { left: 24%; top: 300px; color: var(--vm-onair); }
+  .firework-b { left: 82%; top: 190px; color: var(--sky-morning-1); animation-delay: 350ms; }
+  .firework-c { left: 58%; top: 400px; color: var(--vm-gold); animation-delay: 700ms; }
+
+  @keyframes vm-flick { 0%, 22%, 44% { filter: brightness(0.3); } 12%, 32% { filter: brightness(1.25); } }
+  @keyframes vm-pop { 0% { transform: scale(0); } 65% { transform: scale(1.45); } }
+  @keyframes vm-bob { to { transform: translateY(-3px); } }
+  @keyframes vm-belt { to { stroke-dashoffset: -12; } }
+  @keyframes vm-burst { 0% { transform: scale(0); opacity: 1; } 60% { opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+
+  @media (width >= 64rem) {
+    .goals-hero { height: 31.875rem; }
+    .goals-today { height: auto; padding: 8.125rem 2.5rem 3.875rem; }
+    .goals-tabs { left: auto; right: 2.5rem; top: 1.375rem; }
+    .goals-tabs button { padding: 0 1.125rem; }
+    .goals-title { top: 1.5rem; left: 2.5rem; }
+    .city { inset: auto 3.75rem 2.125rem; height: 20.625rem; gap: 0.75rem; }
+    .city-long { inset: auto 8rem 2.125rem; gap: 1.75rem; }
+    .city-year { bottom: 1.5rem; }
+    .tower-body { gap: 0.375rem; padding: 0.5625rem 0.5625rem 0.875rem; }
+    .tower-floors { font-size: 0.875rem; }
+    .tower-floors span { height: 2.625rem; line-height: 2.625rem; }
+    .goals-focus { margin-top: -1.625rem; padding: 1.375rem 1.625rem; }
+    .goals-below { grid-template-columns: 1.15fr 1fr; gap: 2.25rem; }
+    .goals-ideas { flex-wrap: wrap; margin-inline: 0; padding: 0; }
+    .house { grid-template-columns: repeat(3, 1fr); }
+    .room { height: 8.25rem; }
+    .room-scene { height: 98px; }
+    .week-lights i { width: 0.9375rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .room-on .run, .room-on .belt, .room-pop.room-on, .room-pop .room-ok, .firework { animation: none; }
+  }
+}

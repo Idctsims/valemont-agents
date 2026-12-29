@@ -32,7 +32,8 @@ test.skip(!hasOwner, "set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD to run");
 const DIR = "e2e/screenshots/chat2-p1";
 const PAGES = [
   ["home", "/"],
-  ["goals-week", "/goals"],
+  ["goals-today", "/goals"],
+  ["goals-week", "/goals?view=week"],
   ["goals-month", "/goals?view=month"],
   ["goals-long-term", "/goals?view=long-term"],
   ["goals-history", "/goals?view=history"],
@@ -56,7 +57,7 @@ test("screens", async ({ page }, testInfo) => {
   try {
     // Before: whatever the owner's real week holds. Every assertion below
     // is this plus what the seed adds, so real goals never break the spec.
-    await signIn(page, "/");
+    await signIn(page, "/goals?view=week");
     const before = await readWeek(page);
 
     await seedScreens(created, thisWeek, addDays(thisWeek, -7), addDays(thisWeek, -14), monthStart(today));
@@ -64,11 +65,9 @@ test("screens", async ({ page }, testInfo) => {
     const week = page.getByTestId("goals-weekly");
     const done = before.done + SEEDED_WEEK.done;
     const held = before.held + SEEDED_WEEK.open + SEEDED_WEEK.done;
-    await expect(week.getByTestId("goals-fraction")).toHaveText(`${done} done · ${held} of 10`);
-    await expect(week.locator('[data-segment="done"]')).toHaveCount(done);
-    await expect(week.locator('[data-segment="open"]')).toHaveCount(held - done);
-    await expect(week.locator('[data-segment="empty"]')).toHaveCount(Math.max(0, 10 - held));
-    await expect(week.locator("[data-over]")).toHaveCount(Math.max(0, held - 10));
+    await expect(week.getByTestId("goals-fraction")).toHaveText(`${done} of ${held} built`);
+    await expect(week.getByRole("button", { name: "Empty lot, add a goal" })).toHaveCount(Math.max(0, 10 - held));
+    await expect(week.locator("[data-over-cap]")).toHaveCount(Math.max(0, held - 10));
     await expect(week.getByTestId("cap-warning")).toHaveCount(held > 10 ? 1 : 0);
     await expect(
       week.getByRole("button", { name: `Moved on · ${before.folded + SEEDED_WEEK.folded}` }),
@@ -88,7 +87,7 @@ test("screens", async ({ page }, testInfo) => {
         // Viewport shots (what the phone shows, not fullPage), at load and
         // scrolled to the bottom: does the dock or the composer cover the
         // last row?
-        for (const [name, path] of [["home", "/"], ["goals-week", "/goals"]] as const) {
+        for (const [name, path] of [["home", "/"], ["goals-week", "/goals?view=week"]] as const) {
           await page.goto(path);
           await page.waitForLoadState("networkidle");
           await shoot(page, `${name}-viewport-top`, width, theme, false);
@@ -102,10 +101,12 @@ test("screens", async ({ page }, testInfo) => {
         await page.waitForTimeout(300); // let the chevron finish its 180 ms turn
         await shoot(page, "goals-week-fold-open", width, theme, false);
 
-        await page.goto("/goals");
+        await page.goto("/goals?view=week");
         await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "More" }).click();
         await shoot(page, "more-sheet", width, theme, false);
         await page.keyboard.press("Escape");
+        const lot = page.getByRole("button", { name: "Empty lot, add a goal" }).first();
+        if (await lot.count()) await lot.click();
         await page.getByRole("textbox", { name: "Add a goal for this week" }).fill("Draft the Valemont Grow deck");
         await shoot(page, "composer-typing", width, theme, false);
       }
@@ -126,14 +127,13 @@ test("screens", async ({ page }, testInfo) => {
   }
 });
 
-/** The owner's week as Home shows it: done, slots held, folded away. */
+/** The owner's week as Goals shows it: done, slots held, folded away. */
 async function readWeek(page: Page): Promise<{ done: number; held: number; folded: number }> {
   const week = page.getByTestId("goals-weekly");
   await expect(week).toHaveAttribute("aria-busy", "false");
   const text = (await week.getByTestId("goals-fraction").textContent()) ?? "";
-  const m = text.match(/^(\d+) done · (\d+) of 10$/);
-  expect(m, `unexpected count label ${JSON.stringify(text)}`).not.toBeNull();
+  const m = text.match(/^(\d+) of (\d+) built$/); // none on an empty week
   const fold = week.getByRole("button", { name: /^Moved on · \d+$/ });
   const folded = (await fold.count()) ? Number(((await fold.textContent()) ?? "").match(/(\d+)\s*$/)![1]) : 0;
-  return { done: Number(m![1]), held: Number(m![2]), folded };
+  return { done: Number(m?.[1] ?? 0), held: Number(m?.[2] ?? 0), folded };
 }

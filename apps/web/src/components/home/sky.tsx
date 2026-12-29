@@ -56,7 +56,7 @@ export function Sky({ day, weekday, tonight }: { day: string; weekday: string; t
 
   return (
     <>
-      <section aria-label="Today" data-testid="home-sky" className="sky">
+      <section aria-label="Today" data-testid="home-sky" className="scene sky">
         <div aria-hidden className={`sky-paint sky-${under}`} />
         <div aria-hidden className={`sky-paint sky-${over}`} style={{ opacity: mix }} />
         <svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden className="sky-city">

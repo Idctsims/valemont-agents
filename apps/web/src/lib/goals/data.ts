@@ -3,7 +3,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { addDays, monthStart, weekStart } from "./period";
-import { GOAL_COLUMNS, type Goal } from "./types";
+import type { Check, Daily } from "./city";
+import { GOAL_COLUMNS, counted, type Goal } from "./types";
 
 // Reads run with the owner's session, so db/021's RLS applies. The carry
 // rules are SQL (carry_over_goals, goal_periods_to_roll): this file only
@@ -44,7 +45,7 @@ export async function ensureRollover(supabase: SupabaseClient): Promise<number> 
 /** Mark rows whose id appears as another row's carried_from. */
 function withMoved(rows: Row[], children: { carried_from: string | null }[]): Goal[] {
   const parents = new Set(children.map((c) => c.carried_from).filter(Boolean));
-  return rows.map((r) => ({ ...r, moved: parents.has(r.id) }));
+  return rows.map((r) => ({ ...counted(r), moved: parents.has(r.id) }));
 }
 
 async function childrenOf(supabase: SupabaseClient, ids: string[]) {
@@ -111,4 +112,32 @@ export async function weekHistory(
   return [...byWeek.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([monday, list]) => ({ monday, goals: list }));
+}
+
+/** Everything finished since January 1, for Past. */
+export async function finishedSince(supabase: SupabaseClient, day: string): Promise<Goal[]> {
+  const { data, error } = await supabase
+    .from("goals")
+    .select(GOAL_COLUMNS)
+    .eq("status", "done")
+    .gte("completed_at", `${day}T00:00:00Z`);
+  if (error) throw new Error(`Couldn't read finished goals: ${error.message}`);
+  return withMoved(data as Row[], []);
+}
+
+export type Dailies = { list: Daily[]; checks: Check[] };
+
+/** The dailies and a year of their ticks; null until db/114 is pasted. */
+export async function loadDailies(supabase: SupabaseClient, today: string): Promise<Dailies | null> {
+  const [list, checks] = await Promise.all([
+    supabase.from("daily_goals").select("id, title, created_at").is("archived_at", null).order("created_at"),
+    supabase.from("daily_checks").select("daily_id, day").gte("day", addDays(today, -366)).order("day", { ascending: false }).limit(5000),
+  ]);
+  const error = list.error ?? checks.error;
+  if (error) {
+    // PGRST205: the table isn't in the schema yet.
+    if (error.code === "PGRST205" || error.code === "42P01") return null;
+    throw new Error(`Couldn't read your dailies: ${error.message}`);
+  }
+  return { list: list.data as Daily[], checks: checks.data as Check[] };
 }

@@ -2,14 +2,8 @@
    Dec 29). Colours are tokens.css's; this file is geometry and motion. */
 @layer components {
   .sky {
-    position: relative;
     height: 30rem;
-    overflow: hidden;
-    color: var(--vm-on-sky);
     touch-action: pan-y;
-    margin-top: calc(-1.5rem - env(safe-area-inset-top, 0px));
-    margin-inline: calc(50% - 50vw);
-    padding-top: env(safe-area-inset-top, 0px);
   }
   .sky-paint { position: absolute; inset: 0; }
   .sky-dawn { background: linear-gradient(var(--sky-dawn-1), var(--sky-dawn-2) 88%); }
@@ -108,7 +102,7 @@
   .tile-bets.is-down .wash { fill: var(--vm-danger); }
 
   @media (width >= 64rem) {
-    .sky { height: 32.5rem; margin-top: -2.5rem; margin-inline: calc(50% - (100vw - var(--vm-rail-width)) / 2); }
+    .sky { height: 32.5rem; }
     .sky-title { left: 2.5rem; }
     .cover-a { left: 4%; top: 16%; width: 31%; }
     .cover-b { right: 4%; top: 16%; width: 31%; }
@@ -127,9 +121,4 @@
     .tile { animation: none; }
     .cover { transition: none; }
   }
-}
-
-/* The sky runs up behind the clock: no green strip over it. */
-body:has(.sky) .notch {
-  background: transparent;
 }
