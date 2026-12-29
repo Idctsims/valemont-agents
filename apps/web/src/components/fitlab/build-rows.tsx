@@ -17,7 +17,7 @@ import { PieceImageView, money } from "./piece-image";
 // numbered tape pin on each piece, and per piece "theirs -> yours" with the
 // reason. Every edit is saved as it is made (db/100 fit_build_choices), so
 // leaving the page (Save to Rack does) loses nothing. Find runs only on a tap.
-// The bar keeps the count, the total and Open on the table in reach.
+// The bar keeps the count, the total and Lay it on the bed in reach.
 
 const Pin = ({ n, className = "" }: { n: number; className?: string }) => (
   <span className={`grid size-7 place-items-center rounded-pill bg-tape font-mono text-xs font-semibold text-on-tape ${className}`}>{n}</span>
@@ -166,7 +166,7 @@ export function BuildRows({ view }: { view: BuildView }) {
           <span className="flex items-center justify-end gap-2">
             <button type="button" data-testid="build-again" className={button.ghost} disabled={busy} onClick={rebuild}>Match again</button>
             {sum.count > 0 ? (
-              <Link href={`/lookbook/fits/new?build=${view.id}`} data-testid="build-open-table" className={button.primary}>Open on the table</Link>
+              <Link href={`/lookbook/fits/new?build=${view.id}`} data-testid="build-open-table" className={button.primary}>Lay it on the bed</Link>
             ) : (
               <span className="text-sm text-text-muted">Pick or find a piece first.</span>
             )}

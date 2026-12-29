@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 
 import { inspoChoices, setFitInspo } from "@/app/(app)/lookbook/fits/actions";
-import { button } from "@/components/ui/button";
 
 // Compare a saved fit to any Inspo image (db/107; owner, Dec 4): the latest
 // Inspo images, read when the picker opens; tapping one links it, and the
@@ -31,18 +30,18 @@ export function InspoPicker({ fitId, currentId }: { fitId: number; currentId: nu
   });
 
   return (
-    <section data-testid="inspo-picker" aria-busy={busy} className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
+    <section data-testid="inspo-picker" aria-busy={busy} className={open ? "flex basis-full flex-col gap-3" : "contents"}>
+      <div className={open ? "flex flex-wrap gap-2" : "contents"}>
         {!open && (
-          <button type="button" data-testid="inspo-pick-open" className={button.secondary} disabled={busy} onClick={show}>
-            {currentId === null ? "Compare to an inspo" : "Change the inspo"}
+          <button type="button" data-testid="inspo-pick-open" className="look-soft" disabled={busy} onClick={show}>
+            {currentId === null ? "Check it against a look" : "Pick another look"}
           </button>
         )}
         {open && (
-          <button type="button" className={button.ghost} disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+          <button type="button" className="look-soft" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
         )}
         {currentId !== null && (
-          <button type="button" data-testid="inspo-clear" className={button.ghost} disabled={busy} onClick={() => pick(null)}>
+          <button type="button" data-testid="inspo-clear" className="look-soft" disabled={busy} onClick={() => pick(null)}>
             Stop comparing
           </button>
         )}

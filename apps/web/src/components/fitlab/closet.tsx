@@ -78,7 +78,7 @@ export function Closet({ pieces, day, title }: { pieces: BoardPiece[]; day: numb
   });
 
   const check = () => act("check", async () => {
-    const image = await boardJpeg(layout, pieces, "surface-2").catch(() => null);
+    const image = await boardJpeg(layout, pieces).catch(() => null);
     if (!image) return setError("Couldn't draw the fit to check it.");
     const res = await checkColours({ pieceIds: on, image });
     if (!res.ok) return setError(res.error);

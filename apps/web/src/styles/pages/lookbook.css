@@ -83,6 +83,48 @@
   .hunt .cut-print > img { height: 100%; object-fit: contain; }
   .hunt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--vm-text); font-size: 0.9375rem; line-height: 1.25; }
 
+  /* Fits: the bed. */
+  .fits { color: var(--vm-text); }
+  body:has(.fits) { --vm-bg: var(--vm-band); background: var(--vm-band); }
+  .look-chips { display: flex; gap: 0.5rem; margin: 0.75rem -1rem 0; padding: 0 1rem 0.125rem; overflow-x: auto; scrollbar-width: none; }
+  .look-chips > * { flex: none; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 99px; background: color-mix(in srgb, var(--vm-surface) 78%, transparent); color: var(--vm-text); font-size: 0.9375rem; }
+  .look-chips > :is([aria-current], [aria-pressed="true"]) { background: var(--vm-text); color: var(--vm-surface); font-weight: 600; }
+  .look-round { display: grid; place-items: center; flex: none; width: 3.125rem; height: 3.125rem; border-radius: 50%; background: var(--vm-surface); }
+
+  .bed { padding: 0.75rem 0.625rem 0; border-radius: 1.375rem 1.375rem 0.625rem 0.625rem; background: var(--bed-frame); box-shadow: 0 18px 30px color-mix(in srgb, black 20%, transparent); }
+  .bed-pillows { height: 2.75rem; border-radius: 0.875rem 0.875rem 0 0; background: linear-gradient(90deg, transparent 47.5%, var(--bed-fold) 47.5% 52.5%, transparent 52.5%), linear-gradient(var(--vm-on-sky), var(--bed-sheet)); }
+  .bed-sheet { height: 1.5rem; background: var(--bed-sheet); }
+  .quilt { position: relative; container-type: inline-size; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 0 0 0.5rem 0.5rem; background: repeating-linear-gradient(0deg, transparent 0 16.1cqw, color-mix(in srgb, white 9%, transparent) 16.1cqw 16.667cqw), repeating-linear-gradient(90deg, transparent 0 16.1%, color-mix(in srgb, white 9%, transparent) 16.1% 16.667%), var(--quilt); }
+  .quilt-surface-2 { --quilt: var(--quilt-surface-2); } .quilt-surface { --quilt: var(--quilt-surface); } .quilt-surface-3 { --quilt: var(--quilt-surface-3); }
+  .quilt-bg { --quilt: var(--quilt-bg); } .quilt-wood { --quilt: var(--quilt-wood); }
+  .quilt-empty { display: grid; place-items: center; color: var(--vm-on-sky); }
+  .quilt-empty a { padding: 1.25rem 1.5rem; border: 2px dashed color-mix(in srgb, white 55%, transparent); border-radius: 0.875rem; font-size: 1.125rem; font-weight: 600; }
+  .laid { position: absolute; display: block; filter: drop-shadow(0 4px 4px color-mix(in srgb, black 38%, transparent)); }
+  .laid-on { filter: drop-shadow(0 0 1px var(--vm-tape)) drop-shadow(0 0 8px var(--vm-tape)); }
+  .laid-on:focus-visible { outline-offset: 0; }
+  .bed-place { position: absolute; translate: -50% -50%; min-height: 3.25rem; padding: 0 0.875rem; border: 2px dashed color-mix(in srgb, white 55%, transparent); border-radius: 0.75rem; color: var(--vm-on-sky); font-weight: 600; white-space: nowrap; }
+  .bed-place[aria-pressed="true"] { border-color: var(--vm-tape); color: var(--vm-tape); }
+  .quilt-surface .bed-place { border-color: color-mix(in srgb, black 42%, transparent); color: var(--vm-on-tape); }
+  .bed-tools { display: flex; gap: 0.375rem; margin-inline: -1rem; padding: 0 1rem; overflow-x: auto; scrollbar-width: none; }
+  .bed-tools button { flex: none; display: grid; justify-items: center; align-content: center; gap: 0.125rem; min-width: 4.5rem; min-height: 3.5rem; padding: 0 0.625rem; border-radius: 0.75rem; background: var(--vm-surface); color: var(--vm-text); font-size: 0.8125rem; }
+  .quilt-picks { display: flex; gap: 0.625rem; padding-top: 0.5rem; }
+  .quilt-pick { width: 2.75rem; height: 2.75rem; border-radius: 0.625rem; background: var(--quilt); }
+  .quilt-pick[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--vm-band), 0 0 0 6px var(--vm-text); }
+
+  .fits-one { max-width: 30rem; margin: 1rem auto 0; }
+  .fits-name { display: flex; align-items: center; gap: 0.75rem; min-height: 4.5rem; padding-top: 0.75rem; text-align: center; }
+  .fits-name h2 { font-family: var(--font-display); font-size: 1.875rem; line-height: 1.1; text-wrap: balance; }
+  .fits-strip { display: flex; gap: 0.625rem; margin: 1.25rem -1rem 0; padding: 0.375rem 1rem; overflow-x: auto; scrollbar-width: none; }
+  .fits-strip li { flex: none; width: 5.75rem; }
+  .fits-strip button { display: block; width: 100%; overflow: hidden; border-radius: 0.75rem; }
+  .fits-strip button[aria-current] { box-shadow: 0 0 0 3px var(--vm-tape); }
+  .fits-strip .quilt { border-radius: 0; }
+  .fits-strip .laid { filter: none; }
+  .fit-split, .fit-both { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin-top: 1rem; }
+  .fit-facts { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-weight: 600; }
+  .fit-shelf .hunt, .fit-pieces .hunt { width: 7.75rem; }
+  .fit-shelf .hunt > span, .fit-pieces .hunt > span { height: 7.75rem; }
+
   @media (width >= 64rem) {
     .look-head h1 { font-size: 4rem; }
     .closet > h1 { padding: 2.125rem 2.5rem 1rem; font-size: 4rem; }
@@ -97,6 +139,11 @@
     .tonight { grid-template-columns: 18rem minmax(0, 30rem); gap: 2.25rem; padding: 2rem 2.5rem; }
     .tonight h2, .look-block h2 { font-size: 2.25rem; }
     .steal { width: 11.5rem; height: 18.5rem; }
+    .fit-split { grid-template-columns: minmax(0, 27rem) minmax(0, 1fr); gap: 2.25rem; align-items: start; }
+    .fit-both { max-width: 60rem; }
+    .fit-split > :first-child { position: sticky; top: 1.5rem; }
+    .fits-strip { justify-content: safe center; }
+    .fit-shelf { flex-wrap: wrap; max-height: 25rem; margin-inline: 0; padding-inline: 0; overflow-y: auto; }
     .hunt { width: 11rem; }
     .hunt > span { height: 11rem; }
   }

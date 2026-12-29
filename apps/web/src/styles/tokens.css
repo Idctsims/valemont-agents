@@ -290,6 +290,14 @@
   --closet-shelf: #a87443;
   --closet-rod: #f0e2c4;
   --closet-rod-2: #a08a62;
+  --bed-frame: #8a5b36;
+  --bed-sheet: #e9eef5;
+  --bed-fold: #c3cedd;
+  --quilt-surface-2: #33507c;
+  --quilt-surface: #e7dfcf;
+  --quilt-surface-3: #4c6148;
+  --quilt-bg: #23262e;
+  --quilt-wood: #8c4a34;
   --fit-works: #23804a;
   --fit-clash: #b8442f;
   --hunt-tile: #ffffff;
@@ -985,10 +993,6 @@
 @utility grid-cols-swap {
   grid-template-columns: 4rem 1.75rem 4rem minmax(0, 1fr);
 }
-/* The linen table's fine weave (the mock's .table::before). */
-@utility linen-weave {
-  background-image: repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--vm-text) 4%, transparent) 3px 4px);
-}
 @utility grid-cols-band {
   grid-template-columns: minmax(0, 1fr) auto;
 }
@@ -997,10 +1001,6 @@
   background-image: repeating-linear-gradient(90deg, var(--vm-on-tape) 0 1px, transparent 1px 10px);
   background-size: 100% 0.75rem;
   background-repeat: no-repeat;
-}
-/* A piece laid on the Lookbook's table (the redesign): a short, soft shadow under it. */
-@utility drop-piece {
-  filter: drop-shadow(0 6px 6px rgb(20 23 41 / 0.18));
 }
 /* Fit Lab 6.5's Style DNA palette: each colour is data (the model's hex, checked
    by db/100), set per swatch as --vm-swatch, else a neutral step. */

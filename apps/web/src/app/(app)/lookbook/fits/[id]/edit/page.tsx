@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { FitBoard } from "@/components/fitlab/fit-board";
-import { LookbookHeader } from "@/components/fitlab/lookbook-header";
 import { requireOwner } from "@/lib/auth";
 import { boardPalette, fitDetail } from "@/lib/fitlab/fits";
 import { showTests } from "@/lib/fitlab/marker";
@@ -23,13 +22,13 @@ export default async function EditFitPage({ params }: PageProps<"/lookbook/fits/
   const known = new Set(palette.map((p) => p.id));
   const all = [...palette, ...d.pieces.filter((p) => !known.has(p.id))];
   return (
-    <>
-      <LookbookHeader title={`Edit ${d.fit.name}`} summary={`Saving makes version ${d.versions[0].version + 1}; version ${d.versions[0].version} stays.`} />
+    <div className="fits">
+      <div className="look-head"><h1>{d.fit.name}</h1></div>
       <FitBoard palette={all} start={{
         fitId: id, name: d.fit.name, occasion: d.fit.occasion, season: d.fit.season,
         layout: d.shown.layout.map(({ slot: _slot, ...p }) => { void _slot; return p; }), background: d.shown.background,
         inspo: d.inspo,
       }} />
-    </>
+    </div>
   );
 }
