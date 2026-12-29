@@ -6,7 +6,6 @@ import { useState, useTransition } from "react";
 
 import { buildFromReference } from "@/app/(app)/lookbook/build/actions";
 import { markReference } from "@/app/(app)/lookbook/inspo/actions";
-import { button } from "@/components/ui/button";
 
 // On an Inspo image (Fit Lab 6.5): compare a fit beside it (db/107), mark it
 // as a style reference, and build a fit from it. The page exists only once detection has landed, so there is
@@ -57,33 +56,28 @@ export function ReferenceActions({ extractionId, inboxItemId, isRef, latestBuild
   }
 
   return (
-    <section data-testid="reference-actions" aria-busy={busy} className="mb-6 flex flex-col gap-3 rounded-inner border border-border bg-surface p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        {stored && (
-          <button type="button" data-testid="compare-fit" className={button.primary} disabled={busy} onClick={compare}>
-            {busy && doing === "compare" ? "Matching to your Rack" : "Compare a fit"}
-          </button>
-        )}
+    <section data-testid="reference-actions" aria-busy={busy} className="look-act-set">
+      <div className="look-acts">
         {buildable > 0 ? (
           latestBuild ? (
-            <Link href={`/lookbook/build/${latestBuild}`} data-testid="build-open" className={button.secondary}>Open the fit built from this</Link>
+            <Link href={`/lookbook/build/${latestBuild}`} data-testid="build-open" className="look-go">Open my version</Link>
           ) : (
-            <button type="button" data-testid="build-from-this" className={button.secondary} disabled={busy} onClick={build}>
-              {busy && doing === "build" ? "Matching to your Rack" : "Build a fit from this"}
+            <button type="button" data-testid="build-from-this" className="look-go" disabled={busy} onClick={build}>
+              {busy && doing === "build" ? "Matching your closet" : "Build this look"}
             </button>
           )
-        ) : (
-          <p data-testid="build-none" className="text-sm text-text-muted">No clothing in this image to build from.</p>
-        )}
+        ) : <p data-testid="build-none">No clothes in this one to build from.</p>}
         {inboxItemId !== null && (
-          <button type="button" data-testid="reference-toggle" aria-pressed={isRef} className={button.secondary} disabled={busy} onClick={toggle}>
-            {isRef ? "Style reference: on" : "Use as a style reference"}
+          <button type="button" data-testid="reference-toggle" aria-pressed={isRef} className="look-soft" disabled={busy} onClick={toggle}>
+            {isRef ? "★ This is me" : "☆ This is me"}
+          </button>
+        )}
+        {stored && (
+          <button type="button" data-testid="compare-fit" className="look-soft" disabled={busy} onClick={compare}>
+            {busy && doing === "compare" ? "Matching your closet" : "Lay a fit beside it"}
           </button>
         )}
       </div>
-      <p className="text-sm text-text-muted">
-        {isRef ? "This look feeds your Style DNA." : "Mark the looks you want to wear, and Style DNA learns from them."}
-      </p>
       {error && <p role="alert" data-testid="reference-error" className="text-sm text-danger">{error}</p>}
     </section>
   );

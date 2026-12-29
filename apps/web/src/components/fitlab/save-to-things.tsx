@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { saveThingItem } from "@/app/(app)/lookbook/things/actions";
-import { button, chip } from "@/components/ui/button";
 import type { ExtractionItem } from "@/lib/fitlab/data";
 import { SHELF_LABEL, SHELVES, shelfFor, type Shelf } from "@/lib/fitlab/things-kinds";
 
@@ -29,29 +28,27 @@ export function SaveToThings({ item, stored }: { item: ExtractionItem; stored: b
   }
 
   if (!stored) {
-    return <p className="text-sm text-text-muted">This image isn&apos;t stored, so things from it can&apos;t be kept. Use Find to save one from a shop.</p>;
+    return <p className="text-sm text-text-muted">This photo wasn&apos;t kept, so save one from a shop instead.</p>;
   }
   if (saved) {
     return (
-      <p data-testid="things-saved" className="text-sm text-text">
-        In {SHELF_LABEL[shelf]}. <Link href={`/lookbook/things/${saved}`} className="text-accent-ink underline underline-offset-4">Open it</Link>
+      <p data-testid="things-saved" className="looked-saved">
+        In {SHELF_LABEL[shelf]}. <Link href={`/lookbook/things/${saved}`}>Open it</Link>
       </p>
     );
   }
   return (
-    <div data-testid="save-to-things" aria-busy={busy} className="flex flex-col gap-3 rounded-inner border border-border bg-surface p-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Shelf">
+    <div data-testid="save-to-things" aria-busy={busy} className="look-save">
+      <div className="look-acts" role="group" aria-label="Where it goes">
         {SHELVES.map((s) => (
-          <button key={s} type="button" data-testid={`things-shelf-${s}`} aria-pressed={shelf === s} className={chip(shelf === s)} onClick={() => setShelf(s)}>
+          <button key={s} type="button" data-testid={`things-shelf-${s}`} aria-pressed={shelf === s} className="look-soft" onClick={() => setShelf(s)}>
             {SHELF_LABEL[s]}
           </button>
         ))}
-        {([["want", "Want"], ["owned", "Own it"]] as const).map(([v, l]) => (
-          <button key={v} type="button" aria-pressed={status === v} className={chip(status === v)} onClick={() => setStatus(v)}>{l}</button>
-        ))}
-      </div>
-      <div>
-        <button type="button" data-testid="save-to-things-button" className={button.primary} disabled={busy} onClick={save}>
+        <select aria-label="Want it or own it" className="look-pick" value={status} onChange={(e) => setStatus(e.target.value as "want" | "owned")}>
+          <option value="want">I want it</option><option value="owned">I own it</option>
+        </select>
+        <button type="button" data-testid="save-to-things-button" className="look-go" disabled={busy} onClick={save}>
           {busy ? "Saving" : `Save to ${SHELF_LABEL[shelf]}`}
         </button>
       </div>

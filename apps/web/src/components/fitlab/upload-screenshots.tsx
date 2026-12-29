@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { prepareUploads, registerUploads } from "@/app/(app)/lookbook/inspo/actions";
-import { button } from "@/components/ui/button";
 import { JPEG_QUALITY, MAX_BATCH, fitWithin } from "@/lib/fitlab/upload";
 import { createClient } from "@/lib/supabase/client";
 
@@ -32,7 +31,11 @@ async function toJpeg(file: File): Promise<{ blob: Blob; width: number; height: 
   }
 }
 
-export function UploadScreenshots({ hint = null, attachPieceId }: { hint?: string | null; attachPieceId?: number }) {
+export function UploadScreenshots({ hint = null, attachPieceId, board = false }: {
+  hint?: string | null; attachPieceId?: number;
+  /** On the Inspo board: the page's own head, straight on the cork. */
+  board?: boolean;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +110,7 @@ export function UploadScreenshots({ hint = null, attachPieceId }: { hint?: strin
   const LABEL: Record<Row["state"], string> = {
     resizing: "Preparing",
     uploading: "Uploading",
-    queued: "Sent: finding items",
+    queued: "In. Finding the pieces",
     failed: "Failed",
   };
 
@@ -119,38 +122,35 @@ export function UploadScreenshots({ hint = null, attachPieceId }: { hint?: strin
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); upload(Array.from(e.dataTransfer.files)); }}
-      className={`mb-8 rounded-inner border-2 border-dashed p-5 sm:p-6 ${over ? "border-accent-ink bg-surface" : "border-border"}`}
+      data-over={over}
+      className={board ? "cork-head" : "photo-drop"}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-display text-2xl text-text">{attachPieceId ? "Add a screenshot of this piece" : "Add screenshots"}</h2>
-          <p className="mt-1 text-sm text-text-muted">Pick up to {MAX_BATCH} from your camera roll. On a computer, paste or drop them here.</p>
-          {hint && <p data-testid="upload-hint" className="mt-2 text-sm text-text">{hint}</p>}
-          {!attachPieceId && <label className="tap mt-2 inline-flex items-center gap-2 text-sm text-text">
-            <input type="checkbox" data-testid="upload-as-reference" checked={asReference}
-                   onChange={(e) => setAsReference(e.target.checked)} className="size-5 accent-accent" />
-            These are looks I want to wear (style references)
-          </label>}
-        </div>
-        <button type="button" data-testid="upload-pick" className={button.primary} disabled={busy} onClick={() => input.current?.click()}>
-          Add screenshots
+      <div className="look-head">
+        {board ? <h1>Inspo</h1> : <h2>Add a photo of it</h2>}
+        <button type="button" data-testid="upload-pick" className={board ? "look-go" : "look-soft"} disabled={busy} onClick={() => input.current?.click()}>
+          {board ? "+ Add a photo" : "Add photos"}
         </button>
-        <input ref={input} data-testid="upload-input" type="file" accept="image/*" multiple className="sr-only" tabIndex={-1}
+        <input ref={input} data-testid="upload-input" type="file" accept="image/*" multiple aria-label="Photos" className="sr-only" tabIndex={-1}
                onChange={(e) => { upload(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       </div>
+      {hint && <p data-testid="upload-hint">{hint}</p>}
+      {!attachPieceId && (
+        <label>
+          <input type="checkbox" data-testid="upload-as-reference" checked={asReference} onChange={(e) => setAsReference(e.target.checked)} />
+          New photos are looks I&apos;d wear
+        </label>
+      )}
       {rows.length > 0 && (
-        <ul className="mt-4 border-t border-border" data-testid="upload-rows">
+        <ul data-testid="upload-rows">
           {rows.map((r, i) => (
-            <li key={i} data-testid="upload-row" data-state={r.state} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3">
-              <span className="min-w-0 truncate text-sm text-text">{r.name}</span>
-              <span className={`text-sm ${r.state === "failed" ? "text-danger" : "text-text-muted"}`}>
-                {LABEL[r.state]}{r.error ? `: ${r.error}` : ""}
-              </span>
+            <li key={i} data-testid="upload-row" data-state={r.state}>
+              <span className="truncate">{r.name}</span>
+              <span className={r.state === "failed" ? "text-danger" : ""}>{LABEL[r.state]}{r.error ? `: ${r.error}` : ""}</span>
             </li>
           ))}
         </ul>
       )}
-      {error && <p role="alert" data-testid="upload-error" className="mt-3 text-sm text-danger">{error}</p>}
+      {error && <p role="alert" data-testid="upload-error" className="text-danger">{error}</p>}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { layOut, openPlaces, outfitFor, spotFor, wear } from "../src/lib/fitlab/board";
+import { likeIt, lookName } from "@/lib/fitlab/design";
 import { trimBox } from "../src/lib/fitlab/cutout";
 
 // The closet's pure parts (the redesign, Dec 29).
@@ -57,4 +58,19 @@ test("the bed offers a place for each part not on it, and a second top lies besi
   expect(second.z).toBeGreaterThan(top.z);
   expect(spotFor([{ placed: top, slot: "top" }], P(4, "outer")).x).toBeLessThan(top.x);
   expect(top.cutout).toBe(true);
+});
+
+test("a look is named for what's in it, and finds the closet's own version", () => {
+  const items = [
+    { slot: "accessories", category: "silver ring" }, { slot: "bottom", category: "baggy jeans" },
+    { slot: "top", category: "white t-shirt" }, { slot: "outer", category: "puffer vest" },
+  ];
+  expect(lookName(items)).toBe("Puffer vest and baggy jeans");
+  expect(lookName([{ slot: null, category: "floor lamp" }])).toBe("Floor lamp");
+  expect(lookName([])).toBe("Nothing found in this one");
+  const p = (id: number, slot: string, category: string, status: string) => ({ id, slot, category, status, title: null });
+  const pieces = [p(1, "bottom", "jean", "want"), p(2, "bottom", "straight leg jeans", "owned"), p(3, "bottom", "shorts", "owned")];
+  expect(likeIt(items[1], pieces)?.id).toBe(2);
+  expect(likeIt({ slot: "top", category: "jeans" }, pieces)).toBeNull();
+  expect(likeIt({ slot: "bottom", category: "cargo pants" }, pieces)).toBeNull();
 });

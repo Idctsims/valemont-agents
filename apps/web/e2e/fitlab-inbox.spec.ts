@@ -78,10 +78,10 @@ test("Inspo: a test extraction's chips, and a box nudge kept as an edit", async 
   await signIn(page, `/lookbook/inspo/${extractionId}`);
   await page.goto(`/lookbook/inspo/${extractionId}`);
   await expect(page.getByTestId("inspo-chip")).toHaveCount(3);
-  await expect(page.getByTestId("inspo-item")).toContainText("chore coat");
   await page.getByTestId("inspo-chip").filter({ hasText: "floor lamp" }).click();
   await expect(page.getByTestId("inspo-item")).toContainText("lighting");
   await page.getByTestId("inspo-chip").filter({ hasText: "chore coat" }).click();
+  await page.getByTestId("inspo-read").click();
   await page.getByTestId("inspo-adjust").click();
   await page.getByRole("button", { name: "Left plus" }).click();
   await page.getByTestId("inspo-save-box").click();

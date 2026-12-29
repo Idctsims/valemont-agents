@@ -24,13 +24,13 @@ test("build a fit from a reference: worn items only, Rack first, rows editable, 
   // The lamp is not clothing: two rows, outer before bottom.
   const rows = page.getByTestId("build-row");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0).getByRole("heading")).toHaveText("chore coat");
-  await expect(rows.nth(1).getByRole("heading")).toHaveText("pleated trouser");
+  await expect(rows.nth(0).getByRole("heading")).toHaveText("Chore coat");
+  await expect(rows.nth(1).getByRole("heading")).toHaveText("Pleated trouser");
 
   for (const i of [0, 1]) {
     const row = rows.nth(i);
     if ((await row.getAttribute("data-piece")) === "") {
-      await expect(row.getByText("Nothing on your Rack for this")).toBeVisible();
+      await expect(row.getByText("Nothing like it in your closet")).toBeVisible();
     } else {
       // Leave it out, then put it back: each edit is saved and survives a reload.
       await row.getByTestId("build-exclude").click();

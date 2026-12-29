@@ -125,8 +125,110 @@
   .fit-shelf .hunt, .fit-pieces .hunt { width: 7.75rem; }
   .fit-shelf .hunt > span, .fit-pieces .hunt > span { height: 7.75rem; }
 
+  /* Inspo: the corkboard, and one look opened. */
+  body:has(.corkboard) { --vm-bg: var(--cork-frame); background: var(--cork-frame); }
+  body:has(.corkboard) .look-back a { color: var(--vm-on-sky); }
+  .corkboard { min-height: calc(100dvh - 11rem); margin: 0 -0.375rem; padding: 1.25rem 1.125rem 2rem; border-radius: 0.375rem; color: var(--cork-ink); background: radial-gradient(circle at 20% 30%, var(--cork-dark) 1.5px, transparent 2px) 0 0 / 13px 11px, radial-gradient(circle at 70% 60%, var(--cork-light) 1.5px, transparent 2px) 0 0 / 17px 15px, var(--cork); box-shadow: inset 0 3px 10px color-mix(in srgb, black 45%, transparent); }
+  .cork-head label { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; margin-top: 0.25rem; font-size: 0.9375rem; font-weight: 500; }
+  :is(.cork-head, .photo-drop) input[type="checkbox"], .look-check input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--cork-ink); }
+  .cork-head > :is(p, ul), .cork-note { margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.25rem; background: var(--vm-on-sky); color: var(--vm-on-tape); box-shadow: 0 6px 12px color-mix(in srgb, black 22%, transparent); }
+  .cork-head > p.text-danger { color: var(--pin); }
+  .cork-head[data-over="true"] { outline: 3px dashed var(--vm-tape); outline-offset: 0.5rem; }
+  .cork-note { max-width: 24rem; margin-top: 2rem; padding: 1.25rem; rotate: -1deg; font-size: 1.0625rem; line-height: 1.45; }
+  :is(.cork-head, .photo-drop) li { display: flex; justify-content: space-between; gap: 1rem; min-width: 0; padding: 0.25rem 0; font-size: 0.875rem; }
+  :is(.cork-head, .photo-drop) li span:last-child { flex: none; max-width: 65%; }
+  .cork-pins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 1rem; align-items: start; padding-top: 1.5rem; }
+  .polaroid { position: relative; display: block; padding: 0.4375rem 0.4375rem 0.625rem; rotate: var(--r); background: var(--vm-on-sky); color: var(--vm-on-tape); box-shadow: 0 8px 14px color-mix(in srgb, black 32%, transparent); transition: rotate 200ms, scale 200ms; }
+  a.polaroid:hover { rotate: 0deg; scale: 1.03; }
+  .polaroid::before { content: ""; position: absolute; z-index: 1; left: 50%; top: -0.4375rem; width: 1.0625rem; height: 1.0625rem; margin-left: -0.5rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--pin-shine), var(--pin) 60%); box-shadow: 2px 5px 4px color-mix(in srgb, black 32%, transparent); }
+  .polaroid > :is(img, .polaroid-wait) { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 30%; }
+  .polaroid-wait { padding: 1rem; background: color-mix(in srgb, black 9%, white); color: var(--vm-on-tape); text-align: center; }
+  li:nth-child(6n + 2) > .polaroid > img, li:nth-child(6n + 5) > .polaroid > img { aspect-ratio: 1; }
+  .polaroid b { display: flex; align-items: center; justify-content: space-between; min-height: 1.5rem; padding: 0.375rem 0.25rem 0; font-size: 0.875rem; line-height: 1.2; }
+  .polaroid em { color: var(--star); font-size: 1.25rem; font-style: normal; line-height: 1; }
+  .swatch { display: block; height: 3.25rem; margin: 1.125rem 0.875rem 0; rotate: 4deg; box-shadow: 0 5px 9px color-mix(in srgb, black 26%, transparent); }
+  .swatch-denim { background: repeating-linear-gradient(115deg, var(--denim-1) 0 2px, var(--denim-2) 2px 4px); outline: 2px dashed var(--stitch); outline-offset: -7px; }
+  .swatch-plaid { rotate: -3deg; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--plaid-2) 60%, transparent) 0 10px, transparent 10px 26px), repeating-linear-gradient(0deg, color-mix(in srgb, var(--plaid-2) 60%, transparent) 0 10px, transparent 10px 26px), var(--plaid-1); }
+
+  .looked { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .looked-photo { position: relative; aspect-ratio: var(--ar); width: min(100%, calc(70svh * var(--ar))); margin: 0 auto; overflow: hidden; border-radius: 1.25rem; background: var(--vm-surface-2); }
+  .looked-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .looked-photo > p { position: absolute; inset: auto 0 1.25rem; text-align: center; color: var(--vm-text-muted); }
+  .looked-box { position: absolute; border: 2.5px solid var(--vm-tape); border-radius: 0.625rem; pointer-events: none; }
+  .look-dot { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--vm-on-sky); color: var(--vm-on-tape); font-size: 0.9375rem; font-weight: 600; line-height: 1; }
+  .looked-photo .look-dot { position: absolute; translate: -50% -50%; box-shadow: 0 0 0 5px color-mix(in srgb, white 40%, transparent), 0 4px 12px color-mix(in srgb, black 40%, transparent); }
+  .look-dot[aria-pressed="true"] { background: var(--vm-tape); }
+  .looked h1 { font-family: var(--font-display); font-size: 2.5rem; line-height: 1.02; text-wrap: balance; }
+  .look-act-set { margin-top: 1rem; display: grid; gap: 0.75rem; }
+  .look-act-set :is(.look-go, .look-soft) { padding-inline: 1.0625rem; }
+  .looked-shop { margin-top: 0.5rem; color: var(--vm-text-muted); }
+  .looked-list { margin: 1.125rem -0.5rem 0; }
+  .looked-list > li { border-radius: 1rem; }
+  .looked-list > li[data-open="true"] { margin-bottom: 0.5rem; background: var(--vm-surface); }
+  .looked-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.5rem; border-radius: 1rem; color: var(--vm-text-muted); font-size: 0.9375rem; line-height: 1.35; text-align: left; }
+  .looked-row i { flex: none; width: 1.5rem; color: var(--vm-text); font-style: normal; font-weight: 600; text-align: center; }
+  .looked-row b { display: block; color: var(--vm-text); font-size: 1.0625rem; line-height: 1.25; }
+  .looked-crop { flex: none; width: 3.875rem; height: 3.875rem; border-radius: 0.75rem; }
+  .looked-open { display: grid; gap: 1rem; padding: 0.25rem 1rem 1rem; }
+  .looked-open .look-soft, .look-soft.on-card, .photo-drop .look-soft { background: var(--vm-surface-2); }
+  .look-soft[aria-pressed="true"] { background: var(--vm-text); color: var(--vm-surface); }
+  .look-act-set .look-soft[aria-pressed="true"] { background: var(--vm-surface); color: var(--vm-text); }
+  .looked-open .look-soft[aria-pressed="true"] { background: var(--vm-text); }
+  :is(.looked-like, .looked-saved a) { color: var(--vm-accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  .look-save, .look-find { display: grid; gap: 0.75rem; min-width: 0; }
+  .look-find h3 { font-size: 1rem; font-weight: 600; }
+  .look-pick { min-height: 3.125rem; padding: 0 0.875rem; border: 0; border-radius: 0.75rem; background: var(--vm-surface-2); color: var(--vm-text); font-size: 1rem; }
+  .look-check { display: flex; gap: 0.75rem; font-size: 0.9375rem; line-height: 1.4; }
+  .look-check input { accent-color: var(--vm-accent); }
+  .look-check small { display: block; color: var(--vm-text-muted); font-size: 0.875rem; }
+  .looked-more { color: var(--vm-text-muted); font-size: 0.9375rem; }
+  .looked-more summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+  .looked-more > :is(p, div) { margin: 0.75rem 0; }
+  .look-facts { display: grid; gap: 0.375rem; margin-bottom: 1rem; }
+  .look-facts div { display: flex; justify-content: space-between; gap: 1rem; }
+  .look-facts dt::first-letter, .look-facts dd::first-letter { text-transform: uppercase; }
+  .look-facts dd { color: var(--vm-text); text-align: right; }
+  .look-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .look-step { display: flex; align-items: center; justify-content: space-between; padding-left: 0.75rem; border-radius: 0.75rem; background: var(--vm-surface-2); color: var(--vm-text); }
+  .look-step button { width: 2.75rem; height: 2.75rem; font-size: 1.25rem; }
+  .found { display: flex; gap: 0.875rem; padding: 0.75rem 0; border-top: 1px solid var(--vm-border); }
+  .found > :is(img, .found-none) { flex: none; width: 5rem; height: 5rem; border-radius: 0.75rem; background: var(--hunt-tile); object-fit: contain; }
+  .found > div { display: grid; gap: 0.125rem; min-width: 0; }
+  .found a[target] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--vm-text); font-weight: 500; line-height: 1.3; }
+  .found-price { color: var(--vm-text-muted); font-size: 0.875rem; }
+  .found-price b { color: var(--vm-text); }
+  .found-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; color: var(--vm-accent-ink); font-size: 0.9375rem; font-weight: 600; }
+  .found-acts > :is(a, button) { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+  .photo-drop { padding: 1.125rem; border-radius: 1rem; background: var(--vm-surface); }
+  .photo-drop[data-over="true"] { outline: 3px dashed var(--vm-tape); }
+  .photo-drop h2 { font-family: var(--font-display); font-size: 1.625rem; line-height: 1.1; }
+
+  /* Building a look: theirs beside yours. */
+  .pair-row { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0.75rem; padding: 0.875rem; border-radius: 1rem; background: var(--vm-surface); }
+  .pair-row > .look-dot { background: var(--vm-surface-2); color: var(--vm-text); }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.625rem; }
+  .pair figcaption { margin-top: 0.375rem; color: var(--vm-text-muted); font-size: 0.875rem; }
+  .pair-art { aspect-ratio: 1; border-radius: 0.875rem; }
+  .pair-none { display: grid; place-items: center; padding: 0.75rem; border: 2px dashed var(--vm-border); color: var(--vm-text-muted); text-align: center; font-size: 0.9375rem; }
+  .pair-picks { margin-inline: -0.25rem; padding-inline: 0.25rem; }
+  .pair-picks > * { background: var(--vm-surface-2); }
+  .build-bar { position: fixed; z-index: 30; inset-inline: 0; display: flex; align-items: center; gap: 0.5rem; margin: 0 0.75rem; padding: 0.625rem; border-radius: 1rem; background: var(--vm-band); box-shadow: 0 10px 24px color-mix(in srgb, black 24%, transparent); }
+  .build-bar p { flex: 1; min-width: 0; padding-left: 0.5rem; font-size: 0.9375rem; line-height: 1.3; }
+  .build-bar p > * { display: block; }
+  .build-bar :is(.look-go, .look-soft) { padding-inline: 0.875rem; }
+  .pair-row h2 { font-family: var(--font-display); font-size: 1.625rem; line-height: 1.15; }
+
   @media (width >= 64rem) {
     .look-head h1 { font-size: 4rem; }
+    .corkboard { margin: 0; padding: 2rem 2.5rem 3rem; }
+    .cork-pins { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem 2.25rem; }
+    .polaroid { padding: 0.625rem 0.625rem 0.875rem; }
+    .polaroid b { font-size: 1rem; }
+    .looked { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2.25rem; align-items: start; }
+    .looked-photo { position: sticky; top: 1.5rem; width: min(100%, calc((100dvh - 3rem) * var(--ar))); }
+    .looked h1 { font-size: 3.25rem; }
+    .build-bar { position: sticky; margin: 1.5rem 0; }
     .closet > h1 { padding: 2.125rem 2.5rem 1rem; font-size: 4rem; }
     .closet-nav, .closet-shelf { padding-inline: 2.5rem; }
     .closet-shelf { gap: 2.75rem; }
