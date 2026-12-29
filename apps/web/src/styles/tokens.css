@@ -271,6 +271,19 @@
   --hue-4: #14405a;
   --hue-5: #5a1830;
   --hue-6: #3b3a34;
+  /* The Arsenal. */
+  --ars-deep: #431226;
+  --ars-glow: #8c3350;
+  --ars-foil: #5c1b33;
+  --ars-foil-2: #a6476a;
+  --ars-foil-3: #6a2140;
+  --ars-foil-4: #c5718c;
+  --ars-gilt: #ffe9b0;
+  --ars-edge: #fbf6ea;
+  --ars-board: #234a3c;
+  --ars-pitch: #a34a24;
+  --ars-deal: #27406f;
+  --ars-homies: #7a2743;
   /* Capital. */
   --cap-cream: #f5f0e1;
   --cap-mute: #b4c4b9;
@@ -338,6 +351,33 @@
 .place-bank { --p-sky: #b8d0b4; --p-on: #17462f; --p-ground: #2f4a3a; --p-sun: #f1dfa6; }
 .place-web { --p-sky: #d3c4ec; --p-on: #35265c; --p-ground: #35265c; --p-sun: #f4b9a0; }
 .place-off { --p-sky: #4a5170; --p-on: #ffffff; --p-ground: #252b45; --p-sun: #5d6484; }
+
+/* The Arsenal is claret whatever the theme; its sheets are cream paper. */
+.ars {
+  color-scheme: dark;
+  --vm-bg: #431226;
+  --vm-surface: #5c1b33;
+  --vm-surface-2: #5c1b33;
+  --vm-surface-3: #6a2140;
+  --vm-border: #8a4560;
+  --vm-text: #ffffff;
+  --vm-text-muted: #e6c9d3;
+  --vm-accent: #ffe9b0;
+  --vm-danger: #ffc2ae;
+}
+.ars-paper {
+  color-scheme: light;
+  --vm-bg: #fbf6ea;
+  --vm-surface: #fbf6ea;
+  --vm-surface-2: #efe7d5;
+  --vm-surface-3: #e6dcc6;
+  --vm-border: #d9cdb4;
+  --vm-text: #191a17;
+  --vm-text-muted: #625a4c;
+  --vm-accent: #7a2743;
+  --vm-on-accent: #ffffff;
+  --vm-danger: #a3341a;
+}
 
 /* His office: dark wood whatever the theme, and paper lying on it. */
 .office {

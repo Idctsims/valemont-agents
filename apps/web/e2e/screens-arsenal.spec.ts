@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { openPack } from "./support/arsenal";
 import {
   addTestArsenalDrop, addTestArsenalRef, addTestArsenalWord, hasOwner, runPrefix, setTheme, signIn, useE2eMarker,
 } from "./support/owner";
@@ -46,7 +47,8 @@ test("arsenal screens", async ({ page }, testInfo) => {
   for (const theme of THEMES) {
     await setTheme(page, theme);
     await page.goto("/arsenal");
-    await expect(page.getByTestId("power-word").or(page.getByTestId("arsenal-empty"))).toBeVisible();
+    await expect(page.getByTestId("pack-rip").or(page.getByTestId("arsenal-cards")).or(page.getByTestId("arsenal-empty"))).toBeVisible();
+    if (await page.getByTestId("arsenal-empty").count() === 0) await openPack(page);
     await openFolds(page);
     await snap(page, "arsenal-real", phone, theme);
   }
@@ -66,6 +68,7 @@ test("arsenal screens", async ({ page }, testInfo) => {
   for (const theme of THEMES) {
     await setTheme(page, theme);
     await page.goto("/arsenal");
+    await openPack(page);
     await expect(page.getByTestId("arsenal-card")).toHaveCount(3);
     await openFolds(page);
     await snap(page, "arsenal-test-drop", phone, theme);

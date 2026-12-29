@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 
 import { headers } from "next/headers";
 
-import { ArsenalNav } from "@/components/arsenal/arsenal-nav";
+import { ArsenalRoom } from "@/components/arsenal/arsenal-nav";
 import { SavedList } from "@/components/arsenal/saved-list";
-import { PageHeader } from "@/components/ui/page-header";
 import { mySaved } from "@/lib/arsenal/saved";
 import { requireOwner } from "@/lib/auth";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
@@ -22,12 +21,8 @@ export default async function MyArsenalPage() {
   const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
   const items = await mySaved(supabase, { withTests });
   return (
-    <>
-      <PageHeader label="Culture · The Arsenal" title="My Arsenal"
-                  summary="Every reference and Power Word you saved, ready for the room and for Monday's quiz.">
-        <ArsenalNav current="saved" />
-      </PageHeader>
+    <ArsenalRoom current="saved" title="Your binder">
       <SavedList items={items} />
-    </>
+    </ArsenalRoom>
   );
 }
