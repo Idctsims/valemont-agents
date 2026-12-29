@@ -1,28 +1,31 @@
 "use client";
 
-import { ArrowUpRight, Television } from "@phosphor-icons/react";
+import { X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { pollLive, pollSummary } from "@/app/(app)/gameday/actions";
 import { TeamLogo } from "@/components/betting/matchup";
-import { LiveMark, Networks } from "@/components/gameday/game-row";
+import { Networks } from "@/components/gameday/game-row";
+import { Disc, Halves, Score } from "@/components/gameday/poster";
+import { useStars } from "@/components/gameday/use-stars";
+import { useWags } from "@/components/wags/wags-provider";
 import type { Team } from "@/lib/betting/teams";
+import { serviceFor } from "@/lib/gameday/services";
+import { faceUrl, type Star } from "@/lib/gameday/stars";
+import { posterColors } from "@/lib/gameday/teams";
 import {
-  POLL_SECONDS, applyPatches, dateLabel, isLive, kalshiUrl, liveClock, startLabel, statusLabel, type SlateRow,
+  POLL_SECONDS, applyPatches, clockWords, dateLabel, isLive, kalshiUrl, liveClock, startLabel, statusLabel, tvItems, type SlateRow,
 } from "@/lib/gameday/slate";
 import type { GameSummary, Play, Side, StatGroup } from "@/lib/gameday/summary";
 
-// One team game, laid out like Google's game result (owner, Nov 21, with
-// five Google screenshots: "keep the Kalshi shortcut but match everything
-// else to how Google does it"): the day's other games in a strip, the league
-// and week, the two teams with big plain scores and the clock between them,
-// football's down and distance on a field, the last play, pill tabs
-// (Overview, Player stats, Team stats, Play-by-play), and on Overview the
-// TV and Kalshi buttons, the score by period, the leaders, the scoring
-// summary and the venue. ESPN's summary is read on open and every
-// SUMMARY_SECONDS while the game is on (espn.ts); with none (a test row,
-// ESPN down) the header falls back to the database's score and poll.
+// One team game (the approved mock, owner, Dec 29): the two teams' colours
+// with a star on each and the score or the start between them, then cards:
+// where to watch with Ask Wags and Kalshi, football's field and last play
+// while it is on, and pill tabs (Overview, Player stats, Team stats, Every
+// play). ESPN's summary is read on open and every SUMMARY_SECONDS while the
+// game is on (espn.ts); with none (a test row, ESPN down) the header falls
+// back to the database's score and poll.
 
 const SUMMARY_SECONDS = 30;
 
@@ -53,75 +56,76 @@ function relDay(day: string, today: string): string {
   return dateLabel(day);
 }
 
-function recordText(r: string | undefined): string | null {
-  return r ? `(${r.replace(/-/g, " - ")})` : null;
-}
-
-function num(v: number | string | undefined): number | null {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
-}
-
-/** A score that pops when it changes (the card's animation), in big light digits. */
-function BigScore({ value, testId, muted }: { value: number | string | undefined; testId: string; muted: boolean }) {
-  const [prev, setPrev] = useState(value);
-  const [bumps, setBumps] = useState(0);
-  if (value !== prev) {
-    setPrev(value);
-    setBumps((n) => n + 1);
-  }
-  return (
-    <span key={bumps} data-testid={testId}
-          className={`font-sans text-4xl font-light leading-none tabular-nums tracking-tight ${
-            muted ? "text-text-muted" : "text-text"} ${bumps > 0 ? "animate-score-pop rounded-tile" : ""}`}>
-      {value ?? ""}
-    </span>
-  );
-}
-
-/** One side's name, rank and record under its logo and score (Google: "13 Oregon", "(8 - 3)"). */
-function TeamName({ name, rank, record, side, possession }: {
-  name: string; rank?: number; record?: string; side: Side; possession?: boolean;
-}) {
-  const right = side === "home";
-  return (
-    <div className={`flex min-w-0 flex-col gap-0.5 ${right ? "items-end text-right" : "items-start"}`}>
-      <span data-testid="team-name" className="flex max-w-full items-center gap-1.5 text-lg leading-tight text-text">
-        {possession && right && <Football />}
-        <span className="text-balance">
-          {rank != null && <span className="mr-1 text-text-muted">{rank}</span>}
-          {name}
-        </span>
-        {possession && !right && <Football />}
-      </span>
-      {recordText(record) && <span className="text-sm tabular-nums text-text-muted">{recordText(record)}</span>}
-    </div>
-  );
-}
-
 function Football() {
-  return <span aria-label="Has the ball" role="img" className="inline-block h-2.5 w-4 shrink-0 rounded-pill bg-wood" />;
+  return <span aria-label="Has the ball" role="img" className="gm-ball" />;
 }
 
-function Middle({ row, today }: { row: SlateRow; today: string }) {
-  if (isLive(row)) {
-    const c = liveClock(row);
-    return (
-      <div data-testid="game-clock" className="flex flex-col items-center gap-1 text-center">
-        <span className="whitespace-nowrap font-sans text-lg tabular-nums text-hit">
-          <span data-testid="game-period">{c.period}</span>
-          {c.clock && <> - <span data-testid="game-time-left">{c.clock}</span></>}
-        </span>
-        <span aria-hidden className="h-0.5 w-10 animate-pulse rounded-pill bg-hit" />
-      </div>
-    );
-  }
+/** Between the two teams: the score and the clock in play, the start before, Final after. */
+function Middle({ row, today, scored }: { row: SlateRow; today: string; scored: boolean }) {
+  const live = isLive(row);
   const status = statusLabel(row);
   return (
-    <div className="flex flex-col items-center text-center text-base leading-snug text-text">
-      <span data-testid="event-when">{status ?? relDay(row.day, today)}</span>
-      <span className="text-text-muted">{status ? relDay(row.day, today) : startLabel(row)}</span>
+    <div className="gm-mid">
+      <strong>
+        {scored ? (
+          <>
+            <Score value={row.score?.away} testId="event-score-away" /> <i>to</i> <Score value={row.score?.home} testId="event-score-home" />
+          </>
+        ) : status ?? (row.tbd ? "TBD" : startLabel(row).replace(/ [AP]M$/, ""))}
+      </strong>
+      {live ? (
+        <small data-testid="game-clock"><i aria-hidden className="gm-dot" />{clockWords(row)}</small>
+      ) : (
+        <small data-testid="event-when">
+          {scored ? `${status}, ` : status || row.tbd ? "" : `${startLabel(row).slice(-2)}, `}
+          {scored || (!status && !row.tbd) ? relDay(row.day, today).replace(/^(Today|Tomorrow|Yesterday)$/, (d) => d.toLowerCase()) : relDay(row.day, today)}
+        </small>
+      )}
     </div>
+  );
+}
+
+/** Two star cards: who to watch before the game, who is doing the most in it. */
+function Stars({ pair, live, done }: { pair: [Star | null, Star | null]; live: boolean; done: boolean }) {
+  if (!pair[0] || !pair[1]) return null;
+  return (
+    <section data-testid="game-stars" className="gm-card">
+      <h2>{live ? "Doing the most" : done ? "Who showed up" : "Who to watch"}</h2>
+      <div className="gm-stars">
+        {pair.map((p, i) => (
+          <div key={i}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <span data-side={i ? "h" : "a"}><img src={faceUrl(p!.p)} alt="" /></span>
+            <b>{p!.n}</b>
+            <small>{p!.l}</small>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const BARS = [
+  "Total Yards", "Passing", "Rushing", "Turnovers", "Rebounds", "Assists", "Points in Paint", "Fast Break Points",
+  "Shots", "Hits", "Blocked Shots", "Power Play Goals", "SHOTS", "ON GOAL", "Possession", "Corner Kicks",
+];
+
+/** The few numbers worth a bar, each split by the two teams' shares. */
+function Bars({ s, over }: { s: GameSummary; over: boolean }) {
+  const rows = BARS.flatMap((l) => s.teamStats.filter((t) => t.label === l))
+    .map((t) => ({ ...t, a: Number(t.away.replace(/%$/, "")), h: Number(t.home.replace(/%$/, "")) }))
+    .filter((t) => Number.isFinite(t.a) && Number.isFinite(t.h) && t.a + t.h > 0).slice(0, 4);
+  if (!rows.length) return null;
+  return (
+    <section data-testid="game-bars" className="gm-card">
+      <h2>{over ? "How it went" : "So far"}</h2>
+      {rows.map((t) => (
+        <div key={t.label} className="gm-bar">
+          <b>{t.away}</b><span>{t.label.charAt(0) + t.label.slice(1).toLowerCase()}</span><b>{t.home}</b>
+          <i aria-hidden style={{ "--v": `${Math.round((t.a / (t.a + t.h)) * 100)}%` } as React.CSSProperties} />
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -131,7 +135,7 @@ function Field({ s, away, home, abbrs }: {
 }) {
   const pos = (x: number) => `${10 + x * 0.8}%`;
   return (
-    <div data-testid="game-field" className="mt-5">
+    <div data-testid="game-field">
       <p data-testid="game-down" className="text-center text-sm text-text">{s.text}</p>
       <div className="relative mt-3 h-6" role="img" aria-label={`Ball on ${s.text.split(" at ")[1] ?? "the field"}`}>
         <div className="absolute inset-0 flex overflow-hidden rounded-tile bg-band">
@@ -159,48 +163,36 @@ function Field({ s, away, home, abbrs }: {
 
 function LastPlay({ play, team }: { play: Play; team?: Team }) {
   return (
-    <div data-testid="last-play" className="mt-4 flex gap-3 rounded-inner bg-band p-3">
+    <div data-testid="last-play" className="gm-last">
       {team?.logo && <span className="mt-0.5"><TeamLogo team={team} size="sm" /></span>}
       <p className="text-sm text-text">
-        {play.clock && <span className="tabular-nums text-text-muted">{play.clock} · </span>}
+        {play.clock && <span className="tabular-nums text-text-muted">{play.clock} </span>}
         {play.text}
       </p>
     </div>
   );
 }
 
-function Pill({ on, children, onClick, testId }: { on: boolean; children: React.ReactNode; onClick: () => void; testId: string }) {
-  return (
-    <button type="button" role="tab" aria-selected={on} data-testid={testId} onClick={onClick}
-            className={`tap shrink-0 whitespace-nowrap rounded-pill border px-4 text-base transition-colors ${
-              on ? "border-text bg-band text-text" : "border-transparent bg-band text-text-muted hover:text-text"}`}>
-      {children}
-    </button>
-  );
-}
-
 function KalshiButton({ k }: { k: KalshiInfo }) {
   if (k.state === "linked" && k.ticker && k.series) {
     return (
-      <a data-testid="kalshi-link" href={kalshiUrl(k.series, k.ticker)} target="_blank" rel="noopener noreferrer"
-         title={k.ticker}
-         className="tap flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-border px-3 text-base text-accent-ink hover:border-accent-ink">
-        Open on Kalshi <ArrowUpRight aria-hidden size={16} />
+      <a data-testid="kalshi-link" href={kalshiUrl(k.series, k.ticker)} target="_blank" rel="noopener noreferrer" title={k.ticker}>
+        See it on Kalshi
       </a>
     );
   }
   const label = k.state === "not_listed" ? "Not listed yet" : k.state === "not_linked" || k.state === "out_of_scope" ? "Not linked" : "Not checked yet";
   return (
-    <div className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-pill border border-border px-4 text-center text-sm text-text-muted">
-      <span aria-hidden>Kalshi ·</span>
+    <span className="gm-off">
+      <span aria-hidden>Kalshi: </span>
       <span data-testid="kalshi-state" data-state={k.state ?? "unchecked"}>{label}</span>
       {k.reason && <span data-testid="kalshi-reason" className="sr-only">{k.reason}</span>}
-    </div>
+    </span>
   );
 }
 
 function Heading({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-xl text-text">{children}</h2>;
+  return <h2>{children}</h2>;
 }
 
 function LineScore({ s }: { s: GameSummary }) {
@@ -231,9 +223,9 @@ function Leaders({ s, teams }: { s: GameSummary; teams: Record<Side, Team> }) {
   const cats = [...new Set(s.leaders.map((l) => l.category))];
   if (!cats.length) return null;
   return (
-    <section data-testid="game-leaders" className="mt-8">
-      <Heading>Game leaders</Heading>
-      <ul className="mt-3 divide-y divide-border">
+    <section data-testid="game-leaders" className="gm-card">
+      <Heading>Leaders</Heading>
+      <ul className="divide-y divide-border">
         {cats.map((c) => (
           <li key={c} className="py-3">
             <p className="text-sm text-text-muted">{c}</p>
@@ -262,7 +254,7 @@ function Leaders({ s, teams }: { s: GameSummary; teams: Record<Side, Team> }) {
 
 function PlayList({ plays, s, teams, testId }: { plays: Play[]; s: GameSummary; teams: Record<Side, Team>; testId: string }) {
   return (
-    <ul data-testid={testId} className="mt-3">
+    <ul data-testid={testId}>
       {plays.map((p, i) => {
         // A period's heading over its first play (the list is in order: newest first, or game order).
         const head = p.period && p.period !== plays[i - 1]?.period ? p.period : null;
@@ -277,9 +269,9 @@ function PlayList({ plays, s, teams, testId }: { plays: Play[]; s: GameSummary; 
             <div className="flex gap-3 border-b border-border py-2.5">
               <span className="w-5.5 shrink-0">{p.side && teams[p.side].logo && <TeamLogo team={teams[p.side]} size="sm" />}</span>
               <div className="min-w-0 flex-1">
-                {p.type && p.scoring && <p className="text-sm text-text">{p.type}{p.clock ? ` · ${p.clock}` : ""}</p>}
+                {p.type && p.scoring && <p className="text-sm text-text">{p.type}{p.clock ? `, ${p.clock}` : ""}</p>}
                 <p className={`text-sm ${p.scoring ? "text-text-muted" : "text-text"}`}>
-                  {!p.scoring && p.clock && <span className="tabular-nums text-text-muted">{p.clock} · </span>}
+                  {!p.scoring && p.clock && <span className="tabular-nums text-text-muted">{p.clock} </span>}
                   {p.text}
                 </p>
               </div>
@@ -300,7 +292,7 @@ function PlayerStats({ s, teams }: { s: GameSummary; teams: Record<Side, Team> }
   const [side, setSide] = useState<Side>("away");
   const groups: StatGroup[] = s.players[side];
   return (
-    <div data-testid="player-stats">
+    <div data-testid="player-stats" className="gm-card gm-full">
       <div role="tablist" className="grid grid-cols-2 border-b border-border">
         {(["away", "home"] as const).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={side === t} onClick={() => setSide(t)}
@@ -317,14 +309,14 @@ function PlayerStats({ s, teams }: { s: GameSummary; teams: Record<Side, Team> }
             <table className="w-full text-sm">
               <thead className="text-text-muted">
                 <tr className="border-b border-border">
-                  <th scope="col" className="sticky left-0 bg-bg py-2 pr-3 text-left font-normal">Player</th>
+                  <th scope="col" className="sticky left-0 bg-surface py-2 pr-3 text-left font-normal">Player</th>
                   {g.labels.map((l) => <th key={l} scope="col" className="px-1.5 py-2 text-right font-normal">{l}</th>)}
                 </tr>
               </thead>
               <tbody className="text-text">
                 {g.rows.map((r, i) => (
                   <tr key={i} className="border-b border-border">
-                    <th scope="row" className="sticky left-0 whitespace-nowrap bg-bg py-2.5 pr-2 text-left text-base font-normal">
+                    <th scope="row" className="sticky left-0 whitespace-nowrap bg-surface py-2.5 pr-2 text-left text-base font-normal">
                       {r.jersey && <span className="mr-2 inline-block w-5 text-right tabular-nums text-text-muted">{r.jersey}</span>}
                       {r.name}
                     </th>
@@ -342,7 +334,7 @@ function PlayerStats({ s, teams }: { s: GameSummary; teams: Record<Side, Team> }
 
 function TeamStats({ s, teams }: { s: GameSummary; teams: Record<Side, Team> }) {
   return (
-    <div data-testid="team-stats">
+    <div data-testid="team-stats" className="gm-card gm-full">
       <div className="flex items-center justify-between border-b border-border pb-3">
         {teams.away.logo ? <TeamLogo team={teams.away} size="sm" /> : <span>{s.away.abbr}</span>}
         <span className="text-sm text-text-muted">Team stats</span>
@@ -362,7 +354,7 @@ function TeamStats({ s, teams }: { s: GameSummary; teams: Record<Side, Team> }) 
 }
 
 export function GameView({
-  initial, initialSummary, teams, names, ranks, leagueLabel, today, kalshi, venue, neutral, tv, strip, children,
+  initial, initialSummary, teams, names, ranks, leagueLabel, eid, today, kalshi, venue, neutral, tv, strip, children,
 }: {
   initial: SlateRow;
   initialSummary: GameSummary | null;
@@ -370,6 +362,7 @@ export function GameView({
   names: Record<Side, string>;
   ranks: Partial<Record<Side, number>>;
   leagueLabel: string;
+  eid?: string;
   today: string;
   kalshi: KalshiInfo;
   venue: string | null;
@@ -420,134 +413,141 @@ export function GameView({
   }, [hot, poll, initialSummary]);
 
   const scored = !!shown.score && (live || shown.status === "final" || shown.status === "suspended");
-  const [sa, sh] = [num(shown.score?.away), num(shown.score?.home)];
-  const decided = shown.status === "final" && sa !== null && sh !== null && sa !== sh;
+  const over = shown.status === "final";
   const s = summary;
+  const wags = useWags();
+  const starRow = useMemo(() => [{ ...initial, eid }], [initial, eid]);
+  const stars = useStars(starRow);
+  const pair = eid ? stars[eid] : undefined;
+  const services = tvItems(tv, serviceFor).filter((t) => t.service);
   const tabs: [Tab, string][] = [
     ["overview", "Overview"],
     ...(s && (s.players.away.length || s.players.home.length) ? [["players", "Player stats"] as [Tab, string]] : []),
     ...(s && s.teamStats.length ? [["team", "Team stats"] as [Tab, string]] : []),
-    ...(s && s.plays.length ? [["plays", "Play-by-play"] as [Tab, string]] : []),
+    ...(s && s.plays.length ? [["plays", "Every play"] as [Tab, string]] : []),
   ];
   const lastTeam = s?.lastPlay?.side ? teams[s.lastPlay.side] : undefined;
+  const where = s?.venue ?? venue;
+  const line = (side: Side) => {
+    const rank = ranks[side] ?? s?.[side].rank;
+    return [rank != null ? `No. ${rank}` : null, s?.[side].record].filter(Boolean).join(", ");
+  };
+  const fact = (label: string, value: React.ReactNode, testId?: string) => value ? (
+    <div><dt>{label}</dt><dd data-testid={testId}>{value}</dd></div>
+  ) : null;
 
   return (
-    <div data-testid="game-view">
-      {strip.length > 1 && (
-        <nav aria-label="Other games" data-testid="game-strip" className="scroll-row -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {strip.map((g) => {
-            const on = g.id === shown.id;
-            const r = g.id === shown.id ? shown : g.row;
-            const gl = isLive(r);
-            const sc = !!r.score && (gl || r.status === "final");
-            const c = gl ? liveClock(r) : null;
-            return (
-              <Link key={g.id} href={`/gameday/${g.id}`} aria-current={on ? "page" : undefined}
-                    className={`flex h-12 shrink-0 items-center gap-2 rounded-tile border px-2.5 ${
-                      on ? "border-text bg-band" : "border-border hover:border-text-muted"}`}>
-                {g.away.logo ? <TeamLogo team={g.away} size="sm" /> : <span className="text-sm">{g.row.away}</span>}
-                {sc && <span className="text-base tabular-nums text-text">{r.score?.away}</span>}
-                <span className={`whitespace-nowrap text-xs tabular-nums ${gl ? "text-hit" : "text-text-muted"}`}>
-                  {c ? `${c.period}${c.clock ? ` - ${c.clock}` : ""}` : statusLabel(r) ?? startLabel(r)}
-                </span>
-                {sc && <span className="text-base tabular-nums text-text">{r.score?.home}</span>}
-                {g.home.logo ? <TeamLogo team={g.home} size="sm" /> : <span className="text-sm">{g.row.home}</span>}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <Link href="/gameday" className="tap inline-flex items-center text-lg text-text hover:text-accent-ink">
-            {leagueLabel} <span aria-hidden className="ml-1 text-text-muted">›</span>
-          </Link>
-          {s?.note && <p className="text-sm text-text-muted">{s.note}</p>}
+    <div data-testid="game-view" style={posterColors(initial.tm?.[0], initial.tm?.[1])}>
+      <header data-testid="event-score" data-status={shown.status} data-polling={hot ? "true" : "false"} data-polls={polls} className="gm-hero">
+        <Halves row={shown} stars={pair} />
+        <Link href="/gameday" aria-label="Back to Game Day" className="gm-close"><X size={20} weight="bold" aria-hidden /></Link>
+        {shown.test && <span className="gm-test">test</span>}
+        <div className="gm-match">
+          {(["away", "home"] as const).map((side) => (
+            <div key={side} style={{ order: side === "away" ? 0 : 2 }}>
+              <Disc logo={teams[side].logo} name={names[side]} />
+              <b data-testid="team-name">{names[side]}{live && s?.situation?.offense === side && <Football />}</b>
+              {line(side) && <small>{line(side)}</small>}
+            </div>
+          ))}
+          <Middle row={shown} today={today} scored={scored} />
+          {!scored && <span data-testid="event-score-away" hidden />}
+          {!scored && <span data-testid="event-score-home" hidden />}
         </div>
-        <span className="flex items-center gap-2 pt-2">
-          {live && <LiveMark />}
-          {shown.test && <span className="label-mono rounded-pill border border-border px-1.5 text-text-muted">test</span>}
-        </span>
-      </div>
+      </header>
 
-      <div data-testid="event-score" data-status={shown.status} data-polling={hot ? "true" : "false"} data-polls={polls}
-           className="mt-4">
-        <div className="grid grid-matchup items-center gap-3">
-          <div className="flex items-center justify-between gap-2">
-            {teams.away.logo ? <TeamLogo team={teams.away} size="md" /> : <span className="block size-14" />}
-            {scored && <BigScore value={shown.score?.away} testId="event-score-away" muted={decided && sa! < sh!} />}
+      <div className="gm-body">
+        <div className="gm-card gm-cta">
+          <div data-testid="detail-watch">
+            <small>{over ? "It was on" : "Watch it on"}</small>
+            <b><Networks tv={tv} testId="detail-tv" /></b>
+            {services.length > 0 && !over && (
+              <span className="gm-have">
+                {services[0].service === services[0].name ? "You have this one" : `You can stream it on ${services[0].service}`}
+              </span>
+            )}
           </div>
-          <div className="min-w-22"><Middle row={shown} today={today} /></div>
-          <div className="flex items-center justify-between gap-2">
-            {scored && <BigScore value={shown.score?.home} testId="event-score-home" muted={decided && sh! < sa!} />}
-            <span className="ml-auto">{teams.home.logo ? <TeamLogo team={teams.home} size="md" /> : <span className="block size-14" />}</span>
-          </div>
+          <button type="button" data-testid="game-ask-wags" onClick={() => wags.open({ label: `Game Day · ${names.away} at ${names.home}`.slice(0, 120) })}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/pages/wags.svg" alt="" /> Ask Wags
+          </button>
+          <div data-testid="detail-kalshi"><KalshiButton k={kalshi} /></div>
+          {kalshi.reason && kalshi.state !== "linked" && <p className="gm-note" aria-hidden>{kalshi.reason}</p>}
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-4">
-          <TeamName name={names.away} rank={ranks.away ?? s?.away.rank} record={s?.away.record} side="away"
-                    possession={live && s?.situation?.offense === "away"} />
-          <TeamName name={names.home} rank={ranks.home ?? s?.home.rank} record={s?.home.record} side="home"
-                    possession={live && s?.situation?.offense === "home"} />
-        </div>
-        {!scored && <span data-testid="event-score-away" hidden />}
-        {!scored && <span data-testid="event-score-home" hidden />}
 
-        {live && s?.situation && <Field s={s.situation} away={teams.away} home={teams.home} abbrs={[s.away.abbr, s.home.abbr]} />}
-        {live && s?.lastPlay && (
-          <>
-            <LastPlay play={s.lastPlay} team={lastTeam} />
-            {s.situation?.drive && <p className="mt-1.5 px-3 text-sm text-text-muted">Current drive: {s.situation.drive}</p>}
-          </>
+        {live && s && (s.situation || s.lastPlay) && (
+          <section className="gm-card gm-full">
+            <h2>Right now</h2>
+            {s.situation && <Field s={s.situation} away={teams.away} home={teams.home} abbrs={[s.away.abbr, s.home.abbr]} />}
+            {s.lastPlay && <LastPlay play={s.lastPlay} team={lastTeam} />}
+            {s.situation?.drive && <p className="gm-note">Current drive: {s.situation.drive}</p>}
+          </section>
         )}
-      </div>
 
-      <div role="tablist" aria-label="Game" className="scroll-row -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-        {tabs.map(([t, label]) => <Pill key={t} on={tab === t} onClick={() => setTab(t)} testId={`game-tab-${t}`}>{label}</Pill>)}
-      </div>
+        {tabs.length > 1 && (
+          <div role="tablist" aria-label="Game" className="gm-days gm-full scroll-row">
+            {tabs.map(([t, label]) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t} data-testid={`game-tab-${t}`} onClick={() => setTab(t)}>{label}</button>
+            ))}
+          </div>
+        )}
 
-      <div className="mt-5">
         {tab === "overview" && (
           <>
-            <div className="flex gap-3">
-              <div data-testid="detail-watch"
-                   className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-pill border border-border px-3 text-base text-text">
-                <Television aria-hidden size={18} className="shrink-0 text-text-muted" />
-                <Networks tv={tv} testId="detail-tv" />
-              </div>
-              <div data-testid="detail-kalshi" className="flex flex-1"><KalshiButton k={kalshi} /></div>
-            </div>
-            {kalshi.reason && kalshi.state !== "linked" && (
-              <p className="mt-2 text-center text-sm text-text-muted" aria-hidden>{kalshi.reason}</p>
-            )}
-
             {s && (shown.status !== "scheduled" || s.away.lines.length > 0) && (
-              <div className="mt-6"><LineScore s={s} /></div>
+              <section className="gm-card"><h2>The score</h2><LineScore s={s} /></section>
             )}
-
-            {s && <Leaders s={s} teams={teams} />}
-
+            {s && <Bars s={s} over={over} />}
             {s && s.scoring.length > 0 && (
-              <section className="mt-8">
-                <Heading>Scoring summary</Heading>
+              <section className="gm-card">
+                <h2>How they scored</h2>
                 <PlayList plays={s.scoring} s={s} teams={teams} testId="scoring-summary" />
               </section>
             )}
-
-            <section data-testid="detail-venue" className="mt-8 border-t border-border pt-4 text-base">
-              <p className="text-text">Venue: <span className="text-text-muted">{s?.venue ?? venue ?? "Not listed"}</span></p>
-              {neutral && <p data-testid="detail-neutral" className="mt-1 text-sm text-text-muted">Neutral site</p>}
-              {s?.attendance && <p className="mt-1 text-text">Attendance: <span className="tabular-nums text-text-muted">{s.attendance.toLocaleString("en-US")}</span></p>}
-              {s?.weather && <p className="mt-1 text-text">Weather: <span className="text-text-muted">{s.weather}</span></p>}
-              <p className="mt-1 text-text">Timezone: <span className="text-text-muted">All times are in Central Time</span></p>
+            {pair && <Stars pair={pair} live={live} done={over} />}
+            {s && <Leaders s={s} teams={teams} />}
+            <section data-testid="detail-venue" className="gm-card">
+              <h2>The game</h2>
+              <dl>
+                {s?.note ? fact("What it is", s.note) : fact("League", leagueLabel)}
+                {s?.favorite && fact("Favorite", `${names[s.favorite.side]} by ${s.favorite.by}`)}
+                {fact("Where", where ?? "Not listed")}
+                {neutral && fact("Field", "Neutral site", "detail-neutral")}
+                {fact("Crowd", s?.attendance?.toLocaleString("en-US"))}
+                {fact("Weather", s?.weather)}
+                {fact("Times", "Central")}
+              </dl>
             </section>
-
             {children}
           </>
         )}
         {tab === "players" && s && <PlayerStats s={s} teams={teams} />}
         {tab === "team" && s && <TeamStats s={s} teams={teams} />}
-        {tab === "plays" && s && <PlayList plays={s.plays} s={s} teams={teams} testId="play-by-play" />}
+        {tab === "plays" && s && <div className="gm-card gm-full"><PlayList plays={s.plays} s={s} teams={teams} testId="play-by-play" /></div>}
+
+        {strip.length > 1 && (
+          <section className="gm-full gm-more">
+            <h2>More {leagueLabel} that day</h2>
+            <nav aria-label="Other games" data-testid="game-strip" className="scroll-row">
+              {strip.map((g) => {
+                const on = g.id === shown.id;
+                const r = on ? shown : g.row;
+                const gl = isLive(r);
+                const sc = !!r.score && (gl || r.status === "final");
+                const c = gl ? liveClock(r) : null;
+                return (
+                  <Link key={g.id} href={`/gameday/${g.id}`} aria-current={on ? "page" : undefined}>
+                    {g.away.logo ? <TeamLogo team={g.away} size="sm" /> : <span className="text-sm">{g.row.away}</span>}
+                    {sc && <b>{r.score?.away}</b>}
+                    <span data-live={gl || undefined}>{c ? `${c.period}${c.clock ? ` ${c.clock}` : ""}` : statusLabel(r) ?? startLabel(r)}</span>
+                    {sc && <b>{r.score?.home}</b>}
+                    {g.home.logo ? <TeamLogo team={g.home} size="sm" /> : <span className="text-sm">{g.row.home}</span>}
+                  </Link>
+                );
+              })}
+            </nav>
+          </section>
+        )}
       </div>
     </div>
   );

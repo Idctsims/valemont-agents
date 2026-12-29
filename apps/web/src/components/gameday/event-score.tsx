@@ -3,16 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { pollLive } from "@/app/(app)/gameday/actions";
-import { StatusChip } from "@/components/ui/badges";
 import {
-  POLL_SECONDS, applyPatches, followedLine, isLive, kindOf, leaderLine, pollIds, rankPrefix, startLabel, statusLabel,
+  POLL_SECONDS, applyPatches, followedLine, isLive, kindOf, leaderLine, pollIds, startLabel, statusLabel,
   type SlateRow,
 } from "@/lib/gameday/slate";
 
 // The detail page's score and clock header, polled like the slate: every
 // POLL_SECONDS while the tab is visible and this game is in play or due.
 
-export function EventScore({ initial, when }: { initial: SlateRow; when: string }) {
+export function EventScore({ initial, when, league }: { initial: SlateRow; when: string; league: string }) {
   const [row, setRow] = useState(initial);
   const [polls, setPolls] = useState(0);
   const rowRef = useRef(row);
@@ -50,55 +49,27 @@ export function EventScore({ initial, when }: { initial: SlateRow; when: string 
   const scored = !!row.score && (live || row.status === "final" || row.status === "suspended");
 
   return (
-    <div data-testid="event-score" data-status={row.status} data-polling={hot ? "true" : "false"} data-polls={polls}>
-      <div className="flex min-h-7 flex-wrap items-center gap-3">
-        {live ? (
-          <StatusChip status="live" label={status ?? "Live"} />
-        ) : (
-          <p data-testid="event-when" className="label-mono text-text-muted">
-            {status ?? `${when} · ${startLabel(row)}`}
-          </p>
-        )}
-        {live && row.clock && <span className="label-mono text-text-muted">{row.clock}</span>}
-      </div>
-
-      {kind === "game" && row.home && row.away ? (
-        <div className="mt-4 grid grid-score items-baseline gap-x-6 gap-y-2">
-          <span className="font-display text-2xl text-text">
-            {rankPrefix(row.ar) && <span className="font-mono text-base text-text-muted">{rankPrefix(row.ar)}</span>}
-            {row.away}
-          </span>
-          <span data-testid="event-score-away" className="font-mono text-2xl tabular-nums text-text">
-            {scored ? row.score?.away : ""}
-          </span>
-          <span className="font-display text-2xl text-text">
-            <span className="font-mono text-base text-text-muted">{row.neutral ? "vs " : "at "}</span>
-            {rankPrefix(row.hr) && <span className="font-mono text-base text-text-muted">{rankPrefix(row.hr)}</span>}
-            {row.home}
-          </span>
-          <span data-testid="event-score-home" className="font-mono text-2xl tabular-nums text-text">
-            {scored ? row.score?.home : ""}
-          </span>
-        </div>
-      ) : (
-        <div className="mt-4">
-          <p className="font-display text-2xl text-text">{row.title}</p>
-          {row.session && <p className="mt-1 text-base text-text-muted">{row.session}</p>}
-          {scored && row.score?.leader?.name && (
-            <p data-testid="event-leader" className="mt-3 text-base text-text">
-              Leader: {kind === "golf_round" ? leaderLine(row.score.leader) : row.score.leader.name}
-            </p>
-          )}
-          {scored && kind === "golf_round" && (row.score?.followed ?? []).map((g) => (
-            <p key={g.name} data-testid="event-followed" className="text-base text-text-muted">{followedLine(g)}</p>
-          ))}
-          {scored && row.score?.sets && (
-            <p className="mt-3 font-mono text-xl tabular-nums text-text">
-              {row.score.sets.map((s) => s.join("–")).join("  ")}
-            </p>
-          )}
-        </div>
+    <div data-testid="event-score" data-status={row.status} data-polling={hot ? "true" : "false"} data-polls={polls} className="gm-foot">
+      <span className="gm-when">
+        <span>{league}</span>
+        <span data-testid="event-when">
+          {live && <i aria-hidden className="gm-dot" />}
+          {status ?? `${when}, ${startLabel(row)}`}
+          {live && row.clock ? `, ${row.clock}` : ""}
+        </span>
+      </span>
+      <span className="gm-name">{row.title ?? (row.away && row.home ? `${row.away} at ${row.home}` : "")}</span>
+      {row.session && <span className="gm-line">{row.session}</span>}
+      {scored && kind === "game" && <span className="gm-line">{row.score?.away} to {row.score?.home}</span>}
+      {scored && row.score?.leader?.name && (
+        <span data-testid="event-leader" className="gm-line">
+          Leader: {kind === "golf_round" ? leaderLine(row.score.leader) : row.score.leader.name}
+        </span>
       )}
+      {scored && kind === "golf_round" && (row.score?.followed ?? []).map((g) => (
+        <span key={g.name} data-testid="event-followed" className="gm-line">{followedLine(g)}</span>
+      ))}
+      {scored && row.score?.sets && <span className="gm-line">{row.score.sets.map((s) => s.join("–")).join("  ")}</span>}
     </div>
   );
 }

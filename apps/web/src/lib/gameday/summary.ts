@@ -74,6 +74,8 @@ export type GameSummary = {
   venue?: string;
   attendance?: number;
   weather?: string;
+  /** The favorite and by how much, before the game: "DEN -4.5" as ESPN writes it, read for a point spread only. */
+  favorite?: { side: Side; by: string };
 };
 
 export const PLAYS_MAX = 150;
@@ -315,6 +317,10 @@ export function parseSummary(raw: unknown, league: string): GameSummary | null {
 
   const scoring = arr(at(raw, "scoringPlays")).map(playOf).filter((p): p is Play => !!p);
 
+  // "TOR -4.5" is a spread; hockey's "MIN -155" is a price, which this leaves out.
+  const spread = /^(\S+) -(\d{1,2}(?:\.\d)?)$/.exec(str(at(raw, "pickcenter", 0, "details")) ?? "");
+  const favSide = spread ? (["away", "home"] as const).find((x) => lines[x]?.abbr === spread[1]) : undefined;
+
   const info = obj(at(raw, "gameInfo"));
   const city = [str(at(info, "venue", "address", "city")), str(at(info, "venue", "address", "state"))].filter(Boolean).join(", ");
   const venueName = str(at(info, "venue", "fullName"));
@@ -336,6 +342,7 @@ export function parseSummary(raw: unknown, league: string): GameSummary | null {
     lastPlay: state === "in" ? plays.find((p) => !/^(end of|timeout|official tv)/i.test(p.text)) : undefined,
     leaders,
     teamStats,
+    ...(spread && favSide && state === "pre" ? { favorite: { side: favSide, by: spread[2] } } : {}),
     players,
     scoring,
     plays: plays.slice(0, PLAYS_MAX),
