@@ -8,10 +8,10 @@ import { pollParlays } from "@/app/(app)/betting/parlays/actions";
 import { Face, startText } from "@/components/betting/parlay-card";
 import { requests } from "@/components/betting/parlays-view";
 import { pct, type Night } from "@/lib/betting/live-bets";
-import { legLine, standing, type BetDetail, type BetLeg } from "@/lib/betting/my-bets";
+import { legLine, type BetDetail, type BetLeg } from "@/lib/betting/my-bets";
 import { inferLeg, legGame, legKey, normName, type GameLive, type LegLive } from "@/lib/betting/parlays";
 
-// What the My Bets list and a bet's own page share: a leg as a block, a leg as a
+// What the My Bets list and a bet's own page share: a leg as a
 // row, and the live counts (the Parlays page's own poll: ESPN and Kalshi's public
 // data through the server, never the account key).
 
@@ -20,14 +20,18 @@ export const plColour = (x: number) => (x < 0 ? "text-danger" : "text-hit");
 
 /** The live counts and photos for these bets, and the time they are read against. Photos come once;
  *  counts every 30 s while a leg of an open bet is playing. */
-export function useLive(bets: BetDetail[], asOf: string): { live: Record<string, GameLive>; now: number } {
+export function useLive(bets: BetDetail[], asOf: string): { live: Record<string, GameLive>; now: number; ready: boolean } {
   const [live, setLive] = useState<Record<string, GameLive>>({});
   const [now, setNow] = useState(() => Math.floor(Date.parse(asOf) / 1000));
+  const [read, setRead] = useState(asOf);
+  const [asked, setAsked] = useState(false);
+  if (read !== asOf) { setRead(asOf); setNow(Math.floor(Date.parse(asOf) / 1000)); }   // the page was read again
   const games = useMemo(() => Object.assign({}, ...bets.map((b) => b.games)), [bets]);
   const ask = useMemo(() => requests(bets, games), [bets, games]);
   const refresh = useCallback(async () => {
     const r = await pollParlays(ask).catch(() => null);        // offline: what is on screen stays
     if (r?.ok) setLive((old) => ({ ...old, ...r.games }));
+    setAsked(true);
     setNow(Math.floor(Date.now() / 1000));
   }, [ask]);
   useEffect(() => {
@@ -46,7 +50,7 @@ export function useLive(bets: BetDetail[], asOf: string): { live: Record<string,
     }, playing ? POLL_MS : 60_000);
     return () => clearInterval(timer);
   }, [playing, waiting, refresh]);
-  return { live, now };
+  return { live, now, ready: asked || !ask.length };
 }
 
 /** What the open bets are worth, read again every 30 s while games are on and every minute otherwise.
@@ -54,6 +58,8 @@ export function useLive(bets: BetDetail[], asOf: string): { live: Record<string,
 export function useNight(first: Night | null, open: boolean, playing: boolean): Night | null {
   const router = useRouter();
   const [night, setNight] = useState(first);
+  const [from, setFrom] = useState(first);
+  if (from !== first) { setFrom(first); if (first) setNight(first); }   // the page was read again
   const known = useRef(first && Object.keys(first.bets).sort().join());
   useEffect(() => {
     if (!open) return;
@@ -69,40 +75,6 @@ export function useNight(first: Night | null, open: boolean, playing: boolean): 
     return () => clearInterval(timer);
   }, [open, playing, router]);
   return night;
-}
-
-export type Block = "hit" | "miss" | "rest" | number;
-const SIZE = { sm: "h-2 w-33", md: "h-3", lg: "h-4" } as const;
-
-/** One block per leg: how close a bet came, at a glance. A number is a leg part of the way there. */
-export function LegBlocks({ blocks, size = "md", label }: { blocks: Block[]; size?: keyof typeof SIZE; label: string }) {
-  return (
-    <div role="img" aria-label={label} data-testid="leg-blocks" className={`flex ${SIZE[size]} ${blocks.length > 20 ? "gap-px" : "gap-0.5"}`}>
-      {blocks.map((b, i) => (
-        <span key={i} className={`h-full min-w-0 flex-1 overflow-hidden rounded-tag ${size === "lg" ? "" : "max-w-leg"} ${
-          b === "hit" ? "bg-hit" : b === "miss" ? "bg-danger" : "bg-surface-3"}`}>
-          {typeof b === "number" && <span className="block h-full bg-accent-ink w-share" style={{ "--vm-share": Math.min(1, b) } as React.CSSProperties} />}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Hit, then still open, then missed (red only where the miss lost the bet). */
-export function doneBlocks(n: number, hit: number, missed: number, red: boolean): Block[] {
-  return Array.from({ length: n }, (_, i) => (i < hit ? "hit" : i >= n - missed && red ? "miss" : "rest"));
-}
-
-export function openBlocks(s: ReturnType<typeof standing>): Block[] {
-  const good = (x: LegLive) => x.state === "hit" || x.state === "cleared";
-  const bad = (x: LegLive) => x.state === "miss" || x.state === "busted";
-  return [
-    ...s.over.filter(([, x]) => good(x)).map(() => "hit" as const),
-    ...s.playing.map(([, x]) => (x.now !== undefined && x.target ? x.now / x.target : 0)),
-    ...s.later.map(() => "rest" as const),
-    ...s.over.filter(([, x]) => !good(x) && !bad(x)).map(() => "rest" as const),
-    ...s.over.filter(([, x]) => bad(x)).map(() => "miss" as const),
-  ];
 }
 
 function Disc({ hit }: { hit: boolean }) {

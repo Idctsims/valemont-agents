@@ -73,6 +73,8 @@ const bettingPairs = [
   ["text-muted", "band", 4.5],
   ["text", "pick", 4.5],
   ["text-muted", "pick", 4.5],
+  ["bg", "hit", 4.5],
+  ["bg", "danger", 4.5],
 ];
 
 // The Lookbook's palette (.fitlab-theme), merged over its theme: betting's set
@@ -85,12 +87,14 @@ function fitlabBlock(theme) {
   for (const [, name, hex] of m[1].matchAll(/--vm-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) vars[name] = hex;
   return vars;
 }
+// A closed tab on /betting's green band.
+const tabPairs = [["on-accent-soft", "accent", 4.5]];
 const fitlabPairs = [...bettingPairs, ["on-tape", "tape", 4.5], ["text", "linen", 4.5], ["text-muted", "linen", 4.5]];
 
 let failed = 0;
 const themes = [
   ...["night", "day"].map((t) => ({ theme: t.toUpperCase(), v: block(t), set: pairs })),
-  ...["night", "day"].map((t) => ({ theme: `BETTING ${t.toUpperCase()}`, v: bettingBlock(t), set: bettingPairs })),
+  ...["night", "day"].map((t) => ({ theme: `BETTING ${t.toUpperCase()}`, v: bettingBlock(t), set: [...bettingPairs, ...tabPairs] })),
   ...["night", "day"].map((t) => ({ theme: `FITLAB ${t.toUpperCase()}`, v: fitlabBlock(t), set: fitlabPairs })),
 ];
 for (const { theme, v, set } of themes) {

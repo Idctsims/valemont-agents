@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { MyBetView, WorthChart } from "@/components/betting/my-bet-view";
 import { requireOwner } from "@/lib/auth";
 import { loadWorth } from "@/lib/betting/bet-worth";
-import type { MyBet } from "@/lib/betting/my-bets";
+import type { BetDetail } from "@/lib/betting/my-bets";
 import { loadMyBet, loadNight, loadTracked } from "@/lib/betting/my-bets-data";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
 import { createClient } from "@/lib/supabase/server";
@@ -16,11 +16,11 @@ export const metadata: Metadata = { title: "Betting · My Bets" };
 // One of the owner's real bets, by its Kalshi market ticker.
 
 /** The worker's own record of it, else Kalshi's price history; after the page, so a slow answer never holds the bet up. */
-async function Worth({ bet, asOf, withTests }: { bet: MyBet; asOf: string; withTests: boolean }) {
+async function Worth({ d, asOf, withTests }: { d: BetDetail; asOf: string; withTests: boolean }) {
   const now = Math.floor(Date.parse(asOf) / 1000);
-  const tracked = await loadTracked(await createClient(), bet, withTests, now);
-  const points = tracked ?? await loadWorth(bet, now);
-  return points && <WorthChart points={points} open={bet.st === "open"} asOf={asOf} tracked={!!tracked} />;
+  const tracked = await loadTracked(await createClient(), d, withTests, now);
+  const points = tracked?.points ?? await loadWorth(d.bet, now);
+  return points && <WorthChart d={d} points={points} plays={tracked?.plays ?? []} asOf={asOf} tracked={!!tracked} />;
 }
 
 export default async function MyBetRoute({ params }: { params: Promise<{ bet: string }> }) {
@@ -41,5 +41,5 @@ export default async function MyBetRoute({ params }: { params: Promise<{ bet: st
   }
   if (!d) notFound();
   const asOf = new Date().toISOString();
-  return <MyBetView d={d} night={night} asOf={asOf} worth={<Suspense fallback={null}><Worth bet={d.bet} asOf={asOf} withTests={withTests} /></Suspense>} />;
+  return <MyBetView d={d} night={night} asOf={asOf} worth={<Suspense fallback={d.bet.st === "open" ? <div aria-hidden className="h-graph" /> : null}><Worth d={d} asOf={asOf} withTests={withTests} /></Suspense>} />;
 }

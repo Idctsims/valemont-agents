@@ -1,5 +1,5 @@
 import {
-  dayName, legLine, money, readLeg, signedMoney, standing, type BetDetail, type BetLeg, type LegLine, type MyBet, type MyBetsHome,
+  dayName, legLine, money, readLeg, standing, type BetDetail, type BetLeg, type LegLine, type MyBet, type MyBetsHome,
 } from "./my-bets";
 import { legKey, type GameLive, type LegLive } from "./parlays";
 
@@ -123,7 +123,7 @@ export function lostToday(page: Pick<MyBetsHome, "days" | "today">): { n: number
 }
 
 /** "Sam Carter up to 84%", "25+ points": what a play was, from the leg's own words. */
-export function playWords(p: Play, games: { d: BetDetail; leg: BetLeg }[]): { text: string; detail: string; leg: BetLeg; d?: BetDetail } {
+export function playWords(p: Omit<Play, "d">, games: { d: BetDetail; leg: BetLeg }[]): { text: string; detail: string; leg: BetLeg; d?: BetDetail } {
   const on = games.find((x) => x.leg.m === p.m && x.leg.side === p.s);
   const leg = on?.leg ?? readLeg({ m: p.m, side: p.s, label: p.t ?? p.m });
   // Never its result line ("finished with 9"): the play's own words say what happened.
@@ -131,12 +131,6 @@ export function playWords(p: Play, games: { d: BetDetail; leg: BetLeg }[]): { te
   const who = leg.kind === "prop" && !!leg.who;                   // "Sam Carter is in", but "Boston wins: in"
   const said = p.k === "in" || p.k === "out" ? `${who ? "is " : ""}${p.k}` : `${p.k} to ${pct(p.p)}`;
   return { text: `${line.title}${who ? "" : ":"} ${said}`, detail: line.detail, leg, d: on?.d };
-}
-
-/** The play worth a line of its own at the top: the last one, while it is news. */
-export function lastPlay(night: Night | null, now: number): Play | null {
-  const p = night?.night[0];
-  return p && now - p.at < 30 * 60 ? p : null;
 }
 
 export function clockAt(at: number): string {
@@ -162,7 +156,6 @@ export function holdWords(b: MyBet, now: BetNow): string | null {
     : `Kalshi's price is ${money(off)} more than what it's worth. Selling now ${locks}.`;
 }
 
-export const playMoney = (p: Play) => signedMoney(p.d);
 export const photoOf = (leg: BetLeg, live: Record<string, GameLive>, norm: (s: string) => string) => {
   const k = legKey(leg);
   return leg.who && k ? live[k]?.players[norm(leg.who)]?.img : undefined;

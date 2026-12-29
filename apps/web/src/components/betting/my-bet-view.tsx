@@ -2,19 +2,22 @@
 
 import { CaretLeft } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 
-import { LegBlocks, LegItem, MoneyLine, doneBlocks, openBlocks, plColour, useLive, useNight } from "@/components/betting/bet-pieces";
+import { LegItem, plColour, useLive, useNight } from "@/components/betting/bet-pieces";
+import { LegFaces, doneFaces, openFaces } from "@/components/betting/leg-faces";
+import { LiveGraph, Told, useLines } from "@/components/betting/live-graph";
 import { startText } from "@/components/betting/parlay-card";
 import type { BetNow, Night } from "@/lib/betting/live-bets";
 import { byChance, fate, holdWords, pct, pricedAt, withNow } from "@/lib/betting/live-bets";
 import type { WorthPoint } from "@/lib/betting/bet-worth-points";
+import { drawn, lastBy, putIn, timesPut, valueAt, type GraphPlay } from "@/lib/betting/live-graph";
 import { comboKalshiUrl } from "@/lib/betting/kalshi-link";
 import {
   betSentence, betTitle, cashVerdict, clock, countLegs, kalshiTickers, missWords, money, openNote, price, signedMoney, standing, ticketWords,
   type BetDetail, type BetLeg,
 } from "@/lib/betting/my-bets";
-import type { LegLive } from "@/lib/betting/parlays";
+import type { GameLive, LegLive } from "@/lib/betting/parlays";
 
 // One real bet (the approved mock's second screen): how it stands or how it
 // ended, every leg, and what was paid. Nothing here trades: the owner cashes
@@ -45,19 +48,34 @@ function doneGroups(d: BetDetail): { title: string; rows: Row[] }[] {
     { title: "Neither", rows: legs.filter((l) => l.res !== 0 && l.res !== 1).map(row) }];
 }
 
-export function WorthChart({ points, open, asOf, tracked }: { points: WorthPoint[]; open: boolean; asOf: string; tracked: boolean }) {
-  const first = points[0].t, last = points[points.length - 1].t, span = Math.max(1, last - first);
-  const line = points.map((p) => ({ x: (p.t - first) / span, y: p.v }));
-  const best = points.reduce((a, p, i) => (p.v > points[a].v ? i : a), 0), end = points.length - 1;
-  const now = Math.floor(Date.parse(asOf) / 1000);
+/** What the graph, drawn by the server's side of the page, shares with the bet around it. */
+const Now = createContext<{ at?: BetNow; live: Record<string, GameLive>; now: number } | null>(null);
+
+export function WorthChart({ d, points, plays, asOf, tracked }: { d: BetDetail; points: WorthPoint[]; plays: GraphPlay[]; asOf: string; tracked: boolean }) {
+  const k = d.bet.k, open = d.bet.st === "open", put = putIn(d.bet);
+  const { at: price, live, now } = useContext(Now) ?? { live: {}, now: Math.floor(Date.parse(asOf) / 1000), at: undefined };
+  const [at, setAt] = useState<number | null>(null);
+  const first = useMemo(() => ({ [k]: points.map((p): [number, number] => [p.t, p.v]) }), [k, points]);
+  const lines = useLines(first, useMemo(() => (open && price ? { [k]: price } : undefined), [open, price, k]));
+  const legs = useMemo(() => d.legs.map((leg) => ({ d, leg })), [d]);
+  const line = useMemo(() => {
+    const own = lines[k].map(([t, v]) => ({ t, v })), last = own[own.length - 1];
+    const end = open ? { t: Math.max(now, last.t), v: price?.w ?? last.v } : last;
+    return drawn(open ? own : own.slice(0, -1), [...d.legs.map((l) => l.start), plays[0]?.at], end);
+  }, [lines, k, open, price, now, d.legs, plays]);
+  if (!line) return null;
+  const best = line.reduce((a, p) => (p.v > a.v ? p : a)), end = line[line.length - 1];
+  // Finished, the number to know is the most it was ever worth.
+  const v = at !== null ? valueAt(line, at) : open ? end.v : best.v;
+  const say = at !== null ? `At ${pricedAt(at, now)}, ${timesPut(v, put)}.` : open ? `Right now, ${timesPut(v, put)}.` : `At its best, ${pricedAt(best.t, now)}. That was ${timesPut(v, put)}.`;
   return (
     <section aria-label={open ? "What it has been worth" : "What it was worth"} data-testid="bet-worth">
       <h2 className="font-display text-2xl text-text">{open ? "What it has been worth" : "What it was worth"}</h2>
-      <MoneyLine points={line} className="h-44 lg:h-56" left={startText(first, now)} right={open ? "Now" : startText(last, now)}
-                 label={`Worth ${money(points[best].v)} at its best, ${money(points[end].v)} at the end`}
-                 dots={[{ i: end, tone: points[end].v > 0 ? "hit" : "miss" }, ...(best !== end ? [{ i: best, tone: "ink" as const }] : [])]}
-                 tag={{ i: best, text: `${money(points[best].v)}${best !== end ? " at its best" : open ? " now" : ""}` }} />
-      <p className="mt-1 text-xs text-text-muted">{tracked ? "Worked out from each leg's own price on Kalshi." : "At the last price it traded for on Kalshi."}</p>
+      <p className="mt-2 font-display text-4xl tabular-nums text-text">{money(v)}</p>
+      <p className="mt-1 min-h-6 text-text-muted">{say}</p>
+      <LiveGraph points={line} put={put} plays={plays} legs={legs} live={live} running={open} label="What this bet was worth over time" at={at} onAt={setAt} />
+      {plays.length > 0 && <Told play={lastBy(plays, at ?? end.t)} now={now} legs={legs} live={live} none="No leg had moved it yet." testid="bet-told" />}
+      <p className="mt-2 text-xs text-text-muted">{tracked ? "Worked out from each leg's own price on Kalshi." : "At the last price it traded for on Kalshi."}</p>
     </section>
   );
 }
@@ -115,7 +133,7 @@ function Hold({ d, at, now }: { d: BetDetail; at: BetNow; now: number }) {
 
 export function MyBetView({ d: raw, night: first, asOf, worth }: { d: BetDetail; night: Night | null; asOf: string; worth: React.ReactNode }) {
   const bets = useMemo(() => [raw], [raw]);
-  const { live, now } = useLive(bets, asOf);
+  const { live, now, ready } = useLive(bets, asOf);
   const open = raw.bet.st === "open";
   const [on, setOn] = useState(false);
   const night = useNight(first, open, on);
@@ -131,6 +149,7 @@ export function MyBetView({ d: raw, night: first, asOf, worth }: { d: BetDetail;
   const verdict = cashVerdict(d);
   const say = stands === "won" ? "Kalshi pays when the games are final." : open ? (b.combo ? openNote(s, (at) => startText(at, now)) : betSentence(d)).replace(/\.?$/, ".") : betSentence(d);
   const hold = stands === "on" && at && <Hold d={d} at={at} now={now} />;
+  const graph = <Now value={{ at, live, now }}>{worth}</Now>;
   const kalshi = kalshiTickers(b.k);
   const groups = open
     ? [{ title: "Playing now", rows: s.playing }, { title: "Still to come", rows: s.later }, { title: "Already in", rows: s.over }]
@@ -144,12 +163,12 @@ export function MyBetView({ d: raw, night: first, asOf, worth }: { d: BetDetail;
       <p data-testid="bet-say" className="mt-2.5 max-w-measure text-lg text-text-muted">{say}</p>
       {b.note && <p role="alert" data-testid="my-bet-check" className="mt-2 max-w-measure font-semibold text-danger">Check this one on Kalshi: {b.note}.</p>}
       {b.combo && c.n > 0 && (
-        <div className="mt-4 max-w-3xl">
-          <LegBlocks size="lg" blocks={open ? openBlocks(s) : doneBlocks(c.n, c.hit, c.missed, b.g === "lost")}
-                     label={open ? say : `${c.hit} of ${c.n} legs hit`} />
+        <div className="mt-5">
+          <LegFaces all items={open ? openFaces(s) : doneFaces(d.legs, b.g === "lost")} label={open ? say : `${c.hit} of ${c.n} legs hit`} d={d} live={live} ready={ready} />
         </div>
       )}
       {verdict && <p data-testid="bet-verdict" className="mt-4 max-w-3xl rounded-inner bg-pick px-4 py-3.5 text-text">{verdict}</p>}
+      {open && <div className="mt-8 empty:hidden">{graph}</div>}
       <div className="mt-8 grid gap-8 lg:grid-bets lg:grid-rows-lead lg:gap-x-14">
         {hold && <div className="lg:col-start-2 lg:row-start-1">{hold}</div>}
         <section aria-labelledby="bet-legs" className={hold ? "lg:col-start-1 lg:row-span-2 lg:row-start-1" : undefined}>
@@ -158,7 +177,7 @@ export function MyBetView({ d: raw, night: first, asOf, worth }: { d: BetDetail;
           {groups.map((g) => <Group key={g.title} title={g.title} rows={g.rows} d={d} live={live} now={now} at={at} />)}
         </section>
         <div className={`flex min-w-0 flex-col gap-8 ${hold ? "lg:col-start-2" : ""}`}>
-          {worth}
+          {!open && graph}
           <TheBet d={d} />
           <a href={comboKalshiUrl(kalshi.event, kalshi.market)} target="_blank" rel="noreferrer" data-testid="bet-kalshi"
              className="tap flex items-center justify-center rounded-inner bg-accent px-4 font-semibold text-on-accent">Open on Kalshi</a>

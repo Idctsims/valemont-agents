@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { trackedPoints } from "../src/lib/betting/bet-worth-points";
 import {
-  alertWords, asAlertStep, fate, holdWords, lastPlay, livePage, lostToday, parseNight, pct, playWords, pricedAt, withNow, type BetNow, type Night, type Play,
+  alertWords, asAlertStep, fate, holdWords, livePage, lostToday, parseNight, pct, playWords, pricedAt, withNow, type BetNow, type Night, type Play,
 } from "../src/lib/betting/live-bets";
 import { parseBetDetail, standing, type BetDetail, type BetLeg, type MyBet } from "../src/lib/betting/my-bets";
 
@@ -87,13 +87,6 @@ test("a play in words", () => {
   expect(w({ k: "out", p: 0, m: "KXNBAGAME-G-BOS", t: "Boston" })[0]).toBe("Boston wins: out");
   const d = bet("K", [leg("KXNBAPTS-G-A-25", { label: "Sam Carter: 25+ points", res: 1, final: "31" })]);
   expect(playWords(play({ k: "in", p: 1 }), [{ d, leg: d.legs[0] }]).detail).toBe("25+ points");
-});
-
-test("only a recent play leads the page", () => {
-  expect(lastPlay(night({}, [play()]), NOW)?.id).toBe(1);
-  expect(lastPlay(night({}, [play({ at: NOW - 31 * 60 })]), NOW)).toBeNull();
-  expect(lastPlay(night({}), NOW)).toBeNull();
-  expect(lastPlay(null, NOW)).toBeNull();
 });
 
 test("cash out or hold", () => {

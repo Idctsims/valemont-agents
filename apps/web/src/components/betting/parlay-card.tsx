@@ -38,12 +38,12 @@ export function startText(at: number, now: number): string {
   return `${new Date(at * 1000).toLocaleDateString("en-US", { weekday: "short", timeZone: CT })} ${clock(at)}`;
 }
 
-function asTeam(t: GameTeam | undefined, home: boolean): Team | undefined {
+export function asTeam(t: GameTeam | undefined, home: boolean): Team | undefined {
   if (!t) return undefined;
   return { city: t.loc ?? t.name ?? t.abbr ?? "", ...(t.nick ? { nick: t.nick } : {}), ...logoUrls(logoKey(t.logo)), home };
 }
 
-function initials(name: string): string {
+export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 }
 
