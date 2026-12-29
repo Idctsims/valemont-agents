@@ -1061,12 +1061,6 @@
 @utility grid-cols-band {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-/* The Style DNA page's tape measure: its tick marks along the top edge. */
-@utility tape-ticks {
-  background-image: repeating-linear-gradient(90deg, var(--vm-on-tape) 0 1px, transparent 1px 10px);
-  background-size: 100% 0.75rem;
-  background-repeat: no-repeat;
-}
 /* Fit Lab 6.5's Style DNA palette: each colour is data (the model's hex, checked
    by db/100), set per swatch as --vm-swatch, else a neutral step. */
 @utility bg-swatch {
