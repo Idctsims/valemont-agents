@@ -2,10 +2,11 @@ export const THEMES = ["night", "day"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const THEME_COOKIE = "vm-theme";
-export const DEFAULT_THEME: Theme = "night";
+/** Day: the redesign's approved mock-ups are all in it (Dec 29). A saved choice always wins. */
+export const DEFAULT_THEME: Theme = "day";
 
 export function parseTheme(value: string | undefined | null): Theme {
-  return value === "day" ? "day" : DEFAULT_THEME;
+  return value === "day" || value === "night" ? value : DEFAULT_THEME;
 }
 
 // One year. Not httpOnly: the toggle writes it client-side so the switch is

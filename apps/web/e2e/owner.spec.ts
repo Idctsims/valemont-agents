@@ -93,9 +93,10 @@ test("owner signs in, sees the active page, and logs out", async ({ page }, test
     });
   }
 
-  // Log out: phone through the account menu, desktop from the rail.
+  // Log out: phone under More, Settings; desktop from the rail.
   if (phone) {
-    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "More" }).click();
+    await page.getByTestId("more-sheet").getByRole("button", { name: /^Settings/ }).click();
   }
   await page.getByRole("button", { name: "Log out" }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -107,13 +108,14 @@ test("owner signs in, sees the active page, and logs out", async ({ page }, test
 
 test("the More sheet fits the screen and scrolls inside itself", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "the More sheet is phone only");
-  // Shorter than the sheet's ~21 links, so its list must scroll (owner, Nov 20:
+  // Shorter than the trays with Settings open, so the page must scroll (owner, Nov 20:
   // the page behind showed a scrollbar and the sheet never moved).
   await page.setViewportSize({ width: 390, height: 640 });
   await signIn(page, "/goals");
   await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "More" }).click();
   const sheet = page.getByTestId("more-sheet");
   await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: /^Settings/ }).click();
 
   const box = await sheet.boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(0);
@@ -124,7 +126,7 @@ test("the More sheet fits the screen and scrolls inside itself", async ({ page }
   expect(scrollable).toBe(true);
   expect(bodyLocked).toBe(true);
 
-  // The last link (System · Design tokens) is reachable by scrolling the sheet.
+  // The last link (Settings, Design tokens) is reachable by scrolling the sheet.
   const last = sheet.getByRole("link", { name: "Design tokens" });
   await sheet.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
   await expect(last).toBeInViewport();

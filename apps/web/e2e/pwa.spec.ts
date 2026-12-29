@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 // Playwright loads specs as CommonJS, so __dirname, not import.meta.
 const tokens = readFileSync(resolve(__dirname, "../src/styles/tokens.css"), "utf8");
-const nightBg = tokens.match(/\[data-theme="night"\]\s*\{[^}]*--vm-bg:\s*(#[0-9a-fA-F]{6})/)?.[1];
+const dayBg = tokens.match(/\n\[data-theme="day"\]\s*\{[^}]*--vm-bg:\s*(#[0-9a-fA-F]{6})/)?.[1];
 
 test.describe("manifest and icons", () => {
   test("manifest is served with colours from tokens.css", async ({ request }) => {
@@ -20,9 +20,9 @@ test.describe("manifest and icons", () => {
       scope: "/",
       orientation: "portrait",
     });
-    expect(nightBg).toBeTruthy();
-    expect(m.background_color).toBe(nightBg!.toLowerCase());
-    expect(m.theme_color).toBe(nightBg!.toLowerCase());
+    expect(dayBg).toBeTruthy();
+    expect(m.background_color).toBe(dayBg!.toLowerCase());
+    expect(m.theme_color).toBe(dayBg!.toLowerCase());
     expect(m.icons.map((i: { purpose: string; sizes: string }) => `${i.sizes}:${i.purpose}`)).toEqual([
       "192x192:any",
       "512x512:any",
@@ -53,7 +53,7 @@ test.describe("manifest and icons", () => {
       "content",
       "black-translucent",
     );
-    await expect(meta("theme-color")).toHaveAttribute("content", nightBg!.toLowerCase());
+    await expect(meta("theme-color")).toHaveAttribute("content", dayBg!.toLowerCase());
     await expect(meta("viewport")).toHaveAttribute("content", /viewport-fit=cover/);
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
     await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
