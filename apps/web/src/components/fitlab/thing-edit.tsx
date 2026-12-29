@@ -3,16 +3,14 @@
 import { useState, useTransition } from "react";
 
 import { editThing } from "@/app/(app)/lookbook/things/actions";
-import { button, chip } from "@/components/ui/button";
 import { SHELF_LABEL, SHELVES } from "@/lib/fitlab/things-kinds";
 
-// A thing's edits (db/101 allows only status, shelf, category, title, brand,
-// color and notes to change). Archived things leave the shelves' main view.
+// What you can do with a thing (db/101 lets only its status, shelf and words
+// change): shop it, say you got it, put it away, move it, leave a note.
 
-const field =
-  "tap w-full rounded-inner border border-border bg-surface-2 px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-accent";
-
-export function ThingEdit({ id, status, shelf, notes }: { id: number; status: string; shelf: string; notes: string | null }) {
+export function ThingEdit({ id, status, shelf, notes, url, shop, facts }: {
+  id: number; status: string; shelf: string; notes: string | null; url: string | null; shop: string | null; facts: [string, string][];
+}) {
   const [busy, start] = useTransition();
   const [note, setNote] = useState(notes ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -22,33 +20,48 @@ export function ThingEdit({ id, status, shelf, notes }: { id: number; status: st
     start(async () => {
       const res = await editThing({ id, ...patch });
       setError(res.ok ? null : res.error);
-      setSaved(res.ok);
+      setSaved(res.ok && patch.notes !== undefined);
     });
   }
+  const act = (next: string, label: string, main = false) => (
+    <button type="button" data-testid={`thing-status-${next}`} className={main ? "cat-go" : "cat-soft"} disabled={busy} onClick={() => save({ status: next })}>{label}</button>
+  );
 
   return (
-    <div className="flex flex-col gap-5" aria-busy={busy}>
-      <div className="flex flex-wrap gap-2">
-        {([["want", "Want"], ["owned", "Own it"], ["archived", "Archive"]] as const).map(([v, l]) => (
-          <button key={v} type="button" data-testid={`thing-status-${v}`} aria-pressed={status === v} className={chip(status === v)}
-                  disabled={busy} onClick={() => save({ status: v })}>{l}</button>
-        ))}
+    <div aria-busy={busy}>
+      <div className="cat-acts">
+        {url && (
+          <a href={url} target="_blank" rel="noopener noreferrer" data-testid="thing-link" className={status === "want" ? "cat-go" : "cat-soft"}>
+            {status === "want" ? "Shop it" : shop ? `See it at ${shop}` : "See it at the shop"}
+          </a>
+        )}
+        {status === "want" && <>{act("owned", "I got it", !url)}{act("archived", "Not anymore")}</>}
+        {status === "owned" && act("archived", "I don't have it anymore")}
+        {status === "archived" && <>{act("want", "I want it again", !url)}{act("owned", "It's mine")}</>}
       </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Shelf">
-        {SHELVES.map((s) => (
-          <button key={s} type="button" data-testid={`thing-shelf-${s}`} aria-pressed={shelf === s} className={chip(shelf === s)}
-                  disabled={busy} onClick={() => save({ shelf: s })}>{SHELF_LABEL[s]}</button>
-        ))}
-      </div>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm text-text">Notes</span>
-        <textarea data-testid="thing-notes" rows={3} maxLength={1000} className={`${field} py-3`} value={note} onChange={(e) => setNote(e.target.value)} />
+      <dl className="cat-facts">
+        <div>
+          <dt id="thing-shelf">Goes in</dt>
+          <dd>
+            <span role="group" aria-labelledby="thing-shelf" className="cat-seg">
+              {SHELVES.map((s) => (
+                <button key={s} type="button" data-testid={`thing-shelf-${s}`} aria-pressed={shelf === s} disabled={busy} onClick={() => save({ shelf: s })}>{SHELF_LABEL[s]}</button>
+              ))}
+            </span>
+          </dd>
+        </div>
+        {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <label className="cat-note">
+        <span className="sr-only">A note</span>
+        <textarea data-testid="thing-notes" rows={2} maxLength={1000} placeholder="Add a note, like where it would go" className="look-in" value={note}
+                  onChange={(e) => { setNote(e.target.value); setSaved(false); }} />
       </label>
-      <div className="flex items-center gap-3">
-        <button type="button" data-testid="thing-save-notes" className={button.secondary} disabled={busy} onClick={() => save({ notes: note })}>Save notes</button>
-        {saved && !busy && <span className="text-sm text-text-muted">Saved.</span>}
-      </div>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {(note !== (notes ?? "") || saved) && (
+        saved ? <p role="status" className="cat-saved">Saved.</p>
+          : <button type="button" data-testid="thing-save-notes" className="cat-soft" disabled={busy} onClick={() => save({ notes: note })}>Save the note</button>
+      )}
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }

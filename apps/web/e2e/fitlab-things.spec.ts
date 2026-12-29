@@ -32,7 +32,7 @@ test("a lamp from a screenshot saves to Spaces, then moves to Gear and is archiv
 
   await page.getByTestId("thing-card").first().click();
   await page.getByTestId("thing-status-archived").click();
-  await expect(page.getByTestId("thing-status-archived")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("thing-status-want")).toHaveText("I want it again");
 });
 
 test("clothing still goes to the Rack, not Spaces & Gear", async ({ page }, testInfo) => {
