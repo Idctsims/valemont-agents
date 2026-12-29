@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { trackedPoints, type WorthPoint } from "@/lib/betting/bet-worth-points";
-import { parseNight, type Night } from "@/lib/betting/live-bets";
+import { asAlertStep, parseNight, type AlertStep, type Night } from "@/lib/betting/live-bets";
 import { parseBetDetail, parseMyBets, type BetDetail, type MyBet, type MyBetsHome, type Show } from "@/lib/betting/my-bets";
 
 /** The My Bets page (db/111). Real bets, or with a verified test marker the
@@ -24,6 +24,13 @@ export async function loadNight(supabase: SupabaseClient, withTests: boolean): P
     console.error(`my_bets_live: ${(e as Error).message}`);
     return null;
   }
+}
+
+/** The cash-out alerts' setting (db/113). null when it can't be read: the bets still show. */
+export async function loadAlertStep(supabase: SupabaseClient, withTests: boolean): Promise<AlertStep | null> {
+  const { data, error } = await supabase.from("my_bet_alert_settings").select("first_step").eq("is_test", withTests).maybeSingle();
+  if (error) console.error(`my_bet_alert_settings: ${error.message}`);
+  return asAlertStep(data?.first_step);
 }
 
 /** The worth the worker has written down for a bet, a point each time it moved. null: too little to draw. */

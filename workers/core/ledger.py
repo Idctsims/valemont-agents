@@ -6849,7 +6849,7 @@ MY_BETS_LIVE_OPEN_SQL: Final = """
     SELECT b.ticker, b.side, b.contracts,
            CASE WHEN m.combo THEN m.legs
                 ELSE jsonb_build_array(jsonb_build_object('m', m.ticker, 'e', m.event_ticker, 's', b.side)) END,
-           m.misses_allowed
+           m.misses_allowed, b.at_risk, b.to_win
       FROM my_bets b JOIN my_bet_markets m ON m.ticker = b.ticker
      WHERE b.status = 'open' AND NOT b.is_test ORDER BY b.ticker
 """
@@ -6984,7 +6984,7 @@ def my_bets_live_version(*, conn: psycopg.Connection | None = None) -> str:
 
 
 def my_bets_live_open(*, conn: psycopg.Connection | None = None) -> list[tuple[Any, ...]]:
-    """(ticker, side, contracts, legs, misses allowed) of each open bet whose legs are known."""
+    """(ticker, side, contracts, legs, misses allowed, put in, wins) of each open bet whose legs are known."""
     with _brief_conn(conn) as c:
         return list(c.execute(MY_BETS_LIVE_OPEN_SQL).fetchall())
 
@@ -7005,3 +7005,66 @@ def my_bets_live_save(now: Sequence[Mapping[str, Any]], points: Sequence[Mapping
             cur.executemany(MY_BET_LINE_SQL, [{k: r[k] for k in ("ticker", "chance", "worth", "pays")} for r in points])
         if moments:
             cur.executemany(MY_BET_MOMENT_SQL, list(moments))
+
+
+#: The night runs from 6 AM Chicago, as my_bets_live's does (db/112).
+BET_ALERT_STATE_SQL: Final = """
+    SELECT (SELECT first_step FROM my_bet_alert_settings WHERE NOT is_test),
+           (SELECT count(DISTINCT notification_id) FROM my_bet_alerts
+             WHERE NOT is_test AND at >= (((now() AT TIME ZONE 'America/Chicago') - interval '6 hours')::date + time '06:00')
+                                         AT TIME ZONE 'America/Chicago'),
+           (SELECT coalesce(jsonb_object_agg(x.ticker, jsonb_build_array(x.step, x.offer)), '{}')
+              FROM (SELECT ticker, coalesce(max(step), 0) AS step, coalesce(max(offer) FILTER (WHERE kind = 'offer'), 0) AS offer
+                      FROM my_bet_alerts WHERE ticker = ANY (%(tickers)s) GROUP BY ticker) x)
+"""
+#: A leg's words, and its ESPN game when there is one (matched as my_bet_detail does, db/111).
+BET_ALERT_LEGS_SQL: Final = """
+    SELECT l.ticker, l.title, g.espn_id, g.espn_path, coalesce(g.status IN ('live', 'delayed'), false)
+      FROM my_bet_legs l LEFT JOIN LATERAL (
+           SELECT se.espn_id, lg.espn_path, se.status FROM sports_events se JOIN sports_leagues lg ON lg.code = se.league
+            WHERE se.kind = 'game' AND NOT se.is_test
+              AND split_part(se.kalshi_event_ticker, '-', 2) = split_part(l.event_ticker, '-', 2)
+              AND starts_with(split_part(l.event_ticker, '-', 1), regexp_replace(split_part(se.kalshi_event_ticker, '-', 1), 'GAME$', ''))
+            ORDER BY se.id LIMIT 1) g ON true
+     WHERE l.ticker = ANY (%(tickers)s)
+"""
+BET_ALERT_SAVE_SQL: Final = """
+    INSERT INTO my_bet_alerts (ticker, kind, step, chance, worth, offer, staked, notification_id)
+    VALUES (%(ticker)s, %(kind)s, %(step)s, %(chance)s, %(worth)s, %(offer)s, %(staked)s, %(notification)s)
+    ON CONFLICT (ticker, step) WHERE kind = 'worth' DO NOTHING
+"""
+
+
+@dataclass(frozen=True)
+class BetAlertState:
+    """first_step: 0 is off. tonight: alerts pushed. said: each bet's (highest multiple, best offer) alerted so far."""
+
+    first_step: int
+    tonight: int
+    said: dict[str, tuple[float, float]]
+
+
+@dataclass(frozen=True)
+class AlertLeg:
+    title: str | None
+    espn_id: str | None
+    path: str | None
+    live: bool
+
+
+def bet_alert_state(tickers: Sequence[str], *, conn: psycopg.Connection | None = None) -> BetAlertState:
+    with _brief_conn(conn) as c:
+        first, tonight, said = c.execute(BET_ALERT_STATE_SQL, {"tickers": list(tickers)}).fetchone()
+    return BetAlertState(int(first), int(tonight), {k: (float(s), float(o)) for k, (s, o) in said.items()})
+
+
+def bet_alert_legs(tickers: Sequence[str], *, conn: psycopg.Connection | None = None) -> dict[str, AlertLeg]:
+    if not tickers:
+        return {}
+    with _brief_conn(conn) as c:
+        return {t: AlertLeg(*rest) for t, *rest in c.execute(BET_ALERT_LEGS_SQL, {"tickers": list(tickers)}).fetchall()}
+
+
+def bet_alert_save(rows: Sequence[Mapping[str, Any]], *, conn: psycopg.Connection | None = None) -> None:
+    with _brief_conn(conn) as c, c.transaction(), c.cursor() as cur:
+        cur.executemany(BET_ALERT_SAVE_SQL, list(rows))

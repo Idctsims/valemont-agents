@@ -2,13 +2,14 @@
 
 import { CaretDown } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 
+import { setAlertStep } from "@/app/(app)/betting/mybets/actions";
 import { LegBlocks, LegItem, MoneyLine, doneBlocks, openBlocks, plColour, useLive, useNight } from "@/components/betting/bet-pieces";
 import { Face, startText } from "@/components/betting/parlay-card";
 import { Segmented } from "@/components/betting/segmented";
 import {
-  clockAt, lastPlay, livePage, lostToday, pct, photoOf, playWords, pricedAt, type LiveBet, type LivePage, type Night, type Ride,
+  ALERT_STEPS, alertWords, clockAt, lastPlay, livePage, lostToday, pct, photoOf, playWords, pricedAt, type AlertStep, type LiveBet, type LivePage, type Night, type Ride,
 } from "@/lib/betting/live-bets";
 import {
   PAGE_BETS, PERIODS, SHOWS, betTitle, byCloseness, curvePoints, dayName, doneLine, money, openNote, shortDay, signedMoney,
@@ -338,7 +339,36 @@ function StandsOut({ f }: { f: MyBetsHome["facts"] }) {
   );
 }
 
-export function MyBetsView({ page, night: first, show, limit }: { page: MyBetsHome; night: Night | null; show: Show; limit: number }) {
+/** When the phone says a bet is worth a look (db/113). The owner decides, and sells by hand on Kalshi. */
+function Alerts({ first }: { first: AlertStep }) {
+  const [step, setStep] = useState(first);
+  const [error, setError] = useState("");
+  const [saving, start] = useTransition();
+  const pick = (to: AlertStep) => {
+    if (to === step || saving) return;
+    const was = step;
+    setStep(to);
+    setError("");
+    start(async () => {
+      const r = await setAlertStep(to).catch(() => null);
+      if (r?.ok) return;
+      setStep(was);
+      setError(r ? r.error : "You're offline. The alert setting didn't save.");
+    });
+  };
+  return (
+    <section aria-labelledby="my-bets-alerts" data-testid="my-bets-alerts" aria-busy={saving}>
+      <h2 id="my-bets-alerts" className="font-display text-2xl text-text">Cash-out alerts</h2>
+      <p aria-live="polite" className="mb-3 mt-1 text-sm text-text-muted">{alertWords(step)}</p>
+      <Segmented label="Cash-out alerts" options={ALERT_STEPS} value={step} name={(s) => (s === "0" ? "Off" : `${s}x`)} testid="my-bets-alert" onChange={pick} />
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-danger">{error}</p>}
+    </section>
+  );
+}
+
+export function MyBetsView({ page, night: first, alerts, show, limit }: {
+  page: MyBetsHome; night: Night | null; alerts: AlertStep | null; show: Show; limit: number;
+}) {
   const { live, now } = useLive(page.open, page.as_of);
   const [on, setOn] = useState(false);
   const night = useNight(first, page.open.length > 0, on);
@@ -394,6 +424,7 @@ export function MyBetsView({ page, night: first, show, limit }: { page: MyBetsHo
         <div className="mt-9 grid gap-9 lg:grid-bets lg:items-start lg:gap-x-14">
           <div className="flex min-w-0 flex-col gap-9 lg:col-start-2">
             {!lp.playing && open}
+            {alerts !== null && <Alerts first={alerts} />}
             {page.counts.all > 0 && <StandsOut f={page.facts} />}
           </div>
           <div className="min-w-0 lg:col-start-1 lg:row-start-1"><History page={page} show={show} limit={limit} /></div>
