@@ -210,6 +210,20 @@
   --vm-linen: #2a2722;
 }
 
+/* The rack is a dark room with the lights on the clothes, day and night. */
+.rack-wall {
+  color-scheme: dark;
+  --vm-bg: #16181d;
+  --vm-surface: #2b2f38;
+  --vm-surface-2: #3a3f4a;
+  --vm-surface-3: #4a505d;
+  --vm-border: #4a505d;
+  --vm-text: #ffffff;
+  --vm-text-muted: #b9bfcb;
+  --vm-accent-ink: #ffd34d;
+  --vm-danger: #ff9d8a;
+}
+
 /* The redesign's scenes (owner, Dec 29): the same in both themes, because a
    picture has its own light. Home's sky by the hour, words on it, and the
    solid tiles. */
@@ -301,6 +315,21 @@
   --fit-works: #23804a;
   --fit-clash: #b8442f;
   --hunt-tile: #ffffff;
+  /* The rack's display wall. */
+  --wall: #16181d;
+  --wall-case: #2d3038;
+  --wall-dark-1: #0f1115;
+  --wall-dark-2: #1a1d23;
+  --wall-lit-1: #fff6dc;
+  --wall-lit-2: #f0c983;
+  --wall-lit-3: #c99a55;
+  --wall-tag: #fffdf4;
+  --stage-amber: #a3622a;
+  --stage-sky: #35588c;
+  --stage-plum: #7a2a3a;
+  --stage-denim: #2f5f86;
+  --stage-green: #3f6b4a;
+  --stage-rose: #8a4256;
   /* Inspo's corkboard: its frame is the page. */
   --cork: #c08c55;
   --cork-dark: #a8763f;

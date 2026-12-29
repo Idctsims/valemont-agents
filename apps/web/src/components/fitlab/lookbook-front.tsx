@@ -15,7 +15,9 @@ const SECTIONS = [
   ["things", "Spaces and gear", "/lookbook/things"], ["style", "Your style", "/lookbook/style"], ["profile", "Your sizes", "/lookbook/profile"],
 ] as const;
 
-export function LookbookFront({ pieces, looks, day, title }: { pieces: BoardPiece[]; looks: ExtractionSummary[]; day: number; title: string }) {
+export function LookbookFront({ pieces, looks, day, title, wearing = null }: {
+  pieces: BoardPiece[]; looks: ExtractionSummary[]; day: number; title: string; wearing?: number | null;
+}) {
   const wants = pieces.filter((p) => p.status === "want");
   return (
     <div className="look">
@@ -24,7 +26,7 @@ export function LookbookFront({ pieces, looks, day, title }: { pieces: BoardPiec
         <nav aria-label="Lookbook" data-testid="lookbook-nav" className="closet-nav">
           {SECTIONS.map(([key, label, href]) => <Link key={key} href={href} data-testid={`lookbook-tab-${key}`}>{label}</Link>)}
         </nav>
-        <Closet key={pieces.map((p) => p.id).join()} pieces={pieces} day={day} title={title} />
+        <Closet key={`${wearing}:${pieces.map((p) => p.id).join()}`} pieces={pieces} day={day} title={title} wearing={wearing} />
       </section>
 
       <section className="look-block" aria-labelledby="steal-h">

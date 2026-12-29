@@ -47,9 +47,13 @@ const SHELF = [
 
 const VERDICT: Record<Verdict, string> = { works: "Works", close: "Close", clashes: "Clashes" };
 
-export function Closet({ pieces, day, title }: { pieces: BoardPiece[]; day: number; title: string }) {
+export function Closet({ pieces, day, title, wearing }: { pieces: BoardPiece[]; day: number; title: string; wearing: number | null }) {
   const router = useRouter();
-  const [on, setOn] = useState<number[]>(() => outfitFor(pieces, day));
+  const [on, setOn] = useState<number[]>(() => {
+    const today = outfitFor(pieces, day);
+    const pick = pieces.find((p) => p.id === wearing);
+    return pick && !today.includes(pick.id) ? wear(today, pick, pieces) : today;
+  });
   const [verdict, setVerdict] = useState<{ key: string; verdict: Verdict; summary: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, run] = useTransition();
@@ -108,7 +112,7 @@ export function Closet({ pieces, day, title }: { pieces: BoardPiece[]; day: numb
         })}
       </div>
 
-      <section className="tonight" aria-labelledby="tonight-h" aria-busy={busy}>
+      <section id="tonight" className="tonight" aria-labelledby="tonight-h" aria-busy={busy}>
         <div className="tonight-fit" data-testid="tonight-fit">
           {layout.length === 0 ? <p>Tap a piece to put it on.</p> : layout.map((l, i) => (
             <span key={l.piece_id} className="tonight-piece" style={placedStyle(l)}><PieceCut piece={worn[i]} /></span>

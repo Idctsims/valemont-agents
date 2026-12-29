@@ -3,54 +3,67 @@
 import { useState, useTransition } from "react";
 
 import { editPiece } from "@/app/(app)/lookbook/rack/actions";
-import { button, chip } from "@/components/ui/button";
 import { SLOTS, SLOT_LABEL } from "@/lib/fitlab/match";
 
-// A piece's edits (db/098 allows only status, slot, category, title, brand,
-// color and notes to change). Archived pieces leave the Rack's main view.
+// Fix the details (owner, Dec 1 and 29): everything about a piece that may
+// change (db/098: its name, brand, color, what it is, where it goes, whether
+// it's yours, and a note). The link and where it came from never do.
 
-const field =
-  "tap w-full rounded-inner border border-border bg-surface-2 px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-accent";
+type Values = { title: string; brand: string; color: string; category: string; slot: string; status: string; notes: string };
 
-export function PieceEdit({ id, status, slot, notes }: { id: number; status: string; slot: string; notes: string | null }) {
-  const [busy, start] = useTransition();
-  const [note, setNote] = useState(notes ?? "");
+export function PieceEdit({ id, ...now }: {
+  id: number; title: string | null; brand: string | null; color: string | null; category: string; slot: string; status: string; notes: string | null;
+}) {
+  const fresh = (): Values => ({ ...now, title: now.title ?? "", brand: now.brand ?? "", color: now.color ?? "", notes: now.notes ?? "" });
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState<Values>(fresh);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [busy, start] = useTransition();
+  const set = (k: keyof Values) => (e: { target: { value: string } }) => setV((prev) => ({ ...prev, [k]: e.target.value }));
 
-  function save(patch: { status?: string; slot?: string; notes?: string }) {
+  function save(e: React.FormEvent) {
+    e.preventDefault();
     start(async () => {
-      const res = await editPiece({ id, ...patch });
+      const res = await editPiece({ id, ...v });
       setError(res.ok ? null : res.error);
-      setSaved(res.ok);
+      if (res.ok) setOpen(false);
     });
   }
 
+  if (!open) {
+    return (
+      <>
+        {now.notes && <p className="piece-note">{now.notes}</p>}
+        <button type="button" data-testid="piece-edit-open" className="look-quiet" onClick={() => { setV(fresh()); setOpen(true); }}>Fix the details</button>
+      </>
+    );
+  }
   return (
-    <div className="flex flex-col gap-5" aria-busy={busy}>
-      <div className="flex flex-wrap gap-2">
-        {([["want", "Want"], ["owned", "Own it"], ["archived", "Archive"]] as const).map(([v, l]) => (
-          <button key={v} type="button" data-testid={`piece-status-${v}`} aria-pressed={status === v} className={chip(status === v)}
-                  disabled={busy} onClick={() => save({ status: v })}>{l}</button>
-        ))}
-      </div>
-      <label className="flex max-w-xs flex-col gap-1.5">
-        <span className="text-sm text-text">Slot</span>
-        <select data-testid="piece-slot" className={field} defaultValue={slot} disabled={busy} onChange={(e) => save({ slot: e.target.value })}>
+    <form onSubmit={save} data-testid="piece-edit-form" aria-busy={busy} className="look-form">
+      {([["title", "Name", 200, "Heavyweight chore coat"], ["brand", "Brand", 120, "DXL"], ["color", "Color", 60, "Olive"],
+         ["category", "What it is", 80, "Coat"]] as const).map(([k, label, max, ph]) => (
+        <label key={k}>{label}
+          <input data-testid={`piece-edit-${k}`} className="look-in" value={v[k]} maxLength={max} placeholder={ph} onChange={set(k)} />
+        </label>
+      ))}
+      <label>Where it goes
+        <select data-testid="piece-slot" className="look-pick" value={v.slot} onChange={set("slot")}>
           {SLOTS.map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
         </select>
       </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm text-text">Notes</span>
-        <textarea data-testid="piece-notes" rows={3} maxLength={1000} className={`${field} py-3`} value={note} onChange={(e) => setNote(e.target.value)} />
+      <label>Yours?
+        <select data-testid="piece-status" className="look-pick" value={v.status} onChange={set("status")}>
+          <option value="owned">I own it</option><option value="want">I want it</option><option value="archived">Put away</option>
+        </select>
       </label>
-      <div className="flex items-center gap-3">
-        <button type="button" data-testid="piece-save-notes" className={button.secondary} disabled={busy} onClick={() => save({ notes: note })}>
-          Save notes
-        </button>
-        {saved && !busy && <span className="text-sm text-text-muted">Saved.</span>}
+      <label className="look-wide">A note
+        <textarea data-testid="piece-notes" rows={2} maxLength={1000} className="look-in" value={v.notes} onChange={set("notes")} />
+      </label>
+      <div className="look-acts look-wide">
+        <button type="submit" data-testid="piece-edit-save" className="look-go" disabled={busy}>{busy ? "Saving" : "Save"}</button>
+        <button type="button" className="look-soft" disabled={busy} onClick={() => { setOpen(false); setError(null); }}>Cancel</button>
       </div>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    </div>
+      {error && <p role="alert" className="look-wide text-sm text-danger">{error}</p>}
+    </form>
   );
 }

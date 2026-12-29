@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 
 import { pieceFromUpload } from "@/app/(app)/lookbook/rack/actions";
-import { button } from "@/components/ui/button";
 import { fromUpload } from "@/lib/fitlab/piece-edit";
 import type { PieceUpload } from "@/lib/fitlab/piece-uploads";
 
@@ -32,46 +31,40 @@ export function PieceUploads({ pieceId, uploads }: { pieceId: number; uploads: P
   }
 
   return (
-    <section aria-labelledby="piece-uploads-h" data-testid="piece-uploads" aria-busy={busy} className="flex flex-col gap-3">
-      <h2 id="piece-uploads-h" className="font-display text-2xl text-text">Screenshots of this piece</h2>
-      <ul className="flex flex-col gap-3">
+    <section aria-label="Photos you added" data-testid="piece-uploads" aria-busy={busy} className="piece-ups">
+      <ul>
         {uploads.map((u) => {
           const can = fromUpload(u.page);
           const read = [u.page?.title, money(u.page?.price ?? null, u.page?.currency ?? null), u.page?.sizes.length ? `sizes ${u.page.sizes.map((s) => s.label).join(", ")}` : null]
-            .filter(Boolean).join(" · ");
+            .filter(Boolean).join(", ");
           return (
-            <li key={u.itemId} data-testid="piece-upload" data-status={u.status} className="grid grid-cols-swap items-start gap-3 rounded-inner border border-border p-3">
-              <span className="relative block aspect-square overflow-hidden rounded-tile bg-surface-2">
-                {u.imageUrl && (
-                  // A signed, private, 10-minute link from our own bucket: next/image can't optimize it.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={u.imageUrl} alt="" className="absolute inset-0 size-full object-cover" />
-                )}
-              </span>
-              <span className="col-span-3 flex min-w-0 flex-col gap-1.5 text-sm">
-                <span className="font-mono text-xs text-text-muted">{when(u.at)}</span>
+            <li key={u.itemId} data-testid="piece-upload" data-status={u.status}>
+              {u.imageUrl ? (
+                // A signed, private, 10-minute link from our own bucket: next/image can't optimize it.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={u.imageUrl} alt="" />
+              ) : <span className="found-none" />}
+              <div>
                 {u.status === "detected" ? (
                   <>
-                    <span className="text-text">{read || "No product page was read from it."}</span>
-                    {done[u.itemId] ? (
-                      <span data-testid="piece-upload-done" className="text-text-muted">{done[u.itemId]}</span>
-                    ) : (
-                      <span className="flex flex-wrap gap-1">
+                    <p>{read || "A photo, no shop page in it."} <small>{when(u.at)}</small></p>
+                    {done[u.itemId] ? <p data-testid="piece-upload-done">{done[u.itemId]}</p> : (
+                      <span className="found-acts">
                         {can.details && (
-                          <button type="button" data-testid="piece-upload-details" className={button.secondary} disabled={busy}
+                          <button type="button" data-testid="piece-upload-details" disabled={busy}
                                   onClick={() => take(u.itemId, true, false, "Price and sizes added.")}>Use its price and sizes</button>
                         )}
-                        <button type="button" data-testid="piece-upload-photo" className={button.ghost} disabled={busy}
+                        <button type="button" data-testid="piece-upload-photo" disabled={busy}
                                 onClick={() => take(u.itemId, false, true, "Added as a photo.")}>Add as a photo</button>
                       </span>
                     )}
                   </>
                 ) : (
-                  <span className={u.status === "queued" ? "text-text-muted" : "text-danger"}>
-                    {u.status === "queued" ? "Reading it (about a minute). Reload to see what it shows." : `${u.status === "stuck" ? "Stuck" : "Failed"}: ${u.reason ?? "unknown"}`}
-                  </span>
+                  <p className={u.status === "queued" ? "" : "text-danger"}>
+                    {u.status === "queued" ? "Looking it over. Come back in a minute." : `${u.status === "stuck" ? "Stuck" : "Didn't work"}: ${u.reason ?? "try it again"}`}
+                  </p>
                 )}
-              </span>
+              </div>
             </li>
           );
         })}
