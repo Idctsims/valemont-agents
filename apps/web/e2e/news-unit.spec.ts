@@ -9,8 +9,7 @@ import { HOME_TOP, NEWS_CHIPS, categoryFromParam, feedHref } from "../src/lib/fe
 test.describe("category chips", () => {
   test("the owner's seven, in order, keyed by the db/042 categories", () => {
     expect(NEWS_CHIPS.map((c) => c.label)).toEqual([
-      "All", "Deals & Capital", "Hospitality & Real Estate", "Sports Business", "Film/TV & Music",
-      "Luxury & Marine", "Betting & Markets",
+      "Everything", "Deals", "Property", "Sports biz", "Showbiz", "Yachts and luxury", "Betting",
     ]);
     expect(NEWS_CHIPS.map((c) => c.category)).toEqual([
       null, "deals", "hospitality", "sports_business", "film_music", "luxury_marine", "betting",

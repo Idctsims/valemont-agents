@@ -263,6 +263,14 @@
   --office-mint: #cfe3d5;
   --office-rose: #d8737a;
   --office-lilac: #a99bd0;
+  /* A story with no picture. */
+  --hue-0: #17462f;
+  --hue-1: #1f4e79;
+  --hue-2: #7a2b1f;
+  --hue-3: #35265c;
+  --hue-4: #14405a;
+  --hue-5: #5a1830;
+  --hue-6: #3b3a34;
   /* Ventures: the bay. */
   --bay-water: #3aa7ab;
   --bay-deep: #2f979d;

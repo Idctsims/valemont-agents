@@ -35,6 +35,7 @@
     "recharts": "3.10.1",
     "server-only": "^0.0.1",
     "serwist": "9.5.13",
+    "sharp": "0.35.5",
     "streamdown": "2.7.0",
     "ts-fsrs": "5.4.2",
     "use-stick-to-bottom": "1.1.6",

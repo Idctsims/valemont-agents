@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 
 import { headers } from "next/headers";
-import Link from "next/link";
 
-import { FeedSection } from "@/components/feed/feed-section";
-import { ChipFace } from "@/components/ui/chip";
-import { PageHeader } from "@/components/ui/page-header";
+import { WallSection } from "@/components/feed/wall-section";
 import { requireOwner } from "@/lib/auth";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
 import { forYouStories, latestStories } from "@/lib/feed/data";
@@ -46,44 +43,23 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   const now = Date.now();
 
   return (
-    <>
-      <PageHeader label="Home" title="News">
-        <Link
-          href="/sports"
-          data-testid="news-to-sports"
-          className="tap -ml-3 mt-2 inline-flex items-center rounded-pill px-3 text-sm font-medium text-accent transition-colors hover:bg-surface-2"
-        >
-          Sports →
-        </Link>
-      </PageHeader>
-
-      <nav aria-label="Category" data-testid="category-chips" className="-ml-1 flex flex-wrap items-center lg:max-w-3xl">
-        {NEWS_CHIPS.map((c) => {
-          const selected = c.category === category;
-          return (
-            <Link
-              key={c.label}
-              href={feedHref("/news", { tab, category: c.category, anchor: false })}
-              data-testid={`category-chip-${c.category ?? "all"}`}
-              aria-current={selected ? "page" : undefined}
-              className="tap group inline-flex items-center justify-center px-1"
-            >
-              <ChipFace selected={selected}>{c.label}</ChipFace>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <FeedSection
-        tab={tab}
-        stories={feed.stories}
-        page={page}
-        hasMore={feed.hasMore}
-        now={now}
-        pillar="home"
-        base="/news"
-        category={category}
-      />
-    </>
+    <WallSection
+      name="News"
+      pillar="home"
+      tab={tab}
+      tabHref={(t) => feedHref("/news", { tab: t, category, anchor: false })}
+      chips={NEWS_CHIPS.map((c) => ({
+        key: c.category ?? "all", label: c.label, on: c.category === category,
+        href: feedHref("/news", { tab, category: c.category, anchor: false }),
+      }))}
+      chipTestId="category-chip"
+      chipsLabel="Category"
+      stories={feed.stories}
+      page={page}
+      pageHref={(p) => feedHref("/news", { tab, category, page: p, anchor: false })}
+      hasMore={feed.hasMore}
+      now={now}
+      empty={category ? "Nothing here yet. Everything has the rest." : "No stories yet. They come in every half hour."}
+    />
   );
 }

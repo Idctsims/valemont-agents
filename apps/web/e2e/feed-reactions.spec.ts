@@ -9,12 +9,10 @@ import { addTestStory, hasOwner, runPrefix, signIn, storyReactions, useE2eMarker
 // nothing. Each test seeds its own story and touches only it.
 //
 //   * the buttons never open the publisher; Love marks and toggles;
-//   * Not interested and Neutral remove the card with an Undo toast; Undo
-//     writes 'undo' and brings it back; a reload keeps a dismissed card gone;
-//   * swipe right = Love, swipe left = Not interested, neither opens it; the
-//     reveal's icon never clips;
+//   * Not interested moves the reader on, with an Undo toast; Undo writes
+//     'undo' and brings it back; a reload keeps a dismissed story gone;
 //   * opening the publisher writes one 'open' row (the beacon);
-//   * the tabs, aligned with the cards; /settings/feed for the owner, whose
+//   * the tabs; /settings/feed for the owner, whose
 //     pending count never includes a reaction on a test story.
 
 test.skip(!hasOwner, "set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD to run");
@@ -61,67 +59,39 @@ async function settled() {
   await expect(page.getByTestId("feed-latest")).toHaveAttribute("aria-busy", "false");
 }
 
-/** Scroll to mid-screen, clear of the sticky top bar and the dock's raised
- * Wags button (scrollIntoViewIfNeeded leaves an element that already counts
- * as visible behind them; see feed.spec). */
-async function centre(target: Locator) {
-  await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
-}
+const reader = () => page.getByTestId("reader");
+const open = (card: Locator) => card.getByTestId("photo-open").click();
 
-/** Press the centre of a button by coordinates, as a finger does. */
-async function tap(target: Locator) {
-  await centre(target);
-  const box = (await target.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-}
-
-/** Drag the card body horizontally by `dx` px, pointer down to up. */
-async function swipe(card: Locator, dx: number) {
-  await centre(card.getByTestId("feed-summary"));
-  const box = (await card.getByTestId("feed-summary").boundingBox())!;
-  const y = box.y + box.height / 2;
-  const x = box.x + box.width / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + dx / 2, y, { steps: 6 });
-  await page.mouse.move(x + dx, y, { steps: 6 });
-  await page.mouse.up();
-}
-
-test("Love marks the card, a second tap takes it back, and the publisher never opens", async () => {
+test("Love marks the story, a second tap takes it back, and the publisher never opens", async () => {
   const { id, card } = await seed("love button");
   opened.length = 0;
-  const love = card.getByTestId("react-love");
-  await tap(love);
+  await open(card);
+  const love = reader().getByTestId("react-love");
+  await love.click();
   await expect(love).toHaveAttribute("aria-pressed", "true");
   await settled();
   await page.reload();
-  await expect(card).toHaveCount(1);
-  await expect(card.getByTestId("react-love")).toHaveAttribute("aria-pressed", "true");
-  await tap(card.getByTestId("react-love"));
-  await expect(card.getByTestId("react-love")).toHaveAttribute("aria-pressed", "false");
+  await expect(card).toHaveAttribute("data-loved", "true");
+  await open(card);
+  await love.click();
+  await expect(love).toHaveAttribute("aria-pressed", "false");
   await settled();
   expect(opened).toEqual([]);
   expect((await storyReactions(id)).map((r) => `${r.pillar}:${r.reaction}`)).toEqual(["home:love", "home:undo"]);
 });
 
-test("Not interested removes the card with an Undo toast; Undo brings it back", async () => {
+test("Not interested moves on to the next story, with Undo", async () => {
   const { id, title, card } = await seed("not interested button");
   opened.length = 0;
-  await tap(card.getByTestId("react-not-interested"));
+  await open(card);
+  await reader().getByTestId("react-not-interested").click();
+  await expect(reader().getByTestId("reader-title")).not.toHaveText(title);
   await expect(card).toHaveCount(0);
   const toast = page.getByTestId("feed-toast");
-  await expect(toast).toContainText("Not interested");
-  await expect(toast).toContainText(title);
-  await settled();
-  // Undo is fully on a 390 px screen and nothing covers it (2026-10-12: a long
-  // headline pushed it off-screen, so the tap missed and the toast stayed).
+  await expect(toast).toContainText(`Not interested: ${title}`);
   const undo = page.getByTestId("feed-undo");
   await expect(undo).toBeInViewport({ ratio: 1 });
-  const ub = (await undo.boundingBox())!;
-  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-testid]")?.getAttribute("data-testid"), [ub.x + ub.width / 2, ub.y + ub.height / 2]);
-  expect(hit).toBe("feed-undo");
-  await tap(undo);
+  await undo.click();
   await expect(toast).toHaveCount(0);
   await expect(card).toHaveCount(1);
   await settled();
@@ -129,80 +99,26 @@ test("Not interested removes the card with an Undo toast; Undo brings it back", 
   expect((await storyReactions(id)).map((r) => r.reaction)).toEqual(["not_interested", "undo"]);
 });
 
-test("Neutral removes the card, and it stays gone after a reload", async () => {
-  const { id, card } = await seed("neutral button");
-  await tap(card.getByTestId("react-neutral"));
-  await expect(card).toHaveCount(0);
-  // "Removed", never "Hidden": that word is the Not interested count's alone.
-  await expect(page.getByTestId("feed-toast")).toContainText("Removed ·");
-  await expect(page.getByTestId("feed-toast")).not.toContainText("Hidden");
+test("a story marked not interested stays gone after a reload", async () => {
+  const { id, card } = await seed("stays gone");
+  await open(card);
+  await reader().getByTestId("react-not-interested").click();
   await settled();
   await page.reload();
   await expect(page.getByTestId("feed-latest")).toBeVisible();
   await expect(page.locator(`[data-story="${id}"]`)).toHaveCount(0);
-  expect((await storyReactions(id)).map((r) => r.reaction)).toEqual(["neutral"]);
-});
-
-test("swipe right is Love and swipe left is Not interested; neither opens the publisher", async () => {
-  const a = await seed("swipe right");
-  opened.length = 0;
-  await swipe(a.card, 140);
-  await expect(a.card.getByTestId("react-love")).toHaveAttribute("aria-pressed", "true");
-  await settled();
-  const b = await seed("swipe left");
-  await swipe(b.card, -140);
-  await expect(b.card).toHaveCount(0);
-  await expect(page.getByTestId("feed-toast")).toContainText("Not interested");
-  await settled();
-  // A short drag is neither.
-  const c = await seed("short drag");
-  await swipe(c.card, 30);
-  await page.waitForTimeout(500);
-  await expect(c.card.getByTestId("react-love")).toHaveAttribute("aria-pressed", "false");
-  // Mid-swipe, at every distance, the reveal is exactly the uncovered strip,
-  // carries no text, and its icon is either absent or wholly inside it
-  // (2026-10-12: the labels clipped to "LO" and "ED"). Released at zero, so
-  // nothing is written.
-  await centre(c.card.getByTestId("feed-summary"));
-  const sb = (await c.card.getByTestId("feed-summary").boundingBox())!;
-  const [x0, y0] = [sb.x + sb.width / 2, sb.y + sb.height / 2];
-  await page.mouse.move(x0, y0);
-  await page.mouse.down();
-  for (const dx of [12, 24, 31, 32, 48, 64, 72, 100, -12, -24, -31, -32, -48, -64, -72, -100]) {
-    await page.mouse.move(x0 + dx, y0, { steps: 4 });
-    const reveal = c.card.getByTestId("feed-swipe-reveal");
-    await expect(reveal).toHaveText("");
-    const rb = (await reveal.boundingBox())!;
-    const cb = (await c.card.boundingBox())!;
-    expect(Math.abs(rb.width - Math.abs(dx))).toBeLessThanOrEqual(1);
-    expect(dx > 0 ? rb.x - cb.x : cb.x + cb.width - (rb.x + rb.width)).toBeLessThanOrEqual(1);
-    const icon = reveal.locator("svg");
-    if (Math.abs(dx) < 32) {
-      await expect(icon).toHaveCount(0);
-    } else {
-      const ib = (await icon.boundingBox())!;
-      expect(ib.x).toBeGreaterThanOrEqual(rb.x);
-      expect(ib.x + ib.width).toBeLessThanOrEqual(rb.x + rb.width);
-    }
-  }
-  await page.mouse.move(x0, y0, { steps: 4 });
-  await page.mouse.up();
-  await page.waitForTimeout(500);
-  expect(opened).toEqual([]);
-  expect((await storyReactions(a.id)).map((r) => r.reaction)).toEqual(["love"]);
-  expect((await storyReactions(b.id)).map((r) => r.reaction)).toEqual(["not_interested"]);
-  expect(await storyReactions(c.id)).toEqual([]);
+  expect((await storyReactions(id)).map((r) => r.reaction)).toEqual(["not_interested"]);
 });
 
 test("opening the publisher writes one 'open' row", async () => {
   const { id, card } = await seed("open beacon");
-  await centre(card.getByTestId("feed-link"));
-  const box = (await card.getByTestId("feed-link").boundingBox())!;
-  const [popup] = await Promise.all([context.waitForEvent("page"), page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)]);
+  await open(card);
+  const link = reader().getByTestId("feed-link");
+  const [popup] = await Promise.all([context.waitForEvent("page"), link.click()]);
   await popup.close();
   await expect.poll(async () => (await storyReactions(id)).map((r) => r.reaction), { timeout: 10_000 }).toEqual(["open"]);
   // A second open inside ten minutes is not more signal.
-  const [again] = await Promise.all([context.waitForEvent("page"), page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)]);
+  const [again] = await Promise.all([context.waitForEvent("page"), link.click()]);
   await again.close();
   await page.waitForTimeout(1500);
   expect((await storyReactions(id)).map((r) => r.reaction)).toEqual(["open"]);
@@ -218,11 +134,6 @@ test("the tabs on /news: For you is the default, Latest is one tap away", async 
   await expect(page).toHaveURL(/feed=latest/);
   await expect(page.getByTestId("feed-tab-latest")).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("feed-latest")).toBeVisible();
-  // The tab row's first pill starts on the cards' left edge (2026-10-12: it
-  // started 12 px left of it).
-  const pill = (await page.getByTestId("feed-tab-for-you").boundingBox())!;
-  const card = (await page.getByTestId("feed-latest").getByTestId("feed-card").first().boundingBox())!;
-  expect(Math.abs(pill.x - card.x)).toBeLessThanOrEqual(1);
 });
 
 test("/settings/feed shows the profile, the follows and the rebuilds", async () => {
@@ -258,8 +169,9 @@ test("a reaction on a test story never counts on /settings/feed", async () => {
   const pending = page.getByTestId("profile-pending");
   const before = await pending.textContent();
   const { card } = await seed("pending count");
-  await tap(card.getByTestId("react-love"));
-  await expect(card.getByTestId("react-love")).toHaveAttribute("aria-pressed", "true");
+  await open(card);
+  await reader().getByTestId("react-love").click();
+  await expect(reader().getByTestId("react-love")).toHaveAttribute("aria-pressed", "true");
   await settled();
   await page.goto("/settings/feed");
   await expect(pending).toHaveText(before!);

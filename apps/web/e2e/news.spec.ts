@@ -45,7 +45,7 @@ test("the category chips keep their choice in the URL, through the tabs", async 
   await expect(page).toHaveURL(/\/news\?category=deals$/);
   await expect(page.getByTestId("category-chip-deals")).toHaveAttribute("aria-current", "page");
   await page.getByTestId("feed-tab-latest").click();
-  await expect(page).toHaveURL(/\/news\?category=deals&feed=latest#stories$/);
+  await expect(page).toHaveURL(/\/news\?category=deals&feed=latest$/);
   await page.getByTestId("category-chip-betting").click();
   await expect(page).toHaveURL(/\/news\?category=betting&feed=latest$/);
   await expect(page.getByTestId("feed-tab-latest")).toHaveAttribute("aria-current", "page");
@@ -53,7 +53,6 @@ test("the category chips keep their choice in the URL, through the tabs", async 
   await expect(page.getByTestId("category-chip-betting")).toHaveAttribute("aria-current", "page");
   await page.goto("/news?category=gossip");
   await expect(page.getByTestId("category-chip-all")).toHaveAttribute("aria-current", "page");
-  await expect(page.getByTestId("news-to-sports")).toHaveAttribute("href", "/sports");
 });
 
 test("a chip shows only its category", async () => {
@@ -83,7 +82,8 @@ test("a Love on /news is a Home reaction", async () => {
   const id = await addTestNewsStory({ category: "hospitality", title, summary: "A test story.", url: `https://publisher.e2e.invalid/news-love-${stamp}` });
   await page.goto("/news?category=hospitality&feed=latest");
   const card = page.getByTestId("feed-latest").getByTestId("feed-card").filter({ hasText: title });
-  await card.getByTestId("react-love").click();
+  await card.getByTestId("photo-open").click();
+  await page.getByTestId("reader").getByTestId("react-love").click();
   await expect(page.getByTestId("feed-latest")).toHaveAttribute("aria-busy", "false");
   await expect.poll(() => storyReactions(id)).toEqual([{ pillar: "home", reaction: "love" }]);
 });
