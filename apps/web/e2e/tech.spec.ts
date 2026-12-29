@@ -8,8 +8,8 @@ import { addTestTechStory, hasOwner, runPrefix, signIn, storyReactions, useE2eMa
 // Signed in as the owner's REAL account, on TEST rows only (db/045
 // add_test_tech_story: is_test, from the official test source, the e2e
 // marker):
-//   * the chips keep their choice in the URL, through the tabs;
-//   * a chip shows only its category; the card carries the Official tag;
+//   * an app on the shelf keeps its choice in the URL;
+//   * an old category link shows only its category;
 //   * pillar separation: a Love on /tech writes pillar 'tech' only;
 //   * no tech story on /news (either tab), on Home or on /sports;
 //   * a test story is invisible without the marker, and has no story page.
@@ -56,64 +56,58 @@ test.describe("owner", () => {
     test.skip(testInfo.project.name !== "phone", "phone project");
   });
 
-  test("the chips keep their choice in the URL, through the tabs", async () => {
+  test("an app shows its own stories, and a second tap closes it", async () => {
     await page.goto("/tech");
-    await expect(page.getByTestId("category-chips").getByRole("link")).toHaveText([
-      "All", "Models & features", "Pricing & credits", "Tooling", "Agents", "Stack", "Community", "Repos",
-    ]);
-    await expect(page.getByTestId("category-chip-all")).toHaveAttribute("aria-current", "page");
-    await page.getByTestId("category-chip-pricing_credits").click();
-    await expect(page).toHaveURL(/\/tech\?category=pricing_credits$/);
-    await expect(page.getByTestId("category-chip-pricing_credits")).toHaveAttribute("aria-current", "page");
-    await page.getByTestId("feed-tab-latest").click();
-    await expect(page).toHaveURL(/\/tech\?category=pricing_credits&feed=latest#stories$/);
-    await expect(page.getByTestId("category-chip-pricing_credits")).toHaveAttribute("aria-current", "page");
-    // Changing the chip keeps the tab.
-    await page.getByTestId("category-chip-tooling").click();
-    await expect(page).toHaveURL(/\/tech\?category=tooling&feed=latest$/);
-    await expect(page.getByTestId("feed-tab-latest")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tech Hub");
+    await expect(page.getByTestId("tech-apps").locator("[aria-current]")).toHaveCount(0);
+    await page.getByTestId("tech-app-vercel").click();
+    await expect(page).toHaveURL(/\/tech\?app=vercel$/);
+    await expect(page.getByTestId("tech-app-vercel")).toHaveAttribute("aria-current", "page");
     await page.reload();
-    await expect(page.getByTestId("category-chip-tooling")).toHaveAttribute("aria-current", "page");
-    // A Home category is All here (Repos is a chip since Phase 2: e2e/repos.spec.ts).
-    await page.goto("/tech?category=deals");
-    await expect(page.getByTestId("category-chip-all")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("tech-app-vercel")).toHaveAttribute("aria-current", "page");
+    await page.getByTestId("tech-app-vercel").click();
+    await expect(page).toHaveURL(/\/tech$/);
+    // Something that isn't an app is the whole shelf.
+    await page.goto("/tech?app=deals");
+    await expect(page.getByTestId("tech-apps").locator("[aria-current]")).toHaveCount(0);
   });
 
-  test("a chip shows only its category, and the card is Official", async () => {
+  test("a category link still shows only its category", async () => {
     const stamp = Date.now();
-    const credits = `${P}credits chip ${stamp}`;
-    const tooling = `${P}tooling chip ${stamp}`;
+    const credits = `${P}credits ${stamp}`;
+    const tooling = `${P}tooling ${stamp}`;
     await addTestTechStory({ category: "pricing_credits", title: credits, summary: "A credits test story.", url: `https://publisher.e2e.invalid/credits-${stamp}` });
-    await addTestTechStory({ category: "tooling", title: tooling, summary: null, url: `https://publisher.e2e.invalid/tooling-${stamp}` });
+    const id = await addTestTechStory({ category: "tooling", title: tooling, summary: null, url: `https://publisher.e2e.invalid/tooling-${stamp}` });
     const cards = () => page.getByTestId("feed-latest").getByTestId("feed-card");
 
     await page.goto("/tech?category=pricing_credits&feed=latest");
     await expect(cards().filter({ hasText: credits })).toHaveCount(1);
     await expect(cards().filter({ hasText: tooling })).toHaveCount(0);
-    await expect(cards().filter({ hasText: credits }).getByTestId("feed-official")).toHaveText("Official");
-
-    await page.goto("/tech?category=tooling&feed=latest");
-    const headlineOnly = cards().filter({ hasText: tooling });
-    await expect(headlineOnly).toHaveCount(1);
-    // No summary yet: the headline and the Official tag, never hidden.
-    await expect(headlineOnly.getByTestId("feed-summary")).toHaveCount(0);
-    await expect(headlineOnly.getByTestId("feed-official")).toBeVisible();
-    await expect(cards().filter({ hasText: credits })).toHaveCount(0);
-
     await page.goto("/tech?feed=latest");
     await expect(cards().filter({ hasText: credits })).toHaveCount(1);
     await expect(cards().filter({ hasText: tooling })).toHaveCount(1);
+    // No summary yet: its page is the headline and the link, never hidden.
+    await page.goto(`/tech/story/${id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(tooling);
+    await expect(page.getByTestId("feed-summary")).toHaveCount(0);
+    await expect(page.getByTestId("feed-link")).toHaveAttribute("href", `https://publisher.e2e.invalid/tooling-${stamp}`);
   });
 
-  test("a Love on Tech is a tech reaction, never Home's or Sports'", async () => {
+  test("a Love on Tech is a tech reaction, never Home's or Sports'; Not for me can be undone", async () => {
     const stamp = Date.now();
     const title = `${P}love on tech ${stamp}`;
     const id = await addTestTechStory({ category: "agents", title, summary: "A test story.", url: `https://publisher.e2e.invalid/love-${stamp}` });
     await page.goto("/tech?category=agents&feed=latest");
-    const card = page.getByTestId("feed-latest").getByTestId("feed-card").filter({ hasText: title });
-    await card.getByTestId("react-love").click();
-    await expect(page.getByTestId("feed-latest")).toHaveAttribute("aria-busy", "false");
+    await page.getByTestId("feed-card").filter({ hasText: title }).getByRole("link").click();
+    await expect(page).toHaveURL(new RegExp(`/tech/story/${id}$`));
+    await page.getByTestId("react-love").click();
+    await expect(page.getByTestId("react-love")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("story-acts")).toHaveAttribute("aria-busy", "false");
     await expect.poll(() => storyReactions(id)).toEqual([{ pillar: "tech", reaction: "love" }]);
+    await page.getByTestId("react-not-interested").click();
+    await page.getByTestId("feed-undo").click();
+    await expect(page.getByTestId("feed-link")).toBeVisible();
+    await expect(page.getByTestId("story-acts")).toHaveAttribute("aria-busy", "false");
   });
 
   test("no tech story on /news, Home or /sports", async () => {
@@ -148,7 +142,9 @@ test.describe("owner", () => {
       await useE2eMarker(context, baseURL);
     }
     // The push's deep link reads real stories only: a test story is a 404.
+    await context.unroute(`${baseURL}/**`);
     const res = await page.goto(`/tech/story/${id}`);
     expect(res?.status()).toBe(404);
+    await useE2eMarker(context, baseURL);
   });
 });

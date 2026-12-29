@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { countApps, type TechApp } from "./apps";
 import { facesOf, type Face } from "./faces";
 import {
   PAGE_SIZE, REPO_TOPICS_SHOWN, hides, otherOutlets, starSurge, type FeedCategory, type FeedStory, type Pillar,
@@ -235,7 +236,7 @@ export async function storiesInOrder(
  * dismissed (neutral, not interested). `hasMore` when another page exists. */
 export async function latestStories(
   supabase: SupabaseClient,
-  opts: { pillar: Pillar; page: number; withTests?: boolean; sport?: Sport | null; category?: FeedCategory | null; words?: string[] },
+  opts: { pillar: Pillar; page: number; withTests?: boolean; sport?: Sport | null; category?: FeedCategory | null; words?: string[]; sources?: readonly string[]; official?: boolean },
 ): Promise<{ stories: FeedStory[]; hasMore: boolean }> {
   const from = (opts.page - 1) * PAGE_SIZE;
   // One extra row tells whether a next page exists.
@@ -246,7 +247,7 @@ export async function latestStories(
   let base: Base[];
   let meta: Meta[];
 
-  if (opts.withTests) {
+  if (opts.withTests && !opts.sources && !opts.official) {
     let q = supabase
       .from("stories")
       .select("id, title, summary, why_it_matters, item_count, is_test, lead_item_id, lead:content_items!stories_lead_item_fk(url, published_at, published_precision, source:sources(name, official))")
@@ -279,6 +280,8 @@ export async function latestStories(
     if (opts.sport) q = q.eq("sport", opts.sport);
     if (opts.category) q = q.eq("category", opts.category);
     if (opts.words) q = q.overlaps("entities", opts.words);
+    if (opts.sources) q = q.in("source_name", [...opts.sources]);
+    if (opts.official) q = q.eq("source_official", true);
     const { data, error } = await q
       .order("lead_published_at", { ascending: false })
       .order("id", { ascending: false })
@@ -354,10 +357,23 @@ export async function forYouStories(
   return finish(supabase, opts.pillar, rows.map(viewStory), rows.map(viewMeta), loved);
 }
 
+/** How many tech stories each app has from the last 24 hours. */
+export async function techFresh(supabase: SupabaseClient, now: number): Promise<Partial<Record<TechApp, number>>> {
+  const { data, error } = await supabase
+    .from("v_feed_stories")
+    .select("source_name")
+    .contains("pillars", ["tech"])
+    .gte("lead_published_at", new Date(now - 24 * 3600_000).toISOString())
+    .limit(500);
+  if (error) throw new Error(`Couldn't count what's new: ${error.message}`);
+  return countApps(((data ?? []) as { source_name: string }[]).map((r) => r.source_name));
+}
+
 /** One tech story by id, for the free-credits push's deep link
  * (/tech/story/[id]): real, kept, linkable, pillar tech (v_feed_stories), or
- * null. Its Love/Neutral/Not interested write pillar tech. */
-export async function techStory(supabase: SupabaseClient, id: number): Promise<FeedStory | null> {
+ * null; a test story only with the verified e2e marker. Its Love/Neutral/Not interested write pillar tech. */
+export async function techStory(supabase: SupabaseClient, id: number, withTests = false): Promise<FeedStory | null> {
+  if (withTests) return (await storiesInOrder(supabase, { pillar: "tech", ids: [id], withTests })).stories[0] ?? null;
   const { data, error } = await supabase
     .from("v_feed_stories")
     .select("id, title, summary, why_it_matters, item_count, lead_item_id, lead_url, lead_published_at, source_name, source_official, lead_published_precision")
