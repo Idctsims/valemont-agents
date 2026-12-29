@@ -54,7 +54,7 @@ test("brief screens", async ({ page }, testInfo) => {
     await shot(page, "home-brief", phone, theme);
 
     await page.goto("/brief");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(BODY.headline);
+    await expect(page.getByTestId("brief-headline")).toHaveText(BODY.headline);
     await shot(page, "brief", phone, theme);
     if (phone) await shot(page, "brief", phone, theme, true);
   }

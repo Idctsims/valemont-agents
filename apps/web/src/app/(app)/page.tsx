@@ -59,7 +59,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Hom
   const pick = recs.find((r) => r.tonight.length && r.posterPath) ?? recs.find((r) => r.posterPath);
   const poster = tmdbImage(pick?.posterPath, "w780");
   const tonight: Tonight | null = pick && poster
-    ? { name: pick.name, href: `/screening/${pick.kind}/${pick.tmdbId}`, poster, line: pick.tonight.length ? `Tonight on ${pick.tonight[0]}` : "For you tonight" }
+    ? { name: pick.name, href: `/screening/title/${pick.kind}/${pick.tmdbId}`, poster, line: pick.tonight.length ? `Tonight on ${pick.tonight[0]}` : "For you tonight" }
     : null;
   const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
   const games = slate.filter((r) => r.day === day || r.status === "live" || r.status === "delayed");

@@ -1,74 +1,75 @@
 import Link from "next/link";
 
-import { Fold } from "@/components/ui/fold";
+import type { BriefExtras } from "@/lib/brief/extras";
+import { daySteps } from "@/lib/brief/steps";
 import { briefDay, type Brief } from "@/lib/brief/types";
 
-import { AskWagsAboutThis, BriefLabel, OneMove, Sections } from "./brief-parts";
+import { AskWagsAboutThis, BriefLabel } from "./brief-parts";
+import { DayStep, Skyline } from "./day";
 
-// /brief and /brief/[date]: one brief, editorial, then the history. The
-// headline is the page's one hero; section titles in mono; lines as
-// hairline rows; the one move last and emphasized.
+// /brief and /brief/[date]: the brief as a day (the approved mock, owner, Dec
+// 29). Scroll and it goes from sunrise to night, each thing where it falls.
 
-export function BriefPage({ brief, history, day, isToday }: { brief: Brief | null; history: Brief[]; day: string; isToday: boolean }) {
+const SHOWN = 4;
+const weekday = (day: string) => new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+
+function Past({ rows }: { rows: Brief[] }) {
+  return (
+    <ul className="day-past">
+      {rows.map((b) => (
+        <li key={b.id}><Link href={`/brief/${b.date}`}><b>{briefDay(b.date)}</b><span>{b.body.headline}</span></Link></li>
+      ))}
+    </ul>
+  );
+}
+
+export function BriefPage({ brief, history, day, isToday, extras }: { brief: Brief | null; history: Brief[]; day: string; isToday: boolean; extras: BriefExtras | null }) {
   const past = history.filter((b) => b.date !== day);
   return (
-    <div data-testid="brief-page" className="lg:max-w-3xl">
-      {brief ? (
-        <article aria-label={`Morning brief, ${briefDay(brief.date)}`}>
-          <BriefLabel brief={brief} withDate />
-          <h1 data-testid="brief-headline" className="mt-3 font-display text-4xl text-text text-balance lg:text-display">
-            {brief.body.headline}
-          </h1>
-          {brief.body.sections.length > 0 && (
-            <div className="mt-12">
-              <Sections sections={brief.body.sections} />
+    <article data-testid="brief-page" aria-label={`Morning brief, ${briefDay(day)}`} className="scene day">
+      <section className="day-step day-dawn">
+        <span aria-hidden className="day-sun" />
+        <Skyline n={14} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/art/brief/cup.svg" alt="" className="day-cup" />
+        <span aria-hidden className="day-v font-display">V</span>
+        <div className="day-copy" data-testid={brief ? undefined : "brief-empty"}>
+          <h1>{isToday ? "Morning, boss" : weekday(day)}</h1>
+          {brief ? (
+            <>
+              <p data-testid="brief-headline">{brief.body.headline}</p>
+              <BriefLabel brief={brief} withDate={!isToday} />
+            </>
+          ) : (
+            <p>{isToday ? "Today’s brief isn’t in yet. It’s written at 6:15 and sent at 9:45." : `No brief for ${briefDay(day)}.`}</p>
+          )}
+        </div>
+      </section>
+
+      {brief && extras && daySteps(brief.body).map((s, i) => <DayStep key={i} step={s} x={extras} />)}
+
+      <section className="day-step day-night">
+        <Skyline n={15} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/art/wags-toast.svg" alt="" className="day-wags" />
+        <div className="day-copy">
+          <h2>{brief ? "That’s the day" : "Nothing to read yet"}</h2>
+          {brief && <AskWagsAboutThis />}
+          {!isToday && <Link href="/brief" className="day-go day-quiet">Today’s brief</Link>}
+          {past.length > 0 && (
+            <div data-testid="brief-history">
+              <h3>Past mornings</h3>
+              <Past rows={past.slice(0, SHOWN)} />
+              {past.length > SHOWN && (
+                <details>
+                  <summary>All {past.length} mornings</summary>
+                  <Past rows={past.slice(SHOWN)} />
+                </details>
+              )}
             </div>
           )}
-          <div className="mt-12">
-            <OneMove text={brief.body.one_move} large />
-          </div>
-          <div className="mt-6 -ml-3">
-            <AskWagsAboutThis />
-          </div>
-        </article>
-      ) : (
-        <div data-testid="brief-empty">
-          <p className="label-mono text-text-muted">Morning brief · {briefDay(day)}</p>
-          <h1 className="mt-3 font-display text-4xl text-text text-balance">
-            {isToday ? "No brief yet today." : "No brief for this day."}
-          </h1>
-          <p className="mt-3 text-base text-text-muted">
-            {isToday
-              ? "It is written at 6:15 AM from your goals, ventures and capital, and arrives as a push at 9:45."
-              : "Briefs began on Oct 11, 2026; a day the worker was down has none."}
-          </p>
         </div>
-      )}
-
-      <div className="mt-16">
-        {past.length > 0 ? (
-          <Fold label="Past briefs" count={past.length} testId="brief-history">
-            {past.map((b) => (
-              <li key={b.id} className="border-b border-border">
-                <Link
-                  href={`/brief/${b.date}`}
-                  className="tap flex items-baseline justify-between gap-4 py-2 transition-colors hover:text-accent"
-                >
-                  <span className="min-w-0 truncate text-sm text-text">{b.body.headline}</span>
-                  <span className="shrink-0 font-mono text-xs text-text-muted">{briefDay(b.date)}</span>
-                </Link>
-              </li>
-            ))}
-          </Fold>
-        ) : (
-          <p className="label-mono text-text-muted">No past briefs yet</p>
-        )}
-        {!isToday && (
-          <Link href="/brief" className="tap mt-2 inline-flex items-center font-mono text-xs text-text-muted hover:text-text">
-            ← Today&apos;s brief
-          </Link>
-        )}
-      </div>
-    </div>
+      </section>
+    </article>
   );
 }
