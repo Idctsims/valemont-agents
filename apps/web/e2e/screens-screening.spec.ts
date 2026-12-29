@@ -29,7 +29,7 @@ test("screening screens", async ({ page }, testInfo) => {
   for (const theme of THEMES) {
     await setTheme(page, theme);
     await page.goto("/screening");
-    await expect(page.getByTestId("screening-tab-shelves")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("for-you")).toBeVisible();
     await snap(page, "screening-shelves", phone, theme);
 
     await page.goto("/screening/title/movie/598");
@@ -37,7 +37,7 @@ test("screening screens", async ({ page }, testInfo) => {
     await snap(page, "screening-title", phone, theme);
 
     await page.goto("/screening?tab=trailers");
-    await expect(page.getByTestId("screening-tab-trailers")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("trailers")).toBeVisible();
     await snap(page, "screening-trailers", phone, theme);
   }
 });

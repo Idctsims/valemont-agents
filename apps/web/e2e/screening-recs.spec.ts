@@ -48,9 +48,14 @@ test.describe("owner", () => {
     return { id, name, because };
   }
 
-  // A card is a poster only now (owner, Nov 22): found by its link's name.
-  const card = (name: string) => page.getByTestId("for-you").getByTestId("for-you-card")
-    .filter({ has: page.getByRole("link", { name, exact: true }) });
+  // A pick is a button on the big screen (the first six) or a poster under
+  // More for you (Dec 29); both carry the title's id.
+  const card = (r: { id: number }) => page.locator(`[data-testid="for-you-card"][data-title-id="${r.id}"]`);
+  const openPick = async (r: { id: number }) => {
+    if ((await card(r).evaluate((el) => el.tagName)) !== "BUTTON") return card(r).getByRole("link").click();
+    await card(r).click();
+    await page.getByTestId("for-you-open").click();
+  };
 
   test.beforeAll(async ({ browser }, testInfo) => {
     if (testInfo.project.name !== "phone") return;
@@ -71,12 +76,10 @@ test.describe("owner", () => {
     test.skip(testInfo.project.name !== "phone", "phone project");
   });
 
-  test("the For you row shows a pick as a poster, Film or Series under it, above the shelves", async () => {
+  test("a pick is on the big screen or under More for you, above the shelves", async () => {
     const r = await rec("movie", "pick");
     await page.goto("/screening");
-    await expect(card(r.name)).toHaveCount(1);
-    await expect(card(r.name)).toContainText("Film");
-    await expect(card(r.name).getByText(r.because)).toHaveCount(0); // no words but the tag
+    await expect(card(r)).toHaveCount(1);
     const [forYou, shelves] = await Promise.all([
       page.getByTestId("for-you").boundingBox(), page.getByTestId("shelves").boundingBox(),
     ]);
@@ -86,14 +89,14 @@ test.describe("owner", () => {
   test("Not interested from a title page's menu takes a pick out of For you for good", async () => {
     const r = await rec("tv", "skip");
     await page.goto("/screening");
-    await card(r.name).getByRole("link").click();
+    await openPick(r);
     await expect(page.getByTestId("title-name")).toHaveText(r.name);
     await page.getByTestId("title-more").click();
     await page.getByTestId("title-not-interested").click();
     await expect.poll(() => titleReactions(r.id)).toEqual([{ reaction: "not_interested", seen: false, origin: "title" }]);
     await page.goto("/screening");
     await expect(page.getByTestId("for-you")).toBeVisible();
-    await expect(card(r.name)).toHaveCount(0);
+    await expect(card(r)).toHaveCount(0);
   });
 
   test("the seen-it flow marks a title seen, and it never appears in recs", async () => {
@@ -101,7 +104,7 @@ test.describe("owner", () => {
     const id = await addTestSeenTitle({ kind: "movie", name });
     made.push(id);
     await page.goto("/screening");
-    await expect(card(name)).toHaveCount(1);
+    await expect(card({ id })).toHaveCount(1);
     // Newest test title first in the pass, with the marker.
     await page.goto("/screening/seen?again=1");
     await expect(page.getByTestId("seen-title")).toHaveText(name);
@@ -111,7 +114,7 @@ test.describe("owner", () => {
     await expect.poll(() => titleReactions(id)).toEqual([{ reaction: "love", seen: true, origin: "seen_pass" }]);
     await page.goto("/screening");
     await expect(page.getByTestId("for-you")).toBeVisible();
-    await expect(card(name)).toHaveCount(0);
+    await expect(card({ id })).toHaveCount(0);
     // Resuming skips it: the pass opens on a title not yet answered (or done).
     await page.goto("/screening/seen");
     await expect(page.getByTestId("seen-pass")).toBeVisible();
@@ -143,11 +146,11 @@ test.describe("owner", () => {
     const baseURL = testInfo.project.use.baseURL!;
     const r = await rec("movie", "hidden");
     await page.goto("/screening");
-    await expect(card(r.name)).toHaveCount(1);
+    await expect(card(r)).toHaveCount(1);
     try {
       await context.unroute(`${baseURL}/**`);
       await page.goto("/screening");
-      await expect(page.getByTestId("screening-tabs")).toBeVisible();
+      await expect(page.getByTestId("shelf-tabs")).toBeVisible();
       await expect(page.getByRole("link", { name: r.name, exact: true })).toHaveCount(0);
       await expect(page.getByText(r.because)).toHaveCount(0);
       await page.goto("/screening/seen");

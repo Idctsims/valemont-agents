@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { TitleView } from "@/components/screening/title-view";
 import { requireOwner } from "@/lib/auth";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
+import { titleTone } from "@/lib/screening/big";
 import { titleOnShelf } from "@/lib/screening/data";
 import { titleReaction } from "@/lib/screening/recs";
 import { isKind } from "@/lib/screening/types";
@@ -15,15 +16,9 @@ import type { Providers } from "@/lib/tmdb/services";
 
 export const metadata: Metadata = { title: "Screening Room" };
 
-// One title (db/051), laid out as Letterboxd's film page (owner, 2026-11-22;
-// docs/screening.md §9): the backdrop across the top with the back arrow and
-// "⋯" over it; the name, year and who made it, the trailer button and the
-// runtime, the poster at the right; the tagline and overview; the buttons
-// (Watch, Watching for a series, Like, Watchlist); More like this. Then only
-// the trailer, Tonight on your services and Other ways to watch. Live from
-// TMDB (server side) with the owner's record from the database; a test title
-// (not on TMDB) renders from its database row, and only with the verified e2e
-// marker. In the news and the Arsenal cards left this page (owner, Nov 22).
+// One title: live from TMDB (server side) with the owner's record from the
+// database. A test title (not on TMDB) renders from its database row, and only
+// with the verified e2e marker. TitleView draws it.
 
 export default async function TitlePage({ params }: { params: Promise<{ kind: string; id: string }> }) {
   await requireOwner();
@@ -37,15 +32,16 @@ export default async function TitlePage({ params }: { params: Promise<{ kind: st
     tmdbId, kind, name: shelf.title.name, releaseDate: shelf.title.release_date, posterPath: shelf.title.poster_path,
     overview: null, genres: [], providers: (shelf.title.providers ?? {}) as Providers, trailerKey: null,
     nextEpisodeDate: shelf.title.next_episode_date, status: null, backdropPath: null, tagline: null, runtime: null, makers: null,
+    seasons: null, cast: [], similar: [],
   } : null);
   if (!t) notFound();
   // The record: the title's id when it is in `titles` (shelved or reacted to before), its shelf and reaction.
   const known = shelf?.title.id ?? (await titleIdOf(supabase, kind, tmdbId, withTests));
-  const reaction = known ? await titleReaction(supabase, known) : null;
+  const [reaction, tone] = await Promise.all([known ? titleReaction(supabase, known) : null, titleTone(t.backdropPath ?? t.posterPath)]);
   const target = known ? { titleId: known } : { kind: t.kind, tmdbId: t.tmdbId };
 
   const r = reaction === "love" || reaction === "neutral" || reaction === "not_interested" ? reaction : null;
-  return <TitleView t={t} shelf={shelf?.status ?? null} reaction={r} target={target} />;
+  return <TitleView t={t} shelf={shelf?.status ?? null} reaction={r} target={target} tone={tone} />;
 }
 
 /** A title's id in `titles` when it is there (reacted to but never shelved), else null. */

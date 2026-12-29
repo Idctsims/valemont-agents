@@ -8,7 +8,7 @@ import { answerSeen } from "@/app/(app)/screening/actions";
 import type { PassTitle, SeenAnswer } from "@/lib/screening/recs";
 import { yearOf } from "@/lib/screening/types";
 
-import { Poster } from "./search-box";
+import { Poster } from "./poster";
 
 // The seen-it pass (Chat 4 Phase 4; db/053): about 30 titles near the
 // seeds, one at a time. "Seen, loved" feeds the profile; "Seen, not for me"
@@ -48,20 +48,18 @@ export function SeenPassFlow({ titles, start }: { titles: PassTitle[]; start: nu
 
   return (
     <section aria-label="Seen it?" aria-busy={pending} data-testid="seen-pass" className="lg:max-w-xl">
-      <p data-testid="seen-progress" className="label-mono text-text-muted">
-        {answered} of {titles.length} answered{pending ? " · saving" : ""}
+      <p data-testid="seen-progress" className="text-text-muted">
+        {answered} of {titles.length} answered{pending ? ", saving" : ""}
       </p>
       {error && <p role="alert" data-testid="seen-error" className="mt-2 text-sm text-danger">{error}</p>}
       {t ? (
         <article key={t.titleId} data-testid="seen-card" data-title-id={t.titleId} className="mt-4">
           <div className="flex gap-4">
-            <div className="w-32 shrink-0 lg:w-40"><Poster path={t.posterPath} name={t.name} fill /></div>
+            <div className="w-36 shrink-0 lg:w-48"><Poster path={t.posterPath} name={t.name} /></div>
             <div className="min-w-0">
               <h2 data-testid="seen-title" className="font-display text-3xl text-text text-balance">{t.name}</h2>
-              <p className="label-mono mt-1 text-text-muted">
-                {t.kind === "tv" ? "Series" : "Film"}
-                {yearOf(t.releaseDate) ? ` · ${yearOf(t.releaseDate)}` : ""}
-                {t.isTest && <span className="ml-2 rounded-pill border border-text-muted px-2 normal-case tracking-normal text-text">test</span>}
+              <p className="mt-1 text-text-muted">
+                {[yearOf(t.releaseDate), t.kind === "tv" ? "series" : "film", t.isTest && "test"].filter(Boolean).join(", ")}
               </p>
               {answers[t.titleId] && (
                 <p className="mt-2 text-sm text-text-muted">You said: {ANSWERS.find((x) => x.a === answers[t.titleId])?.label}</p>
@@ -73,7 +71,7 @@ export function SeenPassFlow({ titles, start }: { titles: PassTitle[]; start: nu
             {ANSWERS.map(({ a, label, testId, strong }) => (
               <button key={a} type="button" data-testid={testId} onClick={() => answer(a)}
                       className={`tap inline-flex w-full items-center justify-center rounded-pill border px-5 text-base transition-colors ${
-                        strong ? "border-accent bg-accent text-on-accent hover:bg-accent/90" : "border-border text-text hover:bg-surface-2"
+                        strong ? "border-text bg-text font-semibold text-bg" : "border-border text-text hover:bg-surface-2"
                       }`}>
                 {label}
               </button>
@@ -96,10 +94,10 @@ export function SeenPassFlow({ titles, start }: { titles: PassTitle[]; start: nu
           <p className="mt-2 text-sm text-text-muted">
             {answered < titles.length
               ? `${titles.length - answered} skipped. They wait here for next time.`
-              : "Every title answered. Your picks re-rank in about a minute."}
+              : "Every title answered. Your picks update in about a minute."}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/screening" className="tap inline-flex items-center rounded-pill bg-accent px-5 text-sm font-medium text-on-accent hover:bg-accent/90">
+            <Link href="/screening" className="tap inline-flex items-center rounded-pill bg-text px-5 text-sm font-semibold text-bg">
               Back to the Screening Room
             </Link>
             <Link href="/screening/seen?again=1" data-testid="seen-again"

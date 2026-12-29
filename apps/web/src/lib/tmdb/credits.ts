@@ -25,3 +25,20 @@ export function runtimeOf(kind: "movie" | "tv", r: Raw): number | null {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
+
+/** Who's in it: the first `limit` of the cast in billing order, each with their part and picture. */
+export function castOf(kind: "movie" | "tv", r: Raw, limit = 12): { id: number; name: string; role: string | null; photo: string | null }[] {
+  const block = (kind === "movie" ? r.credits : r.aggregate_credits) as Raw | undefined;
+  const rows = Array.isArray(block?.cast) ? (block.cast as Raw[]) : [];
+  return rows
+    .map((x) => {
+      const first = Array.isArray(x.roles) ? (x.roles[0] as Raw | undefined)?.character : x.character;
+      const role = String(first ?? "").split(" / ")[0].replace(/\s*\((?:uncredited|voice)\)/gi, "").trim();
+      return {
+        id: Number(x.id), name: String(x.name ?? "").trim(), role: role || null,
+        photo: typeof x.profile_path === "string" && /^\/[A-Za-z0-9_.-]+$/.test(x.profile_path) ? x.profile_path : null,
+      };
+    })
+    .filter((x) => x.name)
+    .slice(0, limit);
+}

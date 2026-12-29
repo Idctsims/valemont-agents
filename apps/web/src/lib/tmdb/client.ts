@@ -2,9 +2,8 @@ import "server-only";
 
 import type { Candidate } from "@/lib/screening/vibe";
 
-import { makersOf, runtimeOf } from "./credits";
-
-import { compactProviders, type Providers } from "./services";
+import { castOf, makersOf, runtimeOf } from "./credits";
+import { MY_SERVICES, compactProviders, type Providers } from "./services";
 
 // The web's ONLY TMDB client (Chat 4 Phase 3; db/051). The worker's twin is
 // workers/screening/tmdb.py. TMDB_READ_TOKEN (the v4 read access token, as a
@@ -138,7 +137,15 @@ export type TitleDetails = {
   tagline: string | null;
   runtime: number | null;
   makers: { label: string; names: string[] } | null;
+  /** A series' seasons so far. */
+  seasons: number | null;
+  /** The first of the cast, with their pictures (owner, Dec 29). */
+  cast: CastRow[];
+  /** TMDB's own "more like this". */
+  similar: PosterHit[];
 };
+export type CastRow = { id: number; name: string; role: string | null; photo: string | null };
+export type PosterHit = { tmdbId: number; kind: Kind; name: string; year: number | null; posterPath: string | null };
 
 function usReleaseDate(r: Raw): string | null {
   if (!("release_dates" in r)) return typeof r.first_air_date === "string" && r.first_air_date ? r.first_air_date : null;
@@ -168,7 +175,7 @@ function trailerKey(r: Raw): string | null {
 /** One title, with its videos and US providers; null when TMDB has none. */
 export async function titleDetails(kind: Kind, tmdbId: number): Promise<TitleDetails | null> {
   if (!KINDS.includes(kind) || !Number.isSafeInteger(tmdbId) || tmdbId < 1) return null;
-  const append = kind === "movie" ? "videos,watch/providers,release_dates,credits" : "videos,watch/providers";
+  const append = `videos,watch/providers,recommendations,${kind === "movie" ? "release_dates,credits" : "aggregate_credits"}`;
   const r = (await get(`/${kind}/${tmdbId}`, { append_to_response: append })) as Raw | null;
   if (!r) return null;
   const next = kind === "tv" ? (r.next_episode_to_air as Raw | null) : null;
@@ -186,5 +193,44 @@ export async function titleDetails(kind: Kind, tmdbId: number): Promise<TitleDet
     tagline: typeof r.tagline === "string" && r.tagline.trim() ? r.tagline.trim() : null,
     runtime: runtimeOf(kind, r),
     makers: makersOf(kind, r),
+    seasons: kind === "tv" && Number(r.number_of_seasons) > 0 ? Number(r.number_of_seasons) : null,
+    cast: castOf(kind, r),
+    similar: posterHits((r.recommendations as { results?: Raw[] })?.results, kind, 12),
   };
+}
+
+function posterHits(rows: Raw[] | undefined, kind: Kind, limit: number): PosterHit[] {
+  return (rows ?? [])
+    .map((x) => ({
+      tmdbId: Number(x.id), kind: x.media_type === "tv" || x.media_type === "movie" ? x.media_type : kind,
+      name: String(x.title ?? x.name ?? ""), year: yearOf(x), posterPath: typeof x.poster_path === "string" ? x.poster_path : null,
+    } as PosterHit))
+    .filter((x) => x.posterPath && x.name)
+    .slice(0, limit);
+}
+
+/** A mood (lib/screening/moods.ts) as films and series streaming on the owner's services, most watched first. */
+export async function discoverMood(m: { genres?: string; keywords?: readonly string[] }, limit = 12): Promise<PosterHit[]> {
+  const params: Record<string, string> = {
+    watch_region: "US", with_watch_providers: Object.keys(MY_SERVICES).join("|"), with_watch_monetization_types: "flatrate|ads|free",
+    sort_by: "popularity.desc", "vote_count.gte": "300", "vote_average.gte": "6.2", include_adult: "false", with_original_language: "en",
+  };
+  if (m.genres) params.with_genres = m.genres;
+  if (m.keywords) {
+    // A keyword is known to TMDB by number; its exact name finds it.
+    const ids = await Promise.all(m.keywords.map(async (w) => {
+      const r = (await get("/search/keyword", { query: w })) as { results?: Raw[] } | null;
+      return (r?.results ?? []).find((k) => String(k.name).toLowerCase() === w)?.id;
+    }));
+    const known = ids.filter(Boolean);
+    if (!known.length) return [];
+    params.with_keywords = known.join("|");
+  }
+  const lists = await Promise.all(KINDS.map(async (kind) =>
+    posterHits(((await get(`/discover/${kind}`, params)) as { results?: Raw[] } | null)?.results, kind, limit)));
+  // Two films to a series, in each list's own order.
+  const [films, shows] = lists;
+  const out: PosterHit[] = [];
+  while (out.length < limit && (films.length || shows.length)) out.push(...films.splice(0, 2), ...shows.splice(0, 1));
+  return out.slice(0, limit);
 }

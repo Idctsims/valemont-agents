@@ -67,13 +67,13 @@ test.describe("owner", () => {
     await expect(page.getByTestId("tmdb-logo")).toHaveAttribute("src", "/tmdb-logo.svg");
     expect(await page.getByTestId("tmdb-logo").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     const started = Date.now();
-    await page.getByTestId("screening-search-box-open").click(); // the magnifying glass, top right (Nov 21)
+    await page.goto("/screening/find"); // the round button on the big screen (Dec 29)
     await page.getByTestId("screening-search-input").fill("Succession");
     await expect(page.getByTestId("screening-search-state")).toHaveAttribute("data-state", "done");
     const took = Date.now() - started;
     const results = page.getByTestId("screening-search-result");
     await expect(results.first()).toBeVisible();
-    await expect(results.filter({ hasText: "Succession" }).first()).toContainText(/Series · 2018/);
+    await expect(results.filter({ hasText: "Succession" }).first()).toContainText(/2018, series/);
     // The done-when: "under a second" includes the 250 ms debounce. Reported, not asserted hard.
     test.info().annotations.push({ type: "search_ms", description: String(took) });
   });
@@ -128,7 +128,8 @@ test.describe("owner", () => {
     const [a, b] = await Promise.all([tonight.boundingBox(), rentBuy.boundingBox()]);
     expect(a!.y).toBeLessThan(b!.y);
     await expect(page.getByTestId("justwatch-attribution")).toBeVisible();
-    await expect(page.getByTestId("title-trailer").locator("iframe")).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+    await page.getByTestId("title-trailer-button").click();
+    await expect(page.getByTestId("title-trailer")).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
   });
 
   test("a trailer reaction writes pillar screening only", async () => {

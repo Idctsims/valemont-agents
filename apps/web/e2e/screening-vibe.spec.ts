@@ -42,17 +42,16 @@ test.describe("owner", () => {
   });
 
   const cards = () => page.getByTestId("vibe-card");
-  /** The sparkles button at the top right opens More like…'s box (owner, Nov 21). */
+  /** One box finds names and feelings (owner, Dec 29). */
   const openVibe = async () => {
-    await page.goto("/screening");
-    await page.getByTestId("vibe-box-open").click();
-    await expect(page.getByTestId("vibe-box")).toBeVisible();
+    await page.goto("/screening/find");
+    await expect(page.getByTestId("screening-search-input")).toBeFocused();
   };
 
   test("a phrase: the verified picks only, each with its reason; the invented one never shows", async () => {
     await openVibe();
-    await page.getByTestId("vibe-input").fill(`${P}sword and sandal epics`);
-    await page.getByTestId("vibe-input").press("Enter");
+    await page.getByTestId("screening-search-input").fill(`${P}sword and sandal epics`);
+    await page.getByTestId("screening-search-input").press("Enter");
     await expect(page.getByTestId("vibe-results")).toHaveAttribute("data-cached", "false", { timeout: 30_000 });
     await expect(cards().filter({ hasText: "Troy" })).toHaveCount(1);
     await expect(cards().filter({ hasText: "Kingdom of Heaven" })).toHaveCount(1);
@@ -63,8 +62,8 @@ test.describe("owner", () => {
   test("the same phrase again is the saved search, and a recent chip", async () => {
     await openVibe();
     await expect(page.getByTestId("vibe-recent")).toContainText(`${P}sword and sandal epics`);
-    await page.getByTestId("vibe-input").fill(`${P}sword and sandal epics`);
-    await page.getByTestId("vibe-input").press("Enter");
+    await page.getByTestId("screening-search-input").fill(`${P}sword and sandal epics`);
+    await page.getByTestId("screening-search-input").press("Enter");
     await expect(page.getByTestId("vibe-results")).toHaveAttribute("data-cached", "true");
     await expect(cards().filter({ hasText: "Troy" })).toHaveCount(1);
   });
@@ -72,7 +71,7 @@ test.describe("owner", () => {
   test("More like this on Gladiator's page never lists Gladiator itself", async () => {
     await page.goto("/screening/title/movie/98");
     await page.getByTestId("title-more-like").click();
-    await expect(page.getByTestId("vibe-box")).toBeVisible(); // the box opens by itself
+    await expect(page.getByTestId("screening-search-input")).toHaveValue("Gladiator"); // it runs by itself
     await expect(page.getByTestId("vibe-results")).toBeVisible({ timeout: 30_000 });
     await expect(cards().filter({ hasText: "Troy" })).toHaveCount(1);
     await expect(page.locator('[data-testid="vibe-card"][data-tmdb="movie:98"]')).toHaveCount(0);
@@ -80,12 +79,9 @@ test.describe("owner", () => {
 
   test("typing suggests titles and people", async () => {
     await openVibe();
-    await page.getByTestId("vibe-input").pressSequentially("ridley scott", { delay: 30 });
-    await expect(page.locator('[data-testid="vibe-suggestion"][data-type="person"]').first()).toContainText("Ridley Scott");
-    // Escape closes the box; the sparkles button opens it again with the text still there.
-    await page.getByTestId("vibe-input").press("Escape");
-    await expect(page.getByTestId("vibe-box")).toBeHidden();
-    await page.getByTestId("vibe-box-open").click();
-    await expect(page.getByTestId("vibe-input")).toHaveValue("ridley scott");
+    await page.getByTestId("screening-search-input").pressSequentially("ridley scott", { delay: 30 });
+    await expect(page.locator('[data-testid="screening-search-result"][data-type="person"]').first()).toContainText("Ridley Scott");
+    // The words can go to Wags instead.
+    await expect(page.getByTestId("ask-wags-vibe")).toContainText("ridley scott");
   });
 });

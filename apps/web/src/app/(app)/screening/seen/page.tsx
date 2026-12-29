@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 
 import { headers } from "next/headers";
 import Link from "next/link";
+import { CaretLeft } from "@phosphor-icons/react/ssr";
 
 import { SeenPassFlow } from "@/components/screening/seen-pass";
-import { PageHeader } from "@/components/ui/page-header";
 import { requireOwner } from "@/lib/auth";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
 import { seenPass } from "@/lib/screening/recs";
@@ -30,16 +30,18 @@ export default async function SeenPage({ searchParams }: { searchParams: Promise
   const start = again ? 0 : firstOpen === -1 ? titles.length : firstOpen;
 
   return (
-    <>
-      <PageHeader label="Screening" title="Seen it?"
-                  summary="Titles near your favorites. Tell me which you've watched, so they never come up as picks." />
-      {titles.length === 0 ? (
-        <p data-testid="seen-none" className="text-base text-text-muted">
-          The pass is made with the first recommendations run. <Link href="/screening" className="text-accent hover:text-text">Back</Link>
-        </p>
-      ) : (
-        <SeenPassFlow key={again ? "again" : "resume"} titles={titles} start={start} />
-      )}
-    </>
+    <div className="scene screen">
+      <div className="scr-page">
+        <div className="mb-2 flex items-center gap-3">
+          <Link href="/screening" aria-label="Back to the Screening Room" className="scr-round"><CaretLeft size={22} weight="bold" aria-hidden /></Link>
+          <h1>Seen it?</h1>
+        </div>
+        {titles.length === 0 ? (
+          <p data-testid="seen-none" className="scr-none">Nothing to go through yet. It fills with your first picks.</p>
+        ) : (
+          <SeenPassFlow key={again ? "again" : "resume"} titles={titles} start={start} />
+        )}
+      </div>
+    </div>
   );
 }
