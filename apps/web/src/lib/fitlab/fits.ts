@@ -58,11 +58,12 @@ export async function inspoImage(extractionId: number, tests: boolean): Promise<
   return { id: e.id, url: link?.signedUrl ?? null, width: e.width, height: e.height };
 }
 
-async function withCutouts(cards: Awaited<ReturnType<typeof rackPieces>>, tests: boolean): Promise<BoardPiece[]> {
-  if (cards.length === 0) return [];
+/** Each piece's newest stored cutout, signed for 10 minutes. */
+export async function cutoutUrls(ids: number[], tests: boolean): Promise<Map<number, string>> {
+  if (ids.length === 0) return new Map();
   const supabase = await createClient();
   const { data, error } = await supabase.from("piece_cutouts").select("piece_id, storage_path")
-    .in("piece_id", cards.map((c) => c.id)).eq("is_test", tests).order("id", { ascending: false });
+    .in("piece_id", ids).eq("is_test", tests).order("id", { ascending: false });
   if (error) throw new Error(`cutouts: ${error.message}`);
   const latest = new Map<number, string>();
   for (const c of data ?? []) if (!latest.has(c.piece_id)) latest.set(c.piece_id, c.storage_path);
@@ -71,10 +72,15 @@ async function withCutouts(cards: Awaited<ReturnType<typeof rackPieces>>, tests:
     const { data: urls } = await supabase.storage.from("fitlab").createSignedUrls([...latest.values()], 10 * 60);
     for (const s of urls ?? []) if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
   }
+  return new Map([...latest].flatMap(([id, path]) => (signed.has(path) ? [[id, signed.get(path)!] as const] : [])));
+}
+
+async function withCutouts(cards: Awaited<ReturnType<typeof rackPieces>>, tests: boolean): Promise<BoardPiece[]> {
+  const urls = await cutoutUrls(cards.map((c) => c.id), tests);
   return cards.map((c) => ({
     id: c.id, title: c.title, category: c.category, slot: c.slot, status: c.status, color: c.color, brand: c.brand,
     price: c.price, currency: c.currency,
-    image: c.image, cutoutUrl: latest.has(c.id) ? signed.get(latest.get(c.id)!) ?? null : null,
+    image: c.image, cutoutUrl: urls.get(c.id) ?? null,
   }));
 }
 

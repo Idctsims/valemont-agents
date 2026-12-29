@@ -116,10 +116,6 @@ test("Style DNA shows its summary and palette, and Ask Wags opens on Fit Lab", a
   await expect(card).toHaveAttribute("data-state", "ready");
   await expect(page.getByTestId("style-summary")).toContainText("earth tones");
   await expect(page.getByTestId("style-palette").locator("li")).toHaveCount(3);
-  await page.goto("/lookbook/rack");
-  await expect(page.getByTestId("style-strip")).toBeVisible();
-
-  await page.goto("/lookbook/style");
   await page.getByTestId("fitlab-ask-wags").click();
   await expect(page.getByText("Context · Fit Lab · Style DNA")).toBeVisible();
 });

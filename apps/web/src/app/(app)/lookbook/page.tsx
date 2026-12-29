@@ -9,8 +9,9 @@ import { showTests } from "@/lib/fitlab/marker";
 export const metadata: Metadata = { title: "The Lookbook" };
 
 // The Lookbook's front page: the closet (the approved mock, owner, Dec 29).
+// ?wear= puts one piece on (the rack's Wear it).
 
-export default async function LookbookPage() {
+export default async function LookbookPage({ searchParams }: PageProps<"/lookbook">) {
   await requireOwner();
   const tests = await showTests();
   const [pieces, looks] = await Promise.all([
@@ -20,5 +21,5 @@ export default async function LookbookPage() {
   const now = new Date();
   const [m, d] = now.toLocaleDateString("en-US", { month: "numeric", day: "numeric", timeZone: "America/Chicago" }).split("/").map(Number);
   const title = `Fit for ${now.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" })}`;
-  return <LookbookFront pieces={pieces} looks={looks.filter((l) => l.imageUrl)} day={m * 31 + d} title={title} />;
+  return <LookbookFront pieces={pieces} looks={looks.filter((l) => l.imageUrl)} day={m * 31 + d} title={title} wearing={Number((await searchParams).wear) || null} />;
 }

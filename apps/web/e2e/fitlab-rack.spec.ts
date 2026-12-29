@@ -45,7 +45,7 @@ test("the Rack's filters are links that keep their state", async ({ page }, test
   await useE2eMarker(page.context(), testInfo.project.use.baseURL!);
   await signIn(page, "/lookbook/rack");
   await page.goto("/lookbook/rack?slot=shoes");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rack");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The rack");
   await page.getByTestId("rack-fit-filter").click();
   await expect(page).toHaveURL(/slot=shoes/);
   await expect(page).toHaveURL(/fit=in/);
