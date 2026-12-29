@@ -32,9 +32,9 @@ test("props screens", async ({ page }, testInfo) => {
     // The x / % switch sits wholly on screen beside four tabs (it was clipped at 390 on the first run).
     const unit = await page.getByTestId("price-unit").boundingBox();
     expect(unit!.x + unit!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-    // The first row sits wholly on the first screen, above the dock and the slip bar (~140 px on the phone).
+    // The first player's card starts on the first screen, above the dock.
     const first = await page.locator('[data-testid="single"]').first().boundingBox();
-    expect(first!.y + first!.height).toBeLessThan(page.viewportSize()!.height - (phone ? 140 : 0));
+    expect(first!.y).toBeLessThan(page.viewportSize()!.height - (phone ? 200 : 0));
     await snap(page, "props-safer", phone, theme);
     await page.goto("/betting/props?tier=mid&sort=mult");
     await expect(page.getByTestId("props-tier-mid")).toHaveAttribute("aria-pressed", "true");

@@ -38,7 +38,7 @@ test("betting screens", async ({ page }, testInfo) => {
   await expect(cards.first()).toBeVisible();
   const games = await cards.evaluateAll((els) => els.map((el) => ({
     g: el.getAttribute("data-game") ?? "",
-    n: Number(/(\d+) markets/.exec(el.textContent ?? "")?.[1] ?? 0),
+    n: Number(/(\d+) bets/.exec(el.textContent ?? "")?.[1] ?? 0),
   })));
   const busiest = games.sort((a, b) => b.n - a.n)[0].g;
 

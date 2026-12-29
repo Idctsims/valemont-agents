@@ -20,6 +20,12 @@ export const STAR_LEAGUES: Readonly<Record<string, { path: string; query: string
 
 const FACE = /^https:\/\/a\.espncdn\.com\/i\/headshots\/([a-z-]+)\/players\/full\/(\d+)\.png$/;
 
+/** ESPN's headshot as its key: "nba/3157465"; null for any other picture. */
+export function faceKey(url: string): string | null {
+  const m = FACE.exec(url);
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+
 export function faceUrl(p: string): string {
   const [sport, id] = p.split("/");
   return `https://a.espncdn.com/combiner/i?img=/i/headshots/${sport}/players/full/${id}.png&w=440&h=320`;

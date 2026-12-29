@@ -84,12 +84,13 @@ test.describe("owner", () => {
     await tap(page.getByTestId("game-tab-players"));
     await tap(rung("PTS-P1-20"));
     await expect(rung("PTS-P1-20")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("slip-head")).toHaveText("2 legs · 8.79×");
+    await expect(page.getByTestId("slip-head")).toHaveText("2 legs");
 
     await openSlip();
     await expect(slip().getByTestId("combo-leg")).toHaveCount(2);
-    await expect(slip()).toContainText("Leg prices before fee");
     await expect(slip().getByTestId("slip-leg-price")).toHaveText(["1.59×", "5.88×"]);
+    await expect(page.getByTestId("slip-win")).toHaveText(/^\$\d+ to win \$\d+$/);
+    await slip().getByText("The math", { exact: true }).click();
     await expect(slip().getByTestId("slip-total")).toHaveText("8.79×");
     await expect(slip()).toContainText("Pays on $1, after fee");
     await expect(slip().getByTestId("slip-fee")).toHaveText("0.67¢");
@@ -108,7 +109,7 @@ test.describe("owner", () => {
 
   test("the legs survive a reload", async () => {
     await page.reload();
-    await expect(page.getByTestId("slip-head")).toHaveText("2 legs · 8.79×");
+    await expect(page.getByTestId("slip-head")).toHaveText("2 legs");
     await expect(ml("HOM")).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -151,7 +152,7 @@ test.describe("owner", () => {
     await expect(pts.getByTestId("slip-side-no")).toHaveAttribute("aria-pressed", "true");
     await expect(pts.getByTestId("slip-leg-price")).toHaveText("1.18×");
     await expect(slip().getByTestId("slip-total")).toHaveText("1.81×");
-    await expect(page.getByTestId("slip-head")).toHaveText("2 legs · 1.81×");
+    await expect(page.getByTestId("slip-head")).toHaveText("2 legs");
     await closeSlip();
     // The reload above put the page back on Game lines: the rung is on the Players tab.
     await tap(page.getByTestId("game-tab-players"));
@@ -178,7 +179,7 @@ test.describe("owner", () => {
 
     await tap(ml("HOM"));
     await tap(ml("AWY"));
-    await expect(page.getByTestId("slip-head")).toHaveText("2 legs · 3.87×");
+    await expect(page.getByTestId("slip-head")).toHaveText("2 legs");
     await openSlip();
     await slip().getByTestId("combo-price").click();
     await expect(slip().getByTestId("combo-refused")).toContainText("two outcomes of one result", { timeout: 30_000 });

@@ -124,12 +124,10 @@ export function UnitSwitch() {
   ];
   return (
     <div role="group" aria-label="Show prices as" data-testid="price-unit" data-unit={unit}
-         className="inline-flex rounded-inner border border-border p-0.5">
+         className="bt-unit">
       {opts.map((o) => (
         <button key={o.u} type="button" data-testid={`unit-${o.u}`} aria-pressed={unit === o.u} aria-label={o.label}
-                onClick={() => setUnit(o.u)}
-                className={`inline-flex min-h-11 w-9 items-center justify-center rounded-inner font-mono sm:w-11 text-base transition-colors ${
-                  unit === o.u ? "bg-accent text-on-accent" : "text-text-muted hover:text-text"}`}>
+                onClick={() => setUnit(o.u)}>
           {o.face}
         </button>
       ))}

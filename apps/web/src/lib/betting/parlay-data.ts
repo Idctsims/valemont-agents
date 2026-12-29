@@ -45,6 +45,33 @@ export async function loadParlayDetails(supabase: SupabaseClient, id: number, wi
   return (data as ParlayDetails | null) ?? null;
 }
 
+/** Each finished ticket's return per $1, oldest first, by "tier:scope", for one cohort: the Record's lines
+ *  (resolutions.pnl, CLAUDE.md §9; each agent on its own). Never throws: the cards go without a line. */
+export async function loadRecordLines(supabase: SupabaseClient, cohort: string, withTests: boolean): Promise<Record<string, number[]>> {
+  const PAGE = 1000;
+  try {
+    const { data: ag, error } = await supabase.from("agents").select("id, slug")
+      .in("slug", ["parlay_safer", "parlay_mid", "parlay_lotto", ...(withTests ? ["_e2e_parlays"] : [])]);
+    if (error) throw new Error(error.message);
+    const ids = ((ag ?? []) as { id: number }[]).map((a) => a.id);
+    const out: Record<string, number[]> = {};
+    for (let from = 0; from < 10 * PAGE; from += PAGE) {
+      const { data, error: e2 } = await supabase.from("resolutions")
+        .select("p:pnl, c:commitments!inner(t:payload->>tier, s:payload->>scope)")
+        .in("c.agent_id", ids).eq("c.mode", "paper").eq("c.payload->>rule_version", cohort).not("pnl", "is", null)
+        .order("resolved_at").order("id").range(from, from + PAGE - 1);
+      if (e2) throw new Error(e2.message);
+      const rows = (data ?? []) as unknown as { p: number | string; c: { t: string; s: string | null } }[];
+      for (const r of rows) (out[`${r.c.t}:${r.c.s ?? "sport"}`] ??= []).push(Number(r.p));
+      if (rows.length < PAGE) break;
+    }
+    return out;
+  } catch (e) {
+    console.error(`record lines: ${(e as Error).message}`);
+    return {};
+  }
+}
+
 /** The e2e fixtures' day: the latest day the _e2e_parlays agent committed on (test requests only). */
 export async function e2eParlayDay(supabase: SupabaseClient): Promise<string | null> {
   const { data: agent } = await supabase.from("agents").select("id").eq("slug", "_e2e_parlays").maybeSingle();
