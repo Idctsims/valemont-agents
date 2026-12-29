@@ -1,21 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { readLink, type LinkPreview } from "@/app/(app)/lookbook/rack/actions";
 import { saveThingLink } from "@/app/(app)/lookbook/things/actions";
-import { button, chip } from "@/components/ui/button";
 import { SHELF_LABEL, SHELVES, THING_KINDS, shelfFor, type Shelf, type ThingKind } from "@/lib/fitlab/things-kinds";
 
 import { money } from "./piece-image";
 
 // Add a shop link to Spaces & Gear (db/101): read like the Rack's (title,
 // brand, price, photos), then kept on a shelf. A Find result's Save opens this
-// with the link filled in and the item's kind and shelf chosen.
+// with the link filled in and the thing's kind and shelf chosen.
 
-const field =
-  "tap w-full rounded-inner border border-border bg-surface-2 px-3 text-base text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-accent";
 const KIND_LABEL: Record<ThingKind, string> = {
   furniture: "Furniture", lighting: "Lighting", decor: "Decor", electronics: "Electronics", vehicle: "Vehicle", other: "Other",
 };
@@ -53,55 +51,46 @@ export function ThingAddLink({ initialUrl = "", kind: initialKind = "other", ope
 
   const p = preview?.kind === "product" ? preview : null;
   return (
-    <section id="link-form" data-testid="things-add-link" aria-busy={busy} className="mb-8 rounded-inner border border-border bg-surface p-5 sm:p-6">
-      <h2 className="font-display text-2xl text-text">Add a link</h2>
-      <p className="mt-1 text-sm text-text-muted">A product page for something that isn&apos;t clothing: a lamp, a chair, a speaker.</p>
-      <form onSubmit={read} className="mt-4 flex flex-col gap-3 sm:flex-row">
-        <label className="flex-1">
-          <span className="sr-only">Link</span>
-          <input data-testid="things-url" className={field} inputMode="url" placeholder="https://" value={url}
-                 onChange={(e) => { setUrl(e.target.value); setPreview(null); }} />
-        </label>
-        <button type="submit" data-testid="things-read" className={button.primary} disabled={busy || !url.trim()}>
-          {busy && !preview ? "Reading" : "Read it"}
-        </button>
+    <section id="link-form" data-testid="things-add-link" aria-busy={busy} className="add-piece">
+      <h2>Add something</h2>
+      <form onSubmit={read}>
+        <input data-testid="things-url" aria-label="Link" className="look-in" inputMode="url" placeholder="Paste a link from any shop" value={url}
+               onChange={(e) => { setUrl(e.target.value); setPreview(null); }} />
+        <div className="look-acts">
+          <button type="submit" data-testid="things-read" className={p ? "cat-soft" : "cat-go"} disabled={busy || !url.trim()}>
+            {busy && !preview ? "Reading the page" : "Read it"}
+          </button>
+          {!p && <Link href="/lookbook/inspo?from=things#upload-screenshots" data-testid="things-add-screenshot" className="cat-soft">Use a photo</Link>}
+        </div>
       </form>
-      {preview?.kind === "inspo" && <p className="mt-4 text-sm text-text">That&apos;s a Pinterest pin: it went to Inspo, where its items show within a minute.</p>}
+      {preview?.kind === "inspo" && <p>That pin is going up on your board. Its things show there in about a minute.</p>}
       {p && (
-        <div data-testid="things-preview" className="mt-5 flex flex-col gap-4 border-t border-border pt-4">
-          <div>
-            <p className="text-lg text-text">{p.read.title ?? p.domain}</p>
-            <p className="text-sm text-text-muted">{[p.read.brand, money(p.read.price, p.read.currency), p.read.color].filter(Boolean).join(", ") || p.domain}</p>
-            {p.read.note && <p className="mt-1 text-xs text-text-muted">{p.read.note}</p>}
-          </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Shelf">
+        <div data-testid="things-preview" className="add-found">
+          <h3>{p.read.title ?? p.domain}</h3>
+          <p>
+            {[p.read.brand, money(p.read.price, p.read.currency), p.read.color].filter(Boolean).join(", ") || p.domain}
+            {p.read.note && <span>{p.read.note}</span>}
+          </p>
+          <span className="cat-seg" role="group" aria-label="Where it goes">
             {SHELVES.map((s) => (
-              <button key={s} type="button" aria-pressed={shelf === s} className={chip(shelf === s)} onClick={() => setShelf(s)}>{SHELF_LABEL[s]}</button>
+              <button key={s} type="button" aria-pressed={shelf === s} onClick={() => setShelf(s)}>{SHELF_LABEL[s]}</button>
             ))}
+          </span>
+          <div className="add-fields">
+            <select aria-label="Kind" className="look-pick" value={kind} onChange={(e) => { const k = e.target.value as ThingKind; setKind(k); setShelf(shelfFor(k)); }}>
+              {THING_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+            </select>
+            <select aria-label="Want it or own it" className="look-pick" value={status} onChange={(e) => setStatus(e.target.value as "want" | "owned")}>
+              <option value="want">I want it</option><option value="owned">It&apos;s mine</option>
+            </select>
+            <input aria-label="What it is" className="look-in look-wide" value={category} maxLength={80} placeholder="What it is, like floor lamp" onChange={(e) => setCategory(e.target.value)} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="flex flex-col gap-1.5"><span className="text-sm text-text">Kind</span>
-              <select className={field} value={kind} onChange={(e) => { const k = e.target.value as ThingKind; setKind(k); setShelf(shelfFor(k)); }}>
-                {THING_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5"><span className="text-sm text-text">What it is</span>
-              <input className={field} value={category} maxLength={80} placeholder="e.g. floor lamp" onChange={(e) => setCategory(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1.5"><span className="text-sm text-text">Want or own</span>
-              <select className={field} value={status} onChange={(e) => setStatus(e.target.value as "want" | "owned")}>
-                <option value="want">Want</option><option value="owned">Own it</option>
-              </select>
-            </label>
-          </div>
-          <div>
-            <button type="button" data-testid="things-save" className={button.primary} disabled={busy} onClick={save}>
-              {busy ? "Saving" : `Save to ${SHELF_LABEL[shelf]}`}
-            </button>
-          </div>
+          <button type="button" data-testid="things-save" className="cat-go" disabled={busy} onClick={save}>
+            {busy ? "Saving" : `Put it in ${SHELF_LABEL[shelf]}`}
+          </button>
         </div>
       )}
-      {error && <p role="alert" data-testid="things-error" className="mt-3 text-sm text-danger">{error}</p>}
+      {error && <p role="alert" data-testid="things-error" className="text-danger">{error}</p>}
     </section>
   );
 }

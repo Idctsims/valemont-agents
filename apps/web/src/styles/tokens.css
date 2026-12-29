@@ -210,6 +210,20 @@
   --vm-linen: #2a2722;
 }
 
+/* The catalog's paper (Spaces and gear, Your style, Your sizes): warm by day.
+   At night the Lookbook's own dark palette stands. */
+[data-theme="day"] body:has(.catalog) {
+  --vm-bg: #eceae3;
+  --vm-surface: #fbfaf6;
+  --vm-surface-2: #e2e0d6;
+  --vm-surface-3: #d3d0c4;
+  --vm-border: #d8d5ca;
+  --vm-text: #191a17;
+  --vm-text-muted: #5b5d54;
+  --vm-accent: #36558a;
+  --vm-accent-ink: #36558a;
+}
+
 /* The rack is a dark room with the lights on the clothes, day and night. */
 .rack-wall {
   color-scheme: dark;
@@ -315,6 +329,13 @@
   --fit-works: #23804a;
   --fit-clash: #b8442f;
   --hunt-tile: #ffffff;
+  /* The catalog's tiles, by what the thing is. */
+  --cat-furniture: #e3cbb0;
+  --cat-lighting: #f0dc9c;
+  --cat-decor: #c9d5bd;
+  --cat-electronics: #c6d2dd;
+  --cat-vehicle: #dcb9a8;
+  --cat-other: #d6cfe0;
   /* The rack's display wall. */
   --wall: #16181d;
   --wall-case: #2d3038;
