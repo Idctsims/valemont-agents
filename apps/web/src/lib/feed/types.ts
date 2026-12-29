@@ -140,13 +140,13 @@ export function sportFromParam(raw: string | string[] | undefined): Sport | null
  * A story with no category yet shows under All only. */
 export type NewsCategory = "deals" | "hospitality" | "sports_business" | "film_music" | "luxury_marine" | "betting";
 export const NEWS_CHIPS: readonly { category: NewsCategory | null; label: string }[] = [
-  { category: null, label: "All" },
-  { category: "deals", label: "Deals & Capital" },
-  { category: "hospitality", label: "Hospitality & Real Estate" },
-  { category: "sports_business", label: "Sports Business" },
-  { category: "film_music", label: "Film/TV & Music" },
-  { category: "luxury_marine", label: "Luxury & Marine" },
-  { category: "betting", label: "Betting & Markets" },
+  { category: null, label: "Everything" },
+  { category: "deals", label: "Deals" },
+  { category: "hospitality", label: "Property" },
+  { category: "sports_business", label: "Sports biz" },
+  { category: "film_music", label: "Showbiz" },
+  { category: "luxury_marine", label: "Yachts and luxury" },
+  { category: "betting", label: "Betting" },
 ];
 
 /** `?category=` as a chip; anything else (including "other") is All. */
@@ -245,6 +245,30 @@ export function relativeTime(iso: string, now: number): string {
 export function cardWhen(iso: string, precision: PublishedPrecision, now: number): string {
   if (precision !== "date") return relativeTime(iso, now);
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(iso));
+}
+
+/** A story's time on the photo wall: "2 hr ago", "yesterday", "Oct 9". */
+export function whenWords(iso: string, precision: PublishedPrecision, now: number): string {
+  const short = cardWhen(iso, precision, now);
+  if (short === "now") return "just now";
+  if (short === "Yesterday") return "yesterday";
+  const m = /^(\d+)([mh])$/.exec(short);
+  return m ? `${m[1]} ${m[2] === "m" ? "min" : "hr"} ago` : short;
+}
+
+/** Publishers that refuse to hand over a preview picture (read Dec 29). */
+const NO_PICTURE = /(^|\.)(al\.com|axios\.com|bloomberg\.com|legalsportsreport\.com)$/;
+
+/** The wall's tile sizes, from the top: one lead every nine, two small ones,
+ * then a wide one. A story with no picture is always small, and the next one
+ * takes the bigger place. */
+export function tileSizes(stories: readonly { url: string }[]): ("big" | "wide" | "small")[] {
+  let i = 0;
+  return stories.map((s) => {
+    if (URL.canParse(s.url) && NO_PICTURE.test(new URL(s.url).hostname)) return "small";
+    const n = i++;
+    return n % 9 === 0 ? "big" : n % 3 === 0 ? "wide" : "small";
+  });
 }
 
 /** "3h ago", "never": for the sources page. */

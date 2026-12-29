@@ -13,6 +13,8 @@ import {
   relativeTime,
   swipeReaction,
   tabFromParam,
+  tileSizes,
+  whenWords,
 } from "../src/lib/feed/types";
 
 // The feed's pure helpers (src/lib/feed/types.ts): no page, no server.
@@ -78,6 +80,19 @@ test.describe("Chicago midnight", () => {
     // 03:00 UTC on the 13th is still the 12th in Chicago.
     expect(chicagoMidnight(new Date("2026-10-13T03:00:00Z"))).toBe("2026-10-12T05:00:00.000Z");
   });
+});
+
+test("the photo wall: times in words, and no big tile for a publisher with no picture", () => {
+  const now = Date.parse("2026-12-29T18:00:00Z");
+  expect(whenWords("2026-12-29T16:00:00Z", "time", now)).toBe("2 hr ago");
+  expect(whenWords("2026-12-29T17:48:00Z", "time", now)).toBe("12 min ago");
+  expect(whenWords("2026-12-29T17:59:50Z", "time", now)).toBe("just now");
+  expect(whenWords("2026-12-28T12:00:00Z", "time", now)).toBe("yesterday");
+  expect(whenWords("2026-12-20T00:00:00Z", "date", now)).toBe("Dec 20");
+  const a = { url: "https://variety.com/x" };
+  const none = { url: "https://www.bloomberg.com/x" };
+  expect(tileSizes([none, a, a, a, none, a, a])).toEqual(["small", "big", "small", "small", "small", "wide", "small"]);
+  expect(tileSizes(Array(10).fill(a))[9]).toBe("big");
 });
 
 test("the sources page is in the system pages", () => {

@@ -21,23 +21,6 @@ async function snap(page: Page, name: string, phone: boolean, theme: string, ful
   await page.screenshot({ path: `${DIR}/${name}-${w}-${theme}.png`, fullPage });
 }
 
-/** Hold a horizontal drag of `dx` px on the first For you card, shoot, then
- * return to the start and release: below the commit distance, nothing is written. */
-async function midSwipe(page: Page, dx: number, name: string, phone: boolean, theme: string) {
-  const card = page.getByTestId("feed-for-you").getByTestId("feed-card").first();
-  await card.scrollIntoViewIfNeeded();
-  await page.evaluate(() => window.scrollBy(0, -80));
-  const box = (await card.getByTestId("feed-link").boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + dx, y, { steps: 8 });
-  await snap(page, name, phone, theme, false);
-  await page.mouse.move(x, y, { steps: 8 });
-  await page.mouse.up();
-}
-
 test("feed ranking screens", async ({ page }, testInfo) => {
   test.setTimeout(240_000);
   const phone = testInfo.project.name === "phone";
@@ -51,18 +34,9 @@ test("feed ranking screens", async ({ page }, testInfo) => {
     await page.getByTestId("feed").scrollIntoViewIfNeeded();
     await snap(page, "home-for-you", phone, theme);
 
-    const why = page.getByTestId("feed-why").first();
-    if (await why.count()) {
-      await why.scrollIntoViewIfNeeded();
-      await page.evaluate(() => window.scrollBy(0, -160));
-      await snap(page, "home-for-you-why", phone, theme, false);
-    }
-
-    if (phone) {
-      await midSwipe(page, 40, "card-swipe-love-short", phone, theme);
-      await midSwipe(page, 64, "card-swipe-love", phone, theme);
-      await midSwipe(page, -64, "card-swipe-not-interested", phone, theme);
-    }
+    await page.getByTestId("photo-open").first().click();
+    await expect(page.getByTestId("reader")).toBeVisible();
+    await snap(page, "reader", phone, theme, false);
 
     await page.goto("/settings/feed");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Feed profile");

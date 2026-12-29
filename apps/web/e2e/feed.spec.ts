@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { addTestStory, hasOwner, runPrefix, signIn, useE2eMarker } from "./support/owner";
 
@@ -39,36 +39,12 @@ test.beforeAll(async ({ browser }, testInfo) => {
   await signIn(page, LATEST);
 });
 
-/**
- * Scroll `target` to the middle of the screen. The phone shell has a sticky
- * top bar and a fixed dock with a raised Wags button; scrollIntoViewIfNeeded
- * does not scroll when the element already counts as visible, so a card
- * could sit with its summary behind the Wags button, where a real finger
- * opens Wags (found 2026-10-12: Phase 2's reaction row made cards 44 px
- * taller and moved the summary into that band).
- */
-async function centre(target: Locator) {
-  await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
-}
+const reader = () => page.getByTestId("reader");
 
-/**
- * Tap the centre of `target` the way a finger does, by coordinates, and
- * return the URL of the tab it opens. Not locator.click(): Playwright refuses
- * to click an element that another element covers, and the headline link's
- * overlay covers the whole row on purpose ("... intercepts pointer events").
- */
-async function tapOpens(target: Locator): Promise<string> {
-  await centre(target);
-  const box = await target.boundingBox();
-  if (!box) throw new Error("target not on screen");
-  const [popup] = await Promise.all([
-    context.waitForEvent("page"),
-    page.mouse.click(box.x + box.width / 2, box.y + box.height / 2),
-  ]);
-  await popup.waitForLoadState("domcontentloaded");
-  const url = popup.url();
-  await popup.close();
-  return url;
+/** Open a story's photo; the reader fills the screen. */
+async function openStory(title: string) {
+  await page.getByTestId("feed-card").filter({ hasText: title }).getByTestId("photo-open").click();
+  await expect(reader().getByTestId("reader-title")).toHaveText(title);
 }
 
 test.afterAll(async ({}, testInfo) => {
@@ -80,75 +56,51 @@ test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "phone project");
 });
 
-test("News' Latest renders cards that open the publisher in a new tab", async () => {
+test("Latest shows the photo wall; a photo opens the reader, whose link is the publisher's", async () => {
   await page.goto(LATEST);
-  await expect(page.getByTestId("feed").getByRole("heading", { level: 2 })).toHaveText(/^Latest/);
   await expect(page.getByTestId("feed-tab-latest")).toHaveAttribute("aria-current", "page");
-  const latest = page.getByTestId("feed-latest");
-  const card = latest.getByTestId("feed-card").filter({ hasText: WITH_SUMMARY });
+  const card = page.getByTestId("feed-latest").getByTestId("feed-card").filter({ hasText: WITH_SUMMARY });
   await expect(card).toHaveCount(1);
-  await expect(card.getByTestId("feed-meta")).toHaveText(/^Test source · (now|\d+m)$/);
   await expect(card.getByTestId("feed-test")).toHaveText("test");
-  await expect(card.getByTestId("feed-summary")).toHaveText(SUMMARY);
-  const link = card.getByTestId("feed-link");
+  await openStory(WITH_SUMMARY);
+  await expect(reader().getByTestId("reader-meta")).toHaveText(/^Test source, (just now|\d+ min ago)$/);
+  await expect(reader().getByTestId("feed-summary")).toHaveText(SUMMARY);
+  const link = reader().getByTestId("feed-link");
   await expect(link).toHaveAttribute("href", URL_A);
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  const [popup] = await Promise.all([context.waitForEvent("page"), link.click()]);
+  await popup.waitForLoadState("domcontentloaded");
+  expect(popup.url()).toBe(URL_A);
+  await popup.close();
 });
 
-test("the whole row opens the publisher: the summary and the source/time line too", async () => {
+test("the reader steps through the stories and closes", async () => {
   await page.goto(LATEST);
-  const card = page.getByTestId("feed-card").filter({ hasText: WITH_SUMMARY });
-  await card.scrollIntoViewIfNeeded();
-  for (const part of ["feed-summary", "feed-meta"] as const) {
-    // What is under the centre of that part is the headline link's overlay.
-    await centre(card.getByTestId(part));
-    const box = (await card.getByTestId(part).boundingBox())!;
-    const under = await page.evaluate(
-      ([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href") ?? null,
-      [box.x + box.width / 2, box.y + box.height / 2],
-    );
-    expect(under, part).toBe(URL_A);
-    expect(await tapOpens(card.getByTestId(part)), part).toBe(URL_A);
-  }
-  expect(await tapOpens(card.getByTestId("feed-link"))).toBe(URL_A);
-});
-
-test("the +N outlets toggle opens its fold, never the publisher", async ({ browser }, testInfo) => {
-  // Test stories have one outlet each, so a REAL multi-outlet story is used,
-  // on the REAL feed: no marker. (With the marker, page one is ordered by
-  // first-seen time with test stories first, which is why this skipped on
-  // 2026-10-11 although the real page one had "+1 outlet".)
-  const plain = await browser.newContext(testInfo.project.use);
-  const p = await plain.newPage();
-  await signIn(p, LATEST);
-  const toggle = p.getByTestId("feed-outlets-toggle").first();
-  test.skip((await toggle.count()) === 0, "no multi-outlet story on the real first page right now");
-  await centre(toggle);
-  const opened: string[] = [];
-  plain.on("page", (np) => opened.push(np.url()));
-  const box = (await toggle.boundingBox())!;
-  await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(p.getByTestId("feed-outlets").first()).toBeVisible();
-  await p.waitForTimeout(1500);
-  expect(opened).toEqual([]);
-  await plain.close();
+  await openStory(WITH_SUMMARY);
+  await reader().getByTestId("reader-next").click();
+  await expect(reader().getByTestId("reader-title")).not.toHaveText(WITH_SUMMARY);
+  await reader().getByRole("button", { name: "Previous story" }).click();
+  await expect(reader().getByTestId("reader-title")).toHaveText(WITH_SUMMARY);
+  await reader().getByRole("button", { name: "Close" }).click();
+  await expect(reader()).toHaveCount(0);
 });
 
 test("a story with no summary shows its headline alone", async () => {
   await page.goto(LATEST);
-  const card = page.getByTestId("feed-card").filter({ hasText: HEADLINE_ONLY });
-  await expect(card).toHaveCount(1);
-  await expect(card.getByTestId("feed-summary")).toHaveCount(0);
-  await expect(card.getByTestId("feed-outlets-toggle")).toHaveCount(0);
+  await openStory(HEADLINE_ONLY);
+  await expect(reader().getByTestId("feed-summary")).toHaveCount(0);
+  await expect(reader().getByTestId("feed-outlets")).toHaveCount(0);
 });
 
 test("no card links to news.google.com", async () => {
   await page.goto(LATEST);
-  const hrefs = await page.getByTestId("feed-link").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
-  expect(hrefs.length).toBeGreaterThan(0);
-  for (const h of hrefs) expect(h).not.toContain("news.google.com");
+  await page.getByTestId("photo-open").first().click();
+  const n = Math.min(10, await page.getByTestId("feed-card").count());
+  for (let i = 0; i < n; i++) {
+    expect(await reader().getByTestId("feed-link").getAttribute("href")).not.toContain("news.google.com");
+    await reader().getByTestId("reader-next").click();
+  }
 });
 
 test("/settings/sources lists the sources and the filtered fold", async () => {
@@ -169,7 +121,7 @@ test("the real feed never shows a test story", async ({ browser }, testInfo) => 
   await signIn(p, LATEST);
   for (const path of [LATEST, "/"]) {
     await p.goto(path);
-    await expect(p.getByTestId(path === "/" ? "feed-for-you" : "feed-latest")).toBeVisible();
+    if (path !== "/") await expect(p.getByTestId("feed-latest")).toBeVisible();
     await expect(p.getByTestId("feed-test")).toHaveCount(0);
   }
   await expect(p.getByText(WITH_SUMMARY)).toHaveCount(0);

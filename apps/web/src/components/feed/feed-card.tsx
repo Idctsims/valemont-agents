@@ -26,20 +26,14 @@ import {
 // A swipe never opens the publisher: the click that ends a drag is dropped.
 // Opening the publisher sends a beacon (/api/feed/open): a weak Love signal.
 
+import { sendOpen } from "./use-reactions";
+
 export type CardReact = (reaction: "love" | "neutral" | "not_interested") => void;
 
 /** Movement before a drag picks an axis; below this it is still a tap. */
 const AXIS_PX = 8;
 /** The swipe's icon (22 px) shows once the uncovered strip holds it with 5 px each side. */
 const REVEAL_ICON_PX = 32;
-
-function sendOpen(storyId: number, pillar: Pillar) {
-  try {
-    navigator.sendBeacon?.("/api/feed/open", new Blob([JSON.stringify({ storyId, pillar })], { type: "application/json" }));
-  } catch {
-    // A lost beacon is a lost weak signal, never an error for the owner.
-  }
-}
 
 export function FeedCard({
   story,
