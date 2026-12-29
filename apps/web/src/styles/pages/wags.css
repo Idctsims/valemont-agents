@@ -1,0 +1,119 @@
+/* Wags's office (the approved mock, owner, Dec 29): dark wood, the city at
+   dusk behind him, his answers on paper. .office carries its own palette
+   (tokens.css), so it looks the same day and night. */
+@layer components {
+  .office { background: var(--vm-bg); color: var(--vm-text); container-type: inline-size; }
+  .office-room { position: relative; overflow: hidden; color: var(--vm-on-sky); background: var(--office-wall); }
+  .office-open { height: 26rem; }
+  .office-brief { height: 34.5rem; }
+  .office-talk { flex: none; height: 13.5rem; }
+  .office-window { position: absolute; inset: 0 0 7rem; display: flex; align-items: end; gap: 4px; background: linear-gradient(var(--sky-evening-1), var(--city-plum) 55%, var(--city-rose) 95%); }
+  .office-window::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--office-frame) 0 5px, transparent 5px 33.1%); box-shadow: inset 0 0 90px color-mix(in srgb, black 60%, transparent); }
+  .office-window i { flex: 1; background: repeating-linear-gradient(transparent 0 5px, var(--city-wall) 5px 11px), linear-gradient(90deg, var(--city-wall) 0 18%, var(--sky-lit) 18% 42%, var(--city-wall) 42% 58%, var(--city-dark) 58% 82%, var(--city-wall) 82%); }
+  .office-window i:nth-child(3n + 1) { background: var(--city-wall); }
+  .office-sill { position: absolute; inset: auto 0 5rem; height: 2.25rem; background: var(--office-sill); }
+  .office-desk { position: absolute; z-index: 3; inset: auto 0 0; height: 5rem; border-top: 3px solid var(--office-edge); background: linear-gradient(var(--office-top), var(--vm-bg) 85%); }
+  .office-man { position: absolute; z-index: 2; bottom: 4.75rem; left: 50%; height: 17.5rem; max-width: none; transform: translateX(-50%); }
+  .office-hello { position: absolute; z-index: 4; inset: 1.125rem 1.25rem auto; font-size: 2.5rem; line-height: 1.05; text-shadow: 0 2px 20px var(--sky-city); }
+  .office-acts { position: absolute; z-index: 5; inset: auto 0.875rem 0.875rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .office-acts > *, .office-chips button { display: inline-flex; align-items: center; min-height: 2.875rem; padding: 0 1.125rem; border: 1px solid color-mix(in srgb, var(--vm-on-sky) 45%, transparent); border-radius: 99px; background: color-mix(in srgb, var(--vm-bg) 80%, transparent); color: var(--vm-on-sky); font-weight: 500; }
+  .office-acts .office-go { border-color: var(--vm-gold); background: var(--vm-gold); color: var(--vm-on-brass); }
+
+  .office-brief .office-man { height: 14.5rem; left: 22%; }
+  .office-brief .office-tv { height: 14.75rem; }
+  .office-brief .office-says { position: absolute; z-index: 4; top: 18rem; left: 46%; right: 0.875rem; padding: 0.8125rem 0.9375rem; border-radius: 4px 18px 18px 18px; background: var(--office-paper); color: var(--vm-on-brass); font-size: 1.5rem; line-height: 1.12; box-shadow: 0 10px 26px color-mix(in srgb, black 45%, transparent); display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .office-steps { position: absolute; z-index: 6; top: 16.75rem; left: 46%; display: flex; gap: 6px; }
+  .office-steps i { width: 1.375rem; height: 4px; border-radius: 9px; background: color-mix(in srgb, var(--vm-on-sky) 35%, transparent); }
+  .office-steps .on { background: var(--vm-gold); }
+
+  .office-tv { position: absolute; z-index: 1; inset: 1.125rem 0.875rem auto; height: 18.5rem; overflow: hidden; border: 5px solid var(--office-frame); border-radius: 8px; background: var(--sky-city); box-shadow: 0 0 40px color-mix(in srgb, var(--sky-morning-1) 30%, transparent), 0 14px 30px color-mix(in srgb, black 50%, transparent); }
+  .office-tv > * { height: 100%; animation: tv-on 450ms; }
+  @keyframes tv-on { 0% { transform: scaleY(0.01); filter: brightness(4); } 60% { transform: none; filter: brightness(1.6); } }
+  .office-talk .office-window, .office-talk .office-sill { bottom: 2rem; }
+  .office-talk .office-desk { height: 2rem; }
+  .office-talk .office-man { left: 18%; bottom: 1.875rem; height: 10.75rem; }
+  .office-talk .office-tv { inset: 0.875rem 0.875rem 2.75rem 38%; height: auto; z-index: 3; }
+
+  .tv-films { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; align-items: center; padding: 0.625rem; }
+  .tv-films a { height: 88%; opacity: 0.6; }
+  .tv-films a, .tv-films img { display: block; min-height: 0; }
+  .tv-films img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+  .tv-films .on { height: 100%; opacity: 1; }
+  .tv-films .on img { outline: 3px solid var(--vm-gold); }
+  .tv-games { display: flex; flex-direction: column; gap: 3px; }
+  .tv-games a { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 4px 1rem; }
+  .tv-logo { flex: none; height: min(100%, 6rem); width: 5rem; max-width: 30%; }
+  .tv-when { padding: 0.25rem 0.625rem; border-radius: 8px; background: var(--office-paper); color: var(--vm-on-brass); font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
+  .tv-edges { display: grid; grid-auto-rows: 1fr; gap: 2px; }
+  .tv-edges > div { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 0 0.75rem; background: var(--city-wall); }
+  .tv-edges p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
+  .tv-bar { position: relative; display: flex; align-items: center; justify-content: space-between; height: 1.375rem; margin-top: 4px; padding: 0 0.5rem; overflow: hidden; border-radius: 5px; background: var(--city-dark); font-size: 0.75rem; }
+  .tv-bar i { position: absolute; inset: 0 auto 0 0; background: var(--office-worth); }
+  .tv-bar i + i { background: var(--office-cost); }
+  .tv-bar b { position: relative; font-weight: 500; }
+  .tv-note { display: grid; place-items: center; padding: 1rem; text-align: center; font-size: 0.9375rem; }
+  .tv-city { position: relative; display: flex; align-items: end; gap: 6px; padding: 1rem 0.875rem 0; background: linear-gradient(var(--sky-evening-1), var(--city-rose) 80%, var(--city-peach)); }
+  .tv-tower { flex: 1; max-width: 3.5rem; height: 88%; background: repeating-linear-gradient(transparent 0 7px, var(--city-wall) 7px 13px), linear-gradient(90deg, var(--city-wall) 0 18%, transparent 18% 42%, var(--city-wall) 42% 58%, transparent 58% 82%, var(--city-wall) 82%), linear-gradient(0deg, var(--sky-lit) var(--p), var(--city-dark) 0); }
+  .tv-tower:nth-child(even) { height: 70%; }
+  .tv-tower:nth-child(3n) { height: 58%; }
+  .tv-spines { display: flex; align-items: end; gap: 4px; padding: 0.75rem 0.75rem 0; background: linear-gradient(var(--sky-evening-1), var(--city-plum)); }
+  .tv-spines a { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0.5rem 0; background: var(--city-wall); color: var(--vm-on-sky); writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.8125rem; }
+  .tv-spines span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tv-spines .lit { background: var(--sky-lit); color: var(--vm-on-brass); font-weight: 600; }
+
+  .office-asks { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; padding: 0.875rem; }
+  .office-asks button { position: relative; height: 8.5rem; padding: 0.875rem; overflow: hidden; border-radius: 1.25rem; text-align: left; font-size: 1.375rem; line-height: 1.05; display: flex; align-items: flex-start; }
+  .office-asks button:last-child { grid-column: span 2; }
+  .ask-films { background: var(--office-blue); color: var(--vm-on-sky); }
+  .ask-games { background: var(--office-mint); color: var(--vm-on-brass); }
+  .ask-edges { background: var(--vm-gold); color: var(--vm-on-brass); }
+  .ask-goals { background: var(--office-rose); color: var(--vm-on-brass); }
+  .ask-ventures { background: var(--office-lilac); color: var(--vm-on-brass); }
+  .ask-posters img { position: absolute; bottom: -0.875rem; left: 3.5rem; height: 4.875rem; border-radius: 6px; transform: rotate(-7deg); }
+  .ask-posters img:first-child { z-index: 1; left: 6.375rem; height: 6.25rem; transform: none; }
+  .ask-logos { position: absolute; inset: auto 0.875rem 0.625rem; display: flex; gap: 0.5rem; }
+  .ask-logos .tv-logo { width: 3.75rem; height: 3.75rem; max-width: none; }
+  .ask-chart, .ask-spines { position: absolute; inset: auto 0.875rem 0; display: flex; align-items: end; gap: 5px; height: 4.5rem; }
+  .ask-chart i { flex: 1; background: color-mix(in srgb, var(--vm-on-brass) 35%, transparent); height: 40%; }
+  .ask-chart i:nth-child(2) { height: 60%; }
+  .ask-chart i:nth-child(3) { height: 78%; }
+  .ask-chart i:last-child { height: 100%; background: var(--vm-on-brass); }
+  .ask-spines i { flex: 1; height: 55%; background: var(--city-wall); }
+  .ask-spines i:nth-child(odd) { height: 72%; }
+  .ask-spines .lit { height: 100%; background: var(--sky-lit); }
+  .ask-tower { position: absolute; right: 1rem; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 2.75rem; padding: 7px 7px 0; background: var(--city-wall); }
+  .ask-tower i { height: 9px; background: var(--sky-lit); }
+  .ask-tower i:nth-child(3n + 1) { background: var(--city-dark); }
+
+  /* His answers on paper, yours on wood. */
+  .office-paper { padding: 0.9375rem 1rem; border-radius: 4px 18px 18px 18px; background: var(--vm-bg); color: var(--vm-text); box-shadow: 0 8px 22px color-mix(in srgb, black 35%, transparent); }
+  .office-you { width: fit-content; max-width: 85%; margin-left: auto; padding: 0.625rem 1rem; border-radius: 18px 18px 4px 18px; background: var(--office-chip); color: var(--vm-text); }
+  .office-chips { display: flex; gap: 0.5rem; margin: 0 -1rem 0.625rem; padding: 0 1rem; overflow-x: auto; scrollbar-width: none; }
+  .office-chips button { flex: none; border: 0; background: var(--office-chip); font-size: 0.875rem; font-weight: 400; min-height: 2.75rem; }
+  .office-box { display: flex; align-items: flex-end; border-radius: 1.6875rem; background: var(--vm-bg); padding: 5px 5px 5px 1.125rem; }
+  .office-box:focus-within { outline: 3px solid var(--vm-gold); }
+  .office-dots::after { content: ""; animation: office-dots 1s infinite steps(4); }
+  @keyframes office-dots { 0% { content: ""; } 33% { content: "."; } 66% { content: ".."; } 100% { content: "..."; } }
+
+  @container (min-width: 40rem) {
+    .office-open { height: 26rem; }
+    .office-open .office-man { left: 30%; height: 19rem; }
+    .office-hello { inset: 6rem 1.75rem auto 52%; font-size: 3.25rem; }
+    .office-open .office-acts { inset: 13rem 1.75rem auto 52%; }
+    .office-brief { height: 35rem; }
+    .office-brief .office-man { left: 20%; height: 24rem; }
+    .office-brief .office-tv { left: 40%; right: 1.625rem; height: 18rem; }
+    .office-brief .office-says { top: 21.5rem; left: 42%; right: 1.75rem; font-size: 1.875rem; }
+    .office-steps { top: 20rem; left: 42%; }
+    .office-brief .office-acts { left: 42%; }
+    .office-asks { grid-template-columns: repeat(5, 1fr); padding: 1.125rem 1.25rem; }
+    .office-asks button { height: 9.5rem; }
+    .office-asks button:last-child { grid-column: auto; }
+    .office-talk { height: 17rem; }
+    .office-talk .office-man { height: 14rem; }
+    .office-talk .office-tv { left: 34%; right: 1.625rem; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .office-tv > *, .office-dots::after { animation: none; }
+}

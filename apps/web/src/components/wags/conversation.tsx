@@ -11,8 +11,10 @@ import { addLogEntry, updateVenture, updateWorkstream } from "@/app/(app)/ventur
 import { getWagsStatus, recordProposalOutcome, resolveVenture, type WagsStatus } from "@/app/(app)/wags/actions";
 import type { PageContext } from "@/lib/wags/page-context";
 import { isGenerated } from "@/lib/wags/proposals";
+import { screenFor } from "@/lib/wags/office";
 import type { ProposalOutcome, WagsToolName, WagsUIMessage } from "@/lib/wags/tools";
 
+import { FrontOffice, MORE_ASKS, OnScreen, Room, useOffice } from "./office";
 import {
   ContextChip,
   Exchange,
@@ -20,8 +22,6 @@ import {
   Markdown,
   ProposalRow,
   Refusal,
-  STARTERS,
-  Starters,
   StatusLine,
   Turn,
   type ProposalState,
@@ -145,7 +145,12 @@ export function Conversation({
     void chat.addToolOutput({ tool, toolCallId, output: outcome } as Parameters<typeof chat.addToolOutput>[0]);
   }
 
+  const office = useOffice();
   const exchanges = groupExchanges(chat.messages);
+  const asked = [...chat.messages].reverse().find((m) => m.role === "user");
+  const question = asked ? asked.parts.map((p) => (p.type === "text" ? p.text : "")).join("") : null;
+  const screen = screenFor(question, page);
+  const empty = chat.messages.length === 0 && !busy;
   const last = chat.messages[chat.messages.length - 1];
   const waiting = chat.status === "submitted" && last?.role === "user";
   const lastMeta = [...chat.messages].reverse().find((m) => m.role === "assistant")?.metadata;
@@ -155,21 +160,25 @@ export function Conversation({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <StickToBottom className="relative min-h-0 flex-1 overflow-y-auto" resize="smooth" initial="instant">
+    <div className="office flex min-h-0 flex-1 flex-col">
+      {empty ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <FrontOffice
+            office={office}
+            onPick={(a) => {
+              if (!("prefill" in a)) return send(a.label);
+              setDraft(a.prefill);
+              input.current?.focus();
+            }}
+          />
+          {refusal && <div className="px-safe pb-4"><Refusal message={refusal} /></div>}
+        </div>
+      ) : (
+        <>
+        <Room mode="talk" mood={waiting ? "think" : "toast"} tv={<OnScreen key={screen} screen={screen} office={office} />} />
+        <StickToBottom className="relative min-h-0 flex-1 overflow-y-auto" resize="smooth" initial="instant">
         <StickToBottom.Content scrollClassName="scroll-gutter-end" className="px-safe pt-4 pb-6 lg:px-6">
-          {chat.messages.length === 0 && !busy ? (
-            <Starters
-              onPick={(s) => {
-                if (s.send) send(s.label);
-                else {
-                  setDraft("prefill" in s ? s.prefill : "");
-                  input.current?.focus();
-                }
-              }}
-            />
-          ) : (
-            exchanges.map((ex, i) => (
+            {exchanges.map((ex, i) => (
               <Exchange key={ex[0]?.id ?? i}>
                 {ex.map((m) => (
                   <Message
@@ -182,16 +191,17 @@ export function Conversation({
                 ))}
                 {waiting && i === exchanges.length - 1 && (
                   <Turn role="assistant" streaming>
-                    <span className="text-text-muted">Reading your pillars…</span>
+                    <span className="office-dots font-display text-xl">Hold on</span>
                   </Turn>
                 )}
               </Exchange>
-            ))
-          )}
+            ))}
           {refusal && <Refusal message={refusal} />}
         </StickToBottom.Content>
         <ScrollToLatest />
-      </StickToBottom>
+        </StickToBottom>
+        </>
+      )}
 
       <Composer
         ref={input}
@@ -201,8 +211,10 @@ export function Conversation({
         onStop={() => chat.stop()}
         busy={busy}
         autoFocus={autoFocus}
+        asks={empty || busy ? [] : MORE_ASKS.filter((a) => a !== question)}
+        onAsk={send}
         chip={page && onRemovePage ? <ContextChip label={page.label} onRemove={onRemovePage} /> : null}
-        footer={shown ? <StatusLine {...shown} /> : <p className="font-mono text-xs text-text-muted">…</p>}
+        footer={shown ? <StatusLine {...shown} /> : <p className="text-sm text-text-muted">…</p>}
       />
     </div>
   );
@@ -257,7 +269,7 @@ function Message({
       {generated.map((p, i) => (
         // Built by the route from the proposal itself: Wags proposed without a sentence.
         <p key={`g${i}`} data-testid="wags-generated" className="text-text-muted">
-          {p.type === "text" ? p.text : ""} <span className="label-mono">· auto</span>
+          {p.type === "text" ? p.text : ""}
         </p>
       ))}
       {tools.map((p) => {
@@ -327,6 +339,8 @@ function Composer({
   onStop,
   busy,
   autoFocus,
+  asks,
+  onAsk,
   chip,
   footer,
 }: {
@@ -337,6 +351,8 @@ function Composer({
   onStop: () => void;
   busy: boolean;
   autoFocus: boolean;
+  asks: string[];
+  onAsk: (text: string) => void;
   chip: React.ReactNode;
   footer: React.ReactNode;
 }) {
@@ -356,14 +372,19 @@ function Composer({
   return (
     <form
       data-testid="wags-composer"
-      className="border-t border-border bg-surface px-safe pt-3 pb-3 lg:px-6"
+      className="px-safe pt-3 pb-3 lg:px-6"
       onSubmit={(e) => {
         e.preventDefault();
         onSend();
       }}
     >
+      {asks.length > 0 && (
+        <div className="office-chips">
+          {asks.map((a) => <button key={a} type="button" onClick={() => onAsk(a)}>{a}</button>)}
+        </div>
+      )}
       {chip && <div className="mb-2 flex">{chip}</div>}
-      <div className="flex items-end gap-2">
+      <div className="office-box">
         <label className="sr-only" htmlFor="wags-input">
           Message Wags
         </label>
@@ -374,7 +395,7 @@ function Composer({
           value={value}
           maxLength={MAX_INPUT}
           enterKeyHint="send"
-          placeholder="Ask Wags…"
+          placeholder="Ask Wags"
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -382,7 +403,7 @@ function Composer({
               onSend();
             }
           }}
-          className="max-h-composer min-h-11 flex-1 resize-none overflow-y-auto rounded-inner border border-border bg-bg px-3 py-2.5 text-base text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
+          className="max-h-composer min-h-11 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 text-base text-text placeholder:text-text-muted focus:outline-none"
         />
         {busy ? (
           <button
@@ -398,7 +419,7 @@ function Composer({
             type="submit"
             aria-label="Send"
             disabled={!value.trim()}
-            className="tap inline-flex shrink-0 items-center justify-center rounded-pill bg-accent text-on-accent transition-colors hover:bg-accent/90 disabled:border disabled:border-border disabled:bg-transparent disabled:text-text-muted"
+            className="tap inline-flex shrink-0 items-center justify-center rounded-pill bg-accent text-on-accent transition-colors hover:bg-accent/90 disabled:bg-surface-3 disabled:text-text-muted"
           >
             <PaperPlaneRight size={18} weight="fill" aria-hidden />
           </button>
@@ -407,7 +428,7 @@ function Composer({
       <div className="mt-2 flex items-center justify-between gap-3">
         {footer}
         {near && (
-          <span className="font-mono text-xs text-text-muted tabular-nums">
+          <span className="text-sm text-text-muted tabular-nums">
             {value.length.toLocaleString("en-US")} / {MAX_INPUT.toLocaleString("en-US")}
           </span>
         )}
@@ -415,5 +436,3 @@ function Composer({
     </form>
   );
 }
-
-export { STARTERS };

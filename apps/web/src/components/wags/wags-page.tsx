@@ -88,7 +88,7 @@ export function WagsPage({
           }`}
         >
           <span className="truncate">{t.title ?? "Untitled thread"}</span>
-          <span className="shrink-0 font-mono text-xs text-text-muted">{when(t.updated_at)}</span>
+          <span className="shrink-0 text-sm text-text-muted">{when(t.updated_at)}</span>
         </Link>
       )}
       <MoreMenu
@@ -132,9 +132,9 @@ export function WagsPage({
           aria-expanded={showThreads}
           aria-controls="wags-thread-list"
           onClick={() => setShowThreads((o) => !o)}
-          className="tap mt-3 flex w-full items-center justify-between border-b border-border font-mono text-xs text-text-muted transition-colors hover:text-text lg:hidden"
+          className="tap mt-3 flex w-full items-center justify-between border-b border-border text-sm text-text-muted transition-colors hover:text-text lg:hidden"
         >
-          <span>Threads · {open.length}</span>
+          <span>Earlier, {open.length}</span>
           <CaretRight size={16} aria-hidden className={`transition-transform ${showThreads ? "rotate-90" : ""}`} />
         </button>
         <div id="wags-thread-list" className={`mt-3 lg:mt-4 lg:block ${showThreads ? "block" : "hidden"}`}>
@@ -142,8 +142,8 @@ export function WagsPage({
         </div>
       </aside>
 
-      <section aria-label="Conversation" className="-mx-4 mt-3 flex min-h-0 flex-1 flex-col border-t border-border lg:mx-0 lg:mt-0 lg:rounded-card lg:border">
-        <p data-testid="wags-thread-title" className="label-mono truncate px-safe pt-3 text-text-muted lg:px-6">
+      <section aria-label="Conversation" className="office -mx-4 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden lg:mx-0 lg:mt-0 lg:rounded-card">
+        <p data-testid="wags-thread-title" className="truncate px-safe py-2.5 text-sm text-text-muted lg:px-6">
           {title}
         </p>
         <Conversation

@@ -155,7 +155,7 @@ test("a proposal-only turn gets a generated sentence, and rows name the venture"
   await send(`propose silently: ${title} @sail-beach-club`);
   const turn = lastWags();
   const line = turn.getByTestId("wags-generated");
-  await expect(line).toHaveText(`Proposing: add goal “${title}” · this week · business · Sail Beach Club. · auto`);
+  await expect(line).toHaveText(`Proposing: add goal “${title}” · this week · business · Sail Beach Club.`);
   // The confirm row says the venture's name, not its slug.
   await expect(turn.getByTestId("wags-proposal")).toContainText("Sail Beach Club");
   await expect(turn.getByTestId("wags-proposal")).not.toContainText("sail-beach-club");
@@ -212,20 +212,17 @@ test("an AI budget that is spent refuses in a sentence; from 80% Wags says budge
   await page.unroute("**/api/wags");
 });
 
-test("a new thread shows the four starters, and a starter asks", async () => {
+test("a new thread opens in the office, and a card asks", async () => {
   await sheet().getByRole("button", { name: "New thread" }).click();
   const starters = sheet().getByTestId("wags-starters");
-  await expect(starters.getByRole("button")).toHaveText([
-    /What should I focus on today\?/,
-    /What's due this week\?/,
-    /Pressure-test an idea/,
-    /Summarize my week/,
-  ]);
-  await starters.getByRole("button", { name: /Pressure-test an idea/ }).click();
-  await expect(composer()).toHaveValue("Pressure-test this idea: ");
+  for (const name of ["What should I watch?", "What's on tonight?", "Best edges tonight", "Add a goal", "Should I start something new?"]) {
+    await expect(starters.getByRole("button", { name })).toBeVisible();
+  }
+  await starters.getByRole("button", { name: "Add a goal" }).click();
+  await expect(composer()).toHaveValue("Add a goal: ");
   await composer().fill("");
-  await starters.getByRole("button", { name: /What's due this week\?/ }).click();
-  await expect(sheet().getByTestId("tsims-turn")).toHaveText(/What's due this week\?/);
+  await starters.getByRole("button", { name: "What's on tonight?" }).click();
+  await expect(sheet().getByTestId("tsims-turn")).toContainText("What's on tonight?");
   await expect(lastWags()).toContainText("Mock Wags.");
   await currentThread();
   await closeSheet();
@@ -234,7 +231,7 @@ test("a new thread shows the four starters, and a starter asks", async () => {
 test("on /wags a thread can be renamed and archived", async () => {
   const id = threads[0];
   await page.goto(`/wags?t=${id}`);
-  await page.getByRole("button", { name: /^Threads · \d+$/ }).click();
+  await page.getByRole("button", { name: /^Earlier, \d+$/ }).click();
   await expect(page.locator(`[data-thread="${id}"]`), "each thread is listed once").toHaveCount(1);
   const row = page.locator(`[data-testid="wags-thread"][data-thread="${id}"]`);
   await row.getByRole("button", { name: /^Actions for/ }).click();

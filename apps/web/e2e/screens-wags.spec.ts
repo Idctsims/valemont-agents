@@ -82,7 +82,7 @@ async function send(page: Page, text: string) {
   const box = page.getByTestId("wags-sheet").getByRole("textbox", { name: "Message Wags" });
   await box.fill(text);
   await box.press("Enter");
-  await expect(page.getByTestId("wags-sheet").getByTestId("wags-turn").last()).not.toHaveText(/Reading your pillars/);
+  await expect(page.getByTestId("wags-sheet").getByTestId("wags-turn").last()).not.toHaveText(/Hold on/);
   await expect(page.getByTestId("wags-sheet").getByTestId("wags-streaming")).toHaveCount(0);
 }
 

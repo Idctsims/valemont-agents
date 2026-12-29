@@ -115,15 +115,15 @@ export function WagsSheet({
         aria-modal="true"
         aria-label="Wags"
         data-testid="wags-sheet"
-        className="absolute inset-x-0 -bottom-px flex h-sheet flex-col overflow-hidden rounded-t-card border-t border-border bg-surface pb-safe lg:pointer-events-auto lg:inset-y-0 lg:right-0 lg:left-auto lg:h-full lg:w-panel lg:rounded-none lg:border-t-0 lg:border-l lg:pb-0"
+        className="office absolute inset-x-0 -bottom-px flex h-sheet flex-col overflow-hidden rounded-t-card pb-safe lg:pointer-events-auto lg:inset-y-0 lg:right-0 lg:left-auto lg:h-full lg:w-panel lg:rounded-none lg:border-t-0 lg:border-l lg:pb-0"
       >
         <div {...handle} className="flex cursor-grab touch-none justify-center pt-2 pb-1 lg:hidden" aria-hidden>
           <span className="h-1 w-10 rounded-pill bg-surface-3" />
         </div>
-        <header className="flex items-center gap-1 border-b border-border px-safe pb-2 lg:px-6 lg:pt-4">
+        <header className="flex items-center gap-1 px-safe pb-2 lg:px-6 lg:pt-4">
           <div className="min-w-0 flex-1">
-            <p className="label-mono text-accent">Wags</p>
-            <p data-testid="wags-thread-title" className="truncate text-sm text-text">
+            <p className="font-display text-xl text-text">Wags</p>
+            <p data-testid="wags-thread-title" className="truncate text-sm text-text-muted">
               {title}
             </p>
           </div>
@@ -160,7 +160,7 @@ export function WagsSheet({
             }}
           />
         ) : (
-          <p className="label-mono px-safe pt-6 text-text-muted lg:px-6">Opening…</p>
+          <p className="px-safe pt-6 text-text-muted lg:px-6">Opening</p>
         )}
       </div>
     </div>
