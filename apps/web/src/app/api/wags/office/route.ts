@@ -43,7 +43,7 @@ export async function GET(req: Request) {
   const films = [...recs.filter((r) => r.tonight.length), ...recs.filter((r) => !r.tonight.length)]
     .flatMap((r) => {
       const poster = tmdbImage(r.posterPath, "w342");
-      return poster ? [{ name: r.name, href: `/screening/${r.kind}/${r.tmdbId}`, poster, on: r.tonight[0] ?? null }] : [];
+      return poster ? [{ name: r.name, href: `/screening/title/${r.kind}/${r.tmdbId}`, poster, on: r.tonight[0] ?? null }] : [];
     })
     .slice(0, 3);
   const office: Office = {

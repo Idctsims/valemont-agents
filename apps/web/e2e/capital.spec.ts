@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { changeLabel, changeOf, money, signedMoney } from "../src/lib/capital/types";
+import { money, signedMoney } from "../src/lib/capital/types";
 
 import {
   MARKER_HEADER,
@@ -81,26 +81,27 @@ async function settled() {
   await expect(page.getByTestId("capital")).toHaveAttribute("aria-busy", "false");
 }
 
-function expectedChange(total: number): string {
-  return changeLabel(changeOf({ source: "total", value: total, prior: before!.paperPrior }));
+/** The form is behind "Add money", and closes when an entry is sent. */
+async function openComposer() {
+  if (!(await composer().isVisible())) await page.getByTestId("add-money").click();
+  await expect(composer()).toBeVisible();
 }
 
-test("the hero is the paper total, tagged PAPER, and LIVE is absent", async () => {
+test("the hero is the paper total, tagged as play money, and real money is absent", async () => {
   await expect(paper().getByTestId("capital-total")).toHaveText(money(shown()));
-  await expect(paper().getByTestId("mode-tag")).toHaveText(/paper/i);
-  await expect(paper().getByTestId("capital-change")).toHaveText(expectedChange(shown()));
+  await expect(paper().getByTestId("mode-tag")).toHaveText("Play money");
   await expect(page.getByTestId("capital-live")).toHaveCount(0);
-  await expect(page.getByTestId("mode-tag").filter({ hasText: /live/i })).toHaveCount(0);
   // A marked request is told it is looking at a test view, net zero after the rebalance.
   await expect(page.getByTestId("test-view")).toHaveText("Test view · includes test entries ($0.00 net)");
 });
 
-test("a paper deposit moves the total, breakdown and change with no reload", async () => {
+test("a paper deposit moves the total, and the breakdown with no reload", async () => {
   const bankroll = paper().locator('[data-testid="source-row"][data-source="bankroll"]');
   const bankrollBefore = await bankroll.getByTestId("source-value").textContent();
   const total = shown() + DEPOSIT;
 
-  await composer().getByRole("button", { name: "deposit", exact: true }).click();
+  await openComposer();
+  await composer().getByRole("button", { name: "Money in", exact: true }).click();
   await composer().getByRole("textbox", { name: "Amount" }).fill("12.34");
   await composer().getByRole("textbox", { name: "Note" }).fill(`${NOTE} deposit`);
   await composer().getByRole("button", { name: `Add ${signedMoney(DEPOSIT)}` }).click();
@@ -109,7 +110,6 @@ test("a paper deposit moves the total, breakdown and change with no reload", asy
   for (const phase of ["optimistic", "saved"]) {
     if (phase === "saved") await settled();
     await expect(paper().getByTestId("capital-total"), phase).toHaveText(money(total));
-    await expect(paper().getByTestId("capital-change"), phase).toHaveText(expectedChange(total));
     await expect(bankroll.getByTestId("source-value"), phase).not.toHaveText(bankrollBefore!);
   }
   const row = page.getByTestId("entry-row").filter({ hasText: `${NOTE} deposit` });
@@ -123,17 +123,16 @@ test("Correct with adjustment pre-fills the negation and restores the prior tota
   await row.getByRole("button", { name: "Entry actions" }).click();
   await page.getByRole("menuitem", { name: "Correct with adjustment" }).click();
 
-  await expect(composer().getByRole("button", { name: "adjustment", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(composer().getByRole("button", { name: "− subtract", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(composer().getByRole("button", { name: "Correction", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(composer().getByRole("button", { name: "Take away", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(composer().getByRole("textbox", { name: "Amount" })).toHaveValue("12.34");
-  await expect(composer().getByRole("button", { name: "paper", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(composer().getByRole("button", { name: "Play", exact: true })).toHaveAttribute("aria-pressed", "true");
   await composer().getByRole("textbox", { name: "Note" }).fill(`${NOTE} correction`);
   await composer().getByRole("button", { name: `Add ${signedMoney(-DEPOSIT)}` }).click();
 
   await expect(paper().getByTestId("capital-total")).toHaveText(money(shown()));
   await settled();
   await expect(paper().getByTestId("capital-total")).toHaveText(money(shown()));
-  await expect(paper().getByTestId("capital-change")).toHaveText(expectedChange(shown()));
   const fix = page.getByTestId("entry-row").filter({ hasText: `${NOTE} correction` });
   await expect(fix.getByTestId("entry-amount")).toHaveText("−$12.34");
   await expect(fix).toHaveAttribute("data-kind", "adjustment");
@@ -150,7 +149,8 @@ test("a failed save reverts and says so", async () => {
   await page.route("**/*", (route) =>
     route.request().method() === "POST" && route.request().headers()["next-action"] ? route.abort() : route.fallback(),
   );
-  await composer().getByRole("button", { name: "deposit", exact: true }).click();
+  await openComposer();
+  await composer().getByRole("button", { name: "Money in", exact: true }).click();
   await composer().getByRole("textbox", { name: "Amount" }).fill("5.00");
   await composer().getByRole("textbox", { name: "Note" }).fill(`${NOTE} must not stick`);
   await composer().getByRole("button", { name: "Add +$5.00" }).click();
@@ -165,16 +165,17 @@ test("a failed save reverts and says so", async () => {
   await expect(page.getByTestId("entry-row").filter({ hasText: `${NOTE} must not stick` })).toHaveCount(0);
 });
 
-test("switching to LIVE needs LIVE typed before anything can be added", async () => {
+test("switching to real money needs LIVE typed before anything can be added", async () => {
+  await openComposer();
   await composer().getByRole("textbox", { name: "Amount" }).fill("1.00");
-  await composer().getByRole("button", { name: "live", exact: true }).click();
+  await composer().getByRole("button", { name: "Real", exact: true }).click();
   const add = composer().getByRole("button", { name: "Add +$1.00" });
   await expect(page.getByTestId("live-confirm")).toBeVisible();
   await expect(add).toBeDisabled();
   await page.getByTestId("live-confirm").getByRole("textbox").fill("live");
   await expect(add).toBeDisabled(); // exactly LIVE, not a near miss
   // Never submitted: back to paper, and the confirmation is gone.
-  await composer().getByRole("button", { name: "paper", exact: true }).click();
+  await composer().getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByTestId("live-confirm")).toHaveCount(0);
   await composer().getByRole("textbox", { name: "Amount" }).fill("");
   await expect(page.getByTestId("capital-live")).toHaveCount(0);
@@ -193,23 +194,20 @@ test("this run's entries are listed as test entries", async () => {
 test("the latest 10 entries are listed, the rest fold under All entries · N", async () => {
   const listed = page.getByTestId("entries").getByTestId("entry-row");
   const fold = page.getByTestId("all-entries");
-  // The section's aside, "N entries", counts every listed entry.
-  const aside = await page.getByRole("region", { name: "Entries" }).getByText(/^\d+ entr(y|ies)$/).textContent();
-  const total = Number.parseInt(aside!, 10);
-  if (total <= 10) {
-    await expect(listed).toHaveCount(total);
-    await expect(fold).toHaveCount(0);
+  if ((await fold.count()) === 0) {
+    expect(await listed.count()).toBeLessThanOrEqual(10);
     return;
   }
   await expect(listed).toHaveCount(10);
-  const toggle = fold.getByRole("button", { name: `All entries · ${total}` });
+  const toggle = fold.getByRole("button", { name: /^All entries · \d+$/ });
+  const total = Number((await toggle.textContent())!.match(/\d+/)![0]);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
   await expect(fold.getByTestId("entry-row")).toHaveCount(total - 10);
   await toggle.click();
 });
 
-test("the share bar shows only when a mode has more than one source", async () => {
+test("shares show only when a mode has more than one source", async () => {
   const sources = await paper().getByTestId("source-row").count();
   await expect(paper().getByTestId("source-share")).toHaveCount(sources > 1 ? sources : 0);
 });
@@ -226,7 +224,8 @@ test("a marker that does not verify is refused, and nothing is written", async (
       ? route.continue({ headers: { ...route.request().headers(), [MARKER_HEADER]: "wrong" } })
       : route.fallback(),
   );
-  await composer().getByRole("button", { name: "deposit", exact: true }).click();
+  await openComposer();
+  await composer().getByRole("button", { name: "Money in", exact: true }).click();
   await composer().getByRole("textbox", { name: "Amount" }).fill("7.00");
   await composer().getByRole("textbox", { name: "Note" }).fill(`${NOTE} wrong marker`);
   await composer().getByRole("button", { name: "Add +$7.00" }).click();

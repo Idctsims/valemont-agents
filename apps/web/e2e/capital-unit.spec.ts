@@ -14,6 +14,8 @@ import {
   emptyMode,
   inRange,
   money,
+  moved,
+  movedLabel,
   parseAmount,
   series,
   share,
@@ -159,4 +161,10 @@ test("the e2e marker: honoured only on a local build, and only when it matches",
   }
   // Without VERCEL, VERCEL_ENV alone does not matter: the build is local.
   expect(decideMarker("s3cret-marker", { ...env, VERCEL_ENV: "production" }).kind).toBe("test");
+});
+test("how a balance moved, in words", () => {
+  expect(movedLabel(moved(100000, 105400), "1M")).toBe("Up $54.00, 5.4% this month");
+  expect(movedLabel(moved(100000, 99000), "1W")).toBe("Down $10.00, 1.0% this week");
+  expect(movedLabel(moved(100000, 100000), "3M")).toBe("Flat in 3 months");
+  expect(movedLabel(moved(0, 500), "All")).toBe("Up $5.00 since you started");
 });

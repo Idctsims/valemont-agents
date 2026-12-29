@@ -23,7 +23,7 @@ export type CapitalData = {
   /** Modes that have data, paper first. Live appears only once live rows exist. */
   modes: ModeToday[];
   /** Per mode: each snapshot row's date and value (cents), oldest first. */
-  snapshots: Record<Mode, { snap_date: string; value: number }[]>;
+  snapshots: Record<Mode, { snap_date: string; source: string; value: number }[]>;
   /** Newest first. */
   entries: Entry[];
 };
@@ -40,7 +40,7 @@ export async function capitalData(supabase: SupabaseClient, opts: { withTests?: 
 
   const [t, s, e] = await Promise.all([
     supabase.from("v_capital_today").select("mode, is_total, source, value, prior_value"),
-    supabase.from("capital_snapshots").select("snap_date, mode, value").order("snap_date"),
+    supabase.from("capital_snapshots").select("snap_date, mode, source, value").order("snap_date"),
     entriesQuery,
   ]);
   if (t.error) fail("today's capital", t.error);
@@ -68,7 +68,7 @@ export async function capitalData(supabase: SupabaseClient, opts: { withTests?: 
   }
 
   const snapshots: CapitalData["snapshots"] = { paper: [], live: [] };
-  for (const r of s.data) snapshots[r.mode as Mode].push({ snap_date: r.snap_date, value: toCents(r.value) });
+  for (const r of s.data) snapshots[r.mode as Mode].push({ snap_date: r.snap_date, source: r.source, value: toCents(r.value) });
 
   const entries: Entry[] = e.data.map((r) => ({
     id: String(r.id),

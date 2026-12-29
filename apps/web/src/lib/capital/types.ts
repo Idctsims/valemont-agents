@@ -93,6 +93,20 @@ export function changeLabel(c: Change | null): string {
   return `${signedMoney(c.cents)}${pct} today`;
 }
 
+/** From one balance to another. */
+export function moved(from: number, to: number): Change {
+  return changeOf({ source: "", value: to, prior: from })!;
+}
+
+const SPAN: Record<Range, string> = { "1W": "this week", "1M": "this month", "3M": "in 3 months", All: "since you started" };
+
+/** 'Up $836.36, 5.4% this month' / 'Flat this week'. */
+export function movedLabel(c: Change, range: Range): string {
+  if (c.tone === "flat") return `Flat ${SPAN[range]}`;
+  const pct = c.pct === null ? "" : `, ${(Math.abs(c.pct) * 100).toFixed(1)}%`;
+  return `${c.tone === "up" ? "Up" : "Down"} ${money(Math.abs(c.cents))}${pct} ${SPAN[range]}`;
+}
+
 /** Display name for a source key: 'bankroll' → 'Bankroll'. */
 export function sourceLabel(source: string): string {
   const s = source.replace(/_/g, " ");
