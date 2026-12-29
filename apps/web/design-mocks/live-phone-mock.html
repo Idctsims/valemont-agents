@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Live bets on the phone</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* The live tracker on the phone (mock): live-mock.html at phone size, live in each frame. Made-up figures. */
+:root{color-scheme:light dark}*{box-sizing:border-box}
+body{margin:0;background:light-dark(#dedfd8,#050705);color:light-dark(#191a17,#eef0e8);font:16px/1.4 Geist,system-ui,sans-serif}
+main{display:flex;flex-wrap:wrap;gap:40px;justify-content:center;padding:36px 20px}
+figure{margin:0}figcaption{text-align:center;font-weight:600;margin-bottom:14px}
+iframe{display:block;width:390px;height:800px;border:10px solid #191a17;border-radius:44px;box-sizing:content-box;background:#f4f3ef}
+</style></head><body><main>
+<figure><figcaption>While games are on</figcaption><iframe src="live-mock.html" title="My Bets, live"></iframe></figure>
+<figure><figcaption>Later that night</figcaption><iframe src="live-mock.html?step=7" title="Later that night"></iframe></figure>
+<figure><figcaption>A bet with an offer</figcaption><iframe src="live-mock.html#bet-0" title="A bet with an offer"></iframe></figure>
+<figure><figcaption>A bet with no offer</figcaption><iframe src="live-mock.html#bet-1" title="A bet with no offer"></iframe></figure>
+</main></body></html>

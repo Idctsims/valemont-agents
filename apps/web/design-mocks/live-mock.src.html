@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>My Bets, live</title>
+<meta name="claude:search" content="Mock-up of a live bet tracker. Open parlays update as games are played: chance of winning, what each is worth now, any posted price, and the legs most bets ride on. Every figure is a sample.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* My Bets, redesigned (mock for the owner's approval). Every figure here is invented.
+   The betting pages' palette and type. One block per leg is the page's own mark: it says how close a
+   bet came. The chart steps, because money only moves when a bet closes. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f3ef,#101310);--card:light-dark(#fbfaf6,#181c18);--panel:light-dark(#eeede7,#1f241f);--rest:light-dark(#dedfd8,#2a302a);
+--line:light-dark(#cccec6,#353b34);--ink:light-dark(#191a17,#eef0e8);--muted:light-dark(#676960,#9aa093);
+--green:light-dark(#17462f,#1f5a3d);--green-ink:light-dark(#17462f,#86cba3);--pick:light-dark(#e3ece5,#1c2f24);
+--hit:light-dark(#2c7344,#5fb97a);--miss:light-dark(#ad3a17,#ee7f5c);
+--display:"Instrument Serif",Georgia,serif;--sans:Geist,system-ui,sans-serif;--mono:"Geist Mono",Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);font-variant-numeric:tabular-nums;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid var(--green-ink);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+main{max-width:1160px;margin:auto;padding:20px 16px 56px}
+.muted{color:var(--muted)}.up{color:var(--hit)}
+h2{font:400 28px/1.1 var(--display)}
+.head{font:400 30px/1 var(--display);margin-bottom:12px}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
+.tabs span{padding:10px 0;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs .on{color:var(--ink);border-color:var(--green-ink)}
+.sample{font-size:13px;color:var(--muted);margin:10px 0 22px}
+
+/* profit */
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.total{font:400 clamp(56px,15vw,84px)/.95 var(--display);letter-spacing:-.01em}
+.when{font-size:15px;margin-top:6px;min-height:22px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;padding:3px;flex:none}
+.seg button{min-height:38px;padding:0 12px;border-radius:5px;font-size:14px;color:var(--muted)}
+.seg [aria-pressed=true]{background:var(--green);color:#fff}
+#chart{display:block;width:100%;height:230px;margin-top:10px;touch-action:pan-y;overflow:visible}
+#chart text{font:13px var(--sans);fill:var(--muted)}#chart .tag{fill:var(--ink);font-weight:600}
+.flow{text-wrap:balance;font-size:15px;margin-top:8px}
+
+/* grid */
+.cols{display:grid;gap:36px;margin-top:36px}
+@media(min-width:900px){main{padding-inline:32px}.cols{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:40px 56px;align-items:start}
+.hist{grid-row:1/3;grid-column:1}.side{grid-column:2}#chart{height:300px}}
+
+/* a leg is a block */
+.legs{display:flex;gap:3px;height:12px}
+.legs i{flex:1;background:var(--rest);border-radius:2px;overflow:hidden;max-width:34px}
+.legs .h{background:var(--hit)}.legs .m{background:var(--miss)}
+.legs .l::before{content:"";display:block;height:100%;width:var(--w);background:var(--green-ink)}
+.legs.sm{height:8px;gap:2px;width:132px}
+
+/* open bet */
+.bet{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+.bet .r{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.bet h3{font:400 30px/1.05 var(--display)}
+.bet .legs{margin:14px 0 6px}
+.leg{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.leg:first-child{border:0}.leg b{font-weight:600;display:block;line-height:1.3}.leg small{font-size:14px;color:var(--muted)}
+.face{width:44px;height:44px;border-radius:50%;background:var(--panel);overflow:hidden;display:grid;place-items:center;box-shadow:0 0 0 2px var(--c,var(--line))}
+.face img{width:100%;height:100%;object-fit:cover;object-position:top}.face.t img{width:32px;height:32px;object-fit:contain}
+.bar{height:5px;border-radius:3px;background:var(--rest);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green-ink);width:var(--w)}
+.cnt{font:600 20px var(--mono)}.cnt small{font:14px var(--mono)}
+.disc{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--hit);background:var(--pick);font-weight:600}
+.more{min-height:44px;width:100%;color:var(--green-ink);font-weight:500;border-top:1px solid var(--line)}
+.cash{display:flex;justify-content:space-between;gap:12px;background:var(--pick);margin:4px -16px -16px;padding:12px 16px;border-radius:0 0 11px 11px;font-size:15px}
+.cash b{font-weight:600}
+
+/* insights */
+.facts li{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.facts b{font:500 17px var(--mono);white-space:nowrap}.facts{margin-top:6px}
+
+/* history */
+.chips{display:flex;gap:6px;margin:14px 0 4px;flex-wrap:wrap}
+.chips button{min-height:44px;padding:0 11px;border:1px solid var(--line);border-radius:22px;font-size:14px;white-space:nowrap}
+.chips [aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.day{display:flex;justify-content:space-between;padding:20px 0 6px;font-weight:600}
+.day span:last-child,.amt{font-family:var(--mono)}
+.win{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:6px 0;display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center}
+.win .amt{font-size:22px;font-weight:600;color:var(--hit)}.win small{font-size:14px;color:var(--muted)}
+.win .legs{grid-column:1/-1;width:auto}
+.roll{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;border-top:1px solid var(--line);color:var(--muted)}
+.roll span:first-child::after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 0 3px 10px}
+.roll[aria-expanded=true] span:first-child::after{transform:rotate(225deg);margin-bottom:-1px}
+.roll.solo{color:var(--ink);min-height:56px;border:0;border-bottom:1px solid var(--line)}.roll.solo em{font-style:normal;color:var(--muted);margin-left:10px}.day{margin-top:4px}
+.legs.many{gap:1px}
+
+/* a bet links to its own page */
+a{color:inherit;text-decoration:none}
+.go{display:flex;align-items:center;min-height:44px;color:var(--green-ink);font-weight:500;border-top:1px solid var(--line)}
+.win:hover,.bet:hover{border-color:var(--muted)}
+.lost a{display:grid;grid-template-columns:132px 1fr auto;gap:12px;align-items:center;min-height:44px;font-size:15px;border-top:1px solid var(--rest)}
+.lost a:hover{background:var(--panel)}
+/* one bet */
+[hidden]{display:none!important}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--green-ink);font-weight:500}
+.back::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
+.big{font:400 clamp(40px,11vw,64px)/1 var(--display);margin-top:8px;text-wrap:balance}
+.say{font-size:17px;margin-top:10px;max-width:46ch}
+.one .legs.full{height:16px;margin-top:18px;max-width:760px}.one .legs.full i{max-width:none}
+.pair{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;margin-top:14px}
+.pair>div{padding:14px 16px}.pair>div+div{border-left:1px solid var(--line)}
+.pair b{display:block;font:400 34px/1.1 var(--display)}.pair p{font-size:14px;color:var(--muted)}
+.verdict{background:var(--pick);border-radius:12px;padding:14px 16px;margin-top:10px;font-size:15px}
+.one h2{margin-bottom:4px}.one section+section{margin-top:32px}
+.one h3{font-size:15px;font-weight:600;color:var(--muted);margin:18px 0 0}
+#worth{display:block;width:100%;height:170px;overflow:visible}#worth text{font:13px var(--sans);fill:var(--muted)}#worth .tag{fill:var(--ink);font-weight:600}
+.two{display:grid;gap:32px;margin-top:30px}.two>div>section:first-child{margin-top:0}
+.x{color:var(--miss);background:none;box-shadow:inset 0 0 0 1.5px var(--miss)}
+.pct{text-align:end;font:600 18px var(--mono)}.pct small{display:block;font:13px var(--sans)}
+.face em{font-style:normal;font-size:13px;font-weight:600;color:var(--muted)}
+.kal{display:flex;justify-content:center;align-items:center;min-height:48px;border-radius:10px;background:var(--green);color:#fff;font-weight:500;margin-top:14px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:56px}#worth{height:220px}}
+@media(max-width:899px){.two>div{display:contents}.one section+section{margin-top:0}.first{order:-1}}
+/* the app's phone bar */
+.dock{display:none}
+@media(max-width:899px){main{padding-bottom:110px}.dock{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:4px 0 14px;font-size:12px;color:var(--muted);text-align:center}
+.dock span{min-height:48px;display:grid;place-items:center}.dock .w{font:400 24px/1 var(--display);color:var(--ink)}}
+/* Live: what your open bets are doing right now. */
+.hero{display:grid;gap:4px}.hero h1{font:400 clamp(56px,15vw,84px)/.95 var(--display);letter-spacing:-.01em}
+.hero p{font-size:17px;max-width:52ch;text-wrap:pretty}
+.last{display:flex;gap:10px;align-items:center;background:var(--pick);border-radius:12px;padding:10px 14px;margin-top:16px;min-height:52px;font-size:15px}
+.last b{font-weight:600}.last .face{width:34px;height:34px;flex:none}
+.grid{display:grid;gap:34px;margin-top:30px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:48px;align-items:start}}
+.b{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:14px;overflow:hidden}
+a.b:hover{border-color:var(--muted)}
+.b .in{padding:16px}.b .r{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.b h3{font:400 30px/1.05 var(--display)}.chance{font:400 30px/1.05 var(--display);white-space:nowrap}
+.b .sub{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted);margin-top:2px}
+.b .legs{margin:14px 0 4px}.legs i{transition:background .4s}.legs .l::before,.bar i{transition:width .6s}
+.need{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.need:first-child{border:0}.need .face{width:34px;height:34px}.need .face.t img{width:24px;height:24px}
+.need b{font-weight:600;line-height:1.3}.need span:not(.cnt)>small{display:block;font-size:14px;color:var(--muted)}
+.b.won{border-color:var(--hit);background:var(--pick)}
+.foot{display:flex;justify-content:space-between;gap:12px;padding:11px 16px;background:var(--panel);font-size:15px}.foot b{font-weight:600}
+.ride .cnt{text-align:end}.ride .cnt small{display:block;font:13px var(--sans);color:var(--muted)}
+.feed li{display:grid;grid-template-columns:76px 1fr auto;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.feed time{color:var(--muted);font-size:14px}.dn{color:var(--miss)}
+.side2 section+section{margin-top:34px}
+.play{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 22px;font-size:13px;color:var(--muted)}
+.play button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:14px}
+.rest{margin-top:40px;border-top:1px solid var(--line);padding-top:18px;font-size:15px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main id="list"><p class="head">Betting</p>
+<div class="tabs"><span>Board</span><span>Props</span><span>Parlays</span><span>Record</span><span class="on">My Bets</span></div>
+<div class="play"><span>Mock-up. Every bet and score here is made up.</span><button data-play>Play the night</button></div>
+<section class="hero" id="hero"></section><p class="last" id="last" aria-live="polite"></p>
+<div class="grid"><section><h2>Your bets</h2><div id="bets"></div></section>
+<div class="side2"><section><h2>Most riding on</h2><ul class="ride" id="ride"></ul></section><section><h2>Tonight so far</h2><ul class="feed" id="feed"></ul></section></div></div>
+<p class="rest muted">Your profit, history and what stands out carry on below, as they are now. On a night with no games, the page opens on them.</p></main>
+<main id="one" class="one" hidden></main>
+<nav class="dock" aria-label="App"><span>Home</span><span>Goals</span><span class="w">W</span><span>Ventures</span><span>More</span></nav>
+<script>{
+const IMG=/*IMG*/{},$=i=>document.getElementById(i),usd=n=>'$'+n.toFixed(2);
+const face=l=>`<span class="face ${/_/.test(l.i)?'t':''}" style="--c:${l.c||'var(--line)'}">${IMG[l.i]?`<img src="${IMG[l.i]}" alt="">`:`<em>${l.n.split(' ').map(w=>w[0]).slice(0,2).join('')}</em>`}</span>`;
+/* a leg: need/have for a stat, or a score; p is Kalshi's live price for that leg */
+const LEGS={
+booker:{n:'Devin Booker',c:'#e56020',need:25,have:19,u:'points',w:'4:12 left in the 3rd',p:.84},
+flagg:{n:'Cooper Flagg',c:'#0064b1',need:8,have:5,u:'rebounds',w:'halftime',p:.8},
+bane:{n:'Desmond Bane',c:'#0077c0',need:15,have:14,u:'points',w:'9:30 left in the 4th',p:.97},
+curry:{n:'Stephen Curry',c:'#1d428a',need:4,have:2,u:'threes',w:'6:05 left in the 3rd',p:.52},
+jokic:{n:'Nikola Jokic',c:'#0e2240',need:10,have:7,u:'rebounds',w:'2:40 left in the 3rd',p:.78},
+nba_cle:{n:'Cleveland to win',score:'Up 71 to 66',w:'7:48 left in the 3rd',p:.66},
+nfl_min:{n:'Minnesota to win',later:'9:15 PM',p:.68},jefferson:{n:'Justin Jefferson',c:'#4f2683',need:50,u:'receiving yards',later:'9:15 PM',p:.63},
+nfl_cin:{n:'Cincinnati to win',later:'Tomorrow, 12:00 PM',p:.71},nba_mem:{n:'Memphis to win',later:'Tomorrow, 7:00 PM',p:.28},
+giddey:{n:'Josh Giddey',c:'#ce1141',need:6,have:9,u:'assists',done:1,p:1},nba_ind:{n:'Indiana to win',score:'Won 109 to 101',done:1,p:1},
+randle:{n:'Julius Randle',c:'#236192',need:15,have:22,u:'points',done:1,p:1},nba_orl:{n:'Orlando to win',score:'Won 97 to 92',done:1,p:1},nba_det:{n:'Detroit to win',score:'Won 118 to 104',done:1,p:1}};
+/* pay: a price someone has posted on Kalshi, as a share of fair value; none on most parlays */
+const BETS=[{s:1,w:24.1,l:['giddey','nba_ind','randle','nba_orl','nba_det','booker','flagg','bane','nfl_min','jefferson'],pay:.91},
+{s:1,w:9.8,l:['giddey','nba_ind','booker','curry']},{s:.5,w:41,l:['randle','nba_det','booker','flagg','jokic','curry','nba_cle','nfl_min','jefferson']},
+{s:1,w:3.1,l:['nba_ind','bane','jokic'],pay:.94},{s:1,w:11.4,l:['nfl_min','jefferson','nfl_cin','nba_mem']}];
+const OUT={s:1,k:7,h:5,t:'Boston lost 99 to 108'};
+const NIGHT=[['8:41 PM','booker',{have:22,p:.92,w:'2:58 left in the 3rd'},'Booker up to 22'],['8:43 PM','curry',{have:3,p:.74,w:'4:20 left in the 3rd'},'Curry hits his 3rd three'],
+['8:46 PM','nba_cle',{score:'Down 74 to 79',p:.41,w:'4:55 left in the 3rd'},'Cleveland falls behind'],['8:49 PM','bane',{have:16,p:1,done:1},'Bane is in with 16 points'],
+['8:52 PM','flagg',{have:7,p:.95,w:'8:10 left in the 3rd'},'Flagg up to 7 rebounds'],['8:55 PM','booker',{have:25,p:1,done:1},'Booker is in with 25 points'],['8:58 PM','curry',{have:4,p:1,done:1},'Curry is in with 4 threes']];
+let L,step,feed,hist,timer;
+const ch=b=>b.l.reduce((p,k)=>p*L[k].p,1),pc=p=>p>=.995?'In':p<.01?'<1%':(p*100).toFixed(p<.1?1:0)+'%',fair=b=>ch(b)*b.w,state=l=>l.done?'in':l.later?'later':'live';
+const what=l=>l.need?`${l.need}+ ${l.u}`:'',line=l=>l.done?(l.need?`${l.need}+ ${l.u}, has ${l.have}`:l.score):l.later?[what(l),l.later].filter(Boolean).join(', '):[what(l)||l.score,l.w].join(', ');
+const fill=l=>l.need&&l.have!=null?l.have/l.need*100:l.p*100;
+const strip=(b,c='')=>{const o=[...b.l].sort((x,y)=>rank(x)-rank(y));return`<div class="legs ${c}" role="img" aria-label="${b.l.filter(k=>L[k].done).length} of ${b.l.length} legs in">${o.map(k=>L[k].done?'<i class="h"></i>':L[k].later?'<i></i>':`<i class="l" style="--w:${fill(L[k])}%"></i>`).join('')}</div>`},rank=k=>({in:0,live:1,later:2})[state(L[k])];
+const count=b=>{const n=s=>b.l.filter(k=>state(L[k])==s).length;return n('in')==b.l.length?`All ${b.l.length} legs in`:n('in')||n('live')?`${n('in')} of ${b.l.length} in${n('live')?`, ${n('live')} playing`:''}${n('later')?`, ${n('later')} to come`:''}`:`${b.l.length} legs, first at 9:15 PM`};
+function draw(){
+ const tot=BETS.reduce((s,b)=>s+fair(b),0),inn=BETS.reduce((s,b)=>s+b.s,0);
+ $('hero').innerHTML=`<h1>${usd(tot)}</h1><p class="muted">What your ${BETS.length} open bets are worth right now. You put in ${usd(inn)}.</p>`;
+ const f=feed[0];$('last').innerHTML=f?`${face(L[f.k])}<span><b>${f.t}.</b> Your bets are worth ${usd(Math.abs(f.d))} ${f.d<0?'less':'more'}.</span>`:'<span>Updates as each play happens.</span>';
+ $('bets').innerHTML=BETS.map((b,i)=>({b,i,c:ch(b)})).sort((x,y)=>fair(y.b)-fair(x.b)).map(({b,i,c})=>{const live=b.l.filter(k=>state(L[k])=='live').sort((x,y)=>L[x].p-L[y].p),won=c==1;
+  return`<a class="b ${won?'won':''}" href="#bet-${i}"><div class="in"><div class="r"><h3>${won?`Won ${usd(b.w)}`:`${usd(b.w)} to win`}</h3><span class="chance ${won?'up':''}">${won?'✓':pc(c)}</span></div><div class="sub"><span>${count(b)}</span><span>${won?'':'chance'}</span></div>${strip(b)}
+  ${won?'':`<ul>${live.slice(0,2).map(k=>`<li class="need">${face(L[k])}<span><b>${L[k].n}</b><small>${line(L[k])}</small></span><span class="cnt">${L[k].need?`${L[k].have}<small>/${L[k].need}</small>`:pc(L[k].p)}</span></li>`).join('')}</ul>${live.length>2?`<p class="muted" style="font-size:14px;padding-top:4px">and ${live.length-2} more playing</p>`:''}`}</div>
+  ${won?'<div class="foot"><span>Kalshi pays when the games are final</span></div>':`<div class="foot"><span>Worth ${usd(fair(b))}</span><span>${b.pay?`Kalshi pays now <b>${usd(fair(b)*b.pay)}</b>`:'<span class="muted">No offer posted</span>'}</span></div>`}</a>`}).join('')
+  +`<div class="b" style="background:none"><div class="in"><div class="r"><span><b style="font-weight:600">Out tonight</b><br><small class="muted" style="font-size:14px">${OUT.h} of ${OUT.k} legs hit. ${OUT.t}</small></span><span class="amt">−${usd(OUT.s)}</span></div></div></div>`;
+ const r=Object.keys(L).filter(k=>state(L[k])!='in').map(k=>{const bs=BETS.filter(b=>b.l.includes(k));return{k,n:bs.length,v:bs.reduce((s,b)=>s+fair(b),0)}}).filter(x=>state(L[x.k])=='live').sort((a,b)=>b.v-a.v).slice(0,4);
+ $('ride').innerHTML=r.length?r.map(x=>`<li class="leg">${face(L[x.k])}<span><b>${L[x.k].n}</b><small>${line(L[x.k])}</small><div class="bar"><i style="--w:${fill(L[x.k])}%"></i></div></span><span class="cnt">${usd(x.v)}<small>in ${x.n} bet${x.n>1?'s':''}</small></span></li>`).join(''):'<li class="muted" style="padding:12px 0">Nothing playing right now.</li>';
+ $('feed').innerHTML=(feed.map(f=>`<li><time>${f.at}</time><span>${f.t}</span><b class="amt ${f.d<0?'dn':'up'}">${f.d<0?'−':'+'}${usd(Math.abs(f.d))}</b></li>`).join(''))+'<li><time>8:12 PM</time><span>Detroit wins, 118 to 104</span><b class="amt up">+$1.52</b></li><li><time>7:58 PM</time><span>Boston loses, and one bet is out</span><b class="amt dn">−$1.36</b></li>';
+ if(!$('one').hidden)one()}
+let cur=0,ws=null;
+function one(){const b=BETS[cur],c=ch(b),v=fair(b),off=b.pay&&v*b.pay,g=(t,s,r)=>{const a=b.l.filter(k=>state(L[k])==s);return a.length?`<h3>${t}</h3><ul>${a.map(k=>`<li class="leg">${face(L[k])}<span><b>${L[k].n}</b><small>${line(L[k])}</small>${s=='live'?`<div class="bar"><i style="--w:${fill(L[k])}%"></i></div>`:''}</span>${s=='in'?'<span class="disc" role="img" aria-label="in">✓</span>':`<span class="pct">${pc(L[k].p)}<small class="muted">to hit</small></span>`}</li>`).join('')}</ul>`:''};
+ $('one').innerHTML=`<a class="back" href="#">My Bets</a><div class="play" style="margin:0"><button data-play>Play the night</button></div><h1 class="big">${c==1?`Won ${usd(b.w)}`:`${pc(c)} to win ${usd(b.w)}`}</h1><p class="say muted">${count(b)}. You put in ${usd(b.s)}.</p>${strip(b,'full')}
+ <div class="two"><div><section><h2>Legs</h2>${g('Playing now','live')}${g('Still to come','later')}${g('Already in','in')}</section></div>
+ <div><section class="first"><h2>Cash out or hold</h2><div class="pair"><div><b>${usd(v)}</b><p>What it's worth: ${pc(c)=='In'?'100%':pc(c)} of ${usd(b.w)}</p></div><div>${off?`<b>${usd(off)}</b><p>Kalshi pays now</p>`:'<b>None</b><p>No offer posted on Kalshi</p>'}</div></div>
+ <p class="verdict">${off?`Selling now gives up ${usd(v-off)} of what it's worth, and locks in ${usd(Math.abs(off-b.s))} ${off>b.s?'profit':'loss'}.`:'Nobody has posted a price for this parlay. Tap Sell in the Kalshi app to get one, then compare it with what it\'s worth.'}</p><a class="kal" href="https://kalshi.com">Open on Kalshi</a></section>
+ <section><h2>Tonight</h2><svg id="worth" role="img" aria-label="What the bet has been worth tonight"></svg></section></div></div>`;
+ ws=$('worth');line2()}
+function line2(){if(!ws||!ws.clientWidth)return;const v=[...PAST[cur],...hist.map(h=>h[cur])],w=ws.clientWidth,h=ws.clientHeight,hi=Math.max(...v)*1.05,x=i=>i/(v.length-1)*(w-6),y=n=>24+(hi-n)/hi*(h-50),z=v.length-1;
+ ws.innerHTML=`<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><path d="M0 ${y(v[0])}${v.slice(1).map((n,i)=>`H${x(i+1).toFixed(1)}V${y(n).toFixed(1)}`).join('')}" fill="none" stroke="var(--green-ink)" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(z)}" cy="${y(v[z])}" r="5" fill="var(--hit)" stroke="var(--bg)" stroke-width="2"/><text class="tag" x="${x(z)}" y="${y(v[z])-12}" text-anchor="end">${usd(v[z])} now</text><text x="0" y="${h-6}">6:00 PM</text><text x="${w}" y="${h-6}" text-anchor="end">Now</text>`}
+const PAST=[[1,1.2,1.1,1.7,1.5,2.3,2.1,3.1,3.5],[1,1.4,1.2,2,2.6,2.3,3.4],[.5,.6,.5,.9,1.4,1.2,2.1],[1,1.2,1.1,1.6,1.9],[1,.98,1.02,.99]];
+function reset(){clearInterval(timer);L=structuredClone(LEGS);for(const k in L)L[k].i=k;step=0;feed=[];hist=[BETS.map(fair)];draw()}
+function tick(){if(step>=NIGHT.length){clearInterval(timer);return}const[at,k,ch2,t]=NIGHT[step++],a=BETS.reduce((s,b)=>s+fair(b),0);Object.assign(L[k],ch2);const d=BETS.reduce((s,b)=>s+fair(b),0)-a;feed.unshift({at,k,t,d});hist.push(BETS.map(fair));draw()}
+document.addEventListener('click',e=>{if(e.target.closest('[data-play]')){reset();tick();timer=setInterval(tick,2600)}});
+new ResizeObserver(line2).observe(document.body);
+let at=0;function route(){const m=location.hash.match(/^#bet-(\d)/);if(m&&!$('list').hidden)at=scrollY;$('list').hidden=!!m;$('one').hidden=!m;if(m){cur=+m[1];scrollTo(0,0)}draw();if(!m)scrollTo(0,at)}
+addEventListener('hashchange',route);reset();const n=location.search.match(/step=(\d)/);if(n)for(let i=0;i<+n[1];i++)tick();route();
+}</script></body></html>

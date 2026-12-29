@@ -401,11 +401,11 @@ export async function addTestEntry(kind: "deposit" | "adjustment", amount: strin
   });
 }
 
-/** The five TEST bets of My Bets (db/110 add_test_my_bets): E2E- tickers, never
+/** The TEST bets of My Bets (db/112 add_test_my_bets_live: db/110's five and a priced one): E2E- tickers, never
  *  beside a real one. Safe to run again. */
 export async function addTestMyBets() {
   await asOwner(async (supabase) => {
-    const { error } = await supabase.rpc("add_test_my_bet_legs", { p_marker: e2eMarker() });
+    const { error } = await supabase.rpc("add_test_my_bets_live", { p_marker: e2eMarker() });
     if (error) throw new Error(`test bets failed: ${error.message}`);
   });
 }

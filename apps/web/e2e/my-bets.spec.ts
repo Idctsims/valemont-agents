@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { addTestMyBets, hasOwner, signIn, useE2eMarker } from "./support/owner";
 
 // My Bets (db/110, db/111; design-mocks/my-bets-mock.html).
-// The marked session sees five E2E- test bets and no real one; the figures below
+// The marked session sees six E2E- test bets and no real one; the figures below
 // are those bets'. It never touches Kalshi and writes only test rows.
 //
 // Run (owner, CLAUDE.md §6, the Read-Host form):
@@ -61,10 +61,22 @@ test.describe("owner", () => {
     await expect(bet("E2E-SOLD")).toBeVisible();
   });
 
+  test("an open bet says its chance, its worth and what Kalshi pays", async () => {
+    await expect(bet("E2E-LIVE").getByTestId("my-bet-chance")).toContainText("28%");
+    await expect(bet("E2E-LIVE").getByTestId("my-bet-worth")).toHaveText("Worth $23.66Kalshi pays now $21.10");
+    await bet("E2E-LIVE").getByTestId("my-bet-open").click();
+    await expect(page.getByTestId("bet-title")).toHaveText("28% to win $84.50");
+    await expect(page.getByTestId("bet-hold-words")).toHaveText("Selling now gives up $2.56 of what it's worth, and locks in $11.10 profit.");
+    await expect(page.getByTestId("bet-worth")).toContainText("Worked out from each leg's own price");
+    await page.getByTestId("bet-back").click();
+    await expect(page.getByTestId("my-bets-pl")).toBeVisible();
+  });
+
   test("an open combo opens to its own page, and back", async () => {
-    await expect(bet("E2E-COMBO")).toContainText("$10.00 to win $84.50");
-    await bet("E2E-COMBO").getByTestId("my-bet-open").click();
-    await expect(page.getByTestId("bet-title")).toHaveText("$10.00 to win $84.50");
+    // Its first leg missed, so it can't win any more: it waits for Kalshi under "Out today".
+    await expect(bet("E2E-COMBO")).toHaveAttribute("data-fate", "out");
+    await bet("E2E-COMBO").getByRole("link").click();
+    await expect(page.getByTestId("bet-title")).toHaveText("Lost $10.00");
     await expect(page.getByTestId("bet-leg")).toHaveCount(3);
     await expect(page.locator('[data-testid="bet-leg"][data-state="miss"]')).toHaveCount(1);
     await expect(page.getByTestId("bet-facts")).toContainText("Every leg");

@@ -17,12 +17,13 @@ import psycopg
 from psycopg import errors
 
 from core import ledger
-from venues.kalshi import account_job as aj
+from venues.kalshi import account_job as aj, live_job as lj
 
 from tests.test_account_job import FakeClient, FakeReader, fill, market, position, settled
 from tests_live.test_feed_rank_sql import RankSqlCase, _act_as, _rolled_back
 
 TABLES = ("my_bet_fills", "my_bet_settlements", "my_bet_markets", "my_bets", "kalshi_account_state", "my_bet_legs")
+LIVE_TABLES = ("my_bet_now", "my_bet_line", "my_bet_moments")
 
 
 class MyBetsCase(RankSqlCase):
@@ -162,6 +163,103 @@ class TheReaders(MyBetsCase):
             j = conn.execute("SELECT my_bet_json(b) FROM my_bets b WHERE ticker = %s", (combo,)).fetchone()[0]
             self.assertEqual((j["ticket"]["id"], j["ticket"]["tier"]), (cid, tier))
             self.assertEqual(conn.execute("SELECT my_bets_placed(%s::bigint[])", ([cid, -1],)).fetchall(), [(cid,)])
+
+
+class Live112(MyBetsCase):
+    """What the open bets are worth right now (db/112): the job's own SQL, and what the page reads."""
+
+    def setUp(self) -> None:
+        with _rolled_back() as conn:
+            if conn.execute("SELECT to_regclass('public.my_bet_now')").fetchone()[0] is None:
+                self.skipTest("db/112 not pasted")
+
+    def open_bet(self, conn: psycopg.Connection) -> tuple[str, str, str]:
+        i = secrets.token_hex(5).upper()
+        t, a, b = f"TLL-{i}", f"TLL-{i}-A", f"TLL-{i}-B"
+        conn.execute("INSERT INTO my_bet_markets (ticker, combo, legs, misses_allowed) VALUES (%s, true, %s, 0)",
+                     (t, json.dumps([{"m": a, "e": "TLG", "s": "yes"}, {"m": b, "e": "TLG", "s": "no"}])))
+        conn.execute("INSERT INTO my_bets (ticker, side, status, contracts, staked, fees, got_back, realised, at_risk, to_win) "
+                     "VALUES (%s, 'yes', 'open', 100, 10, 0, 0, 0, 10, 100)", (t,))
+        return t, a, b
+
+    def test_the_job_on_real_sql(self) -> None:
+        class Public:
+            m: dict = {}
+
+            def get(self, path: str, **q: object) -> dict:
+                return {"markets": [self.m[t] for t in str(q["tickers"]).split(",") if t in self.m]}
+
+        def quote(t: str, mid: float) -> dict:
+            return {"ticker": t, "status": "active", "result": "", "yes_bid_dollars": str(mid - .01), "yes_ask_dollars": str(mid + .01)}
+
+        with _rolled_back() as conn:
+            v0 = ledger.my_bets_live_version(conn=conn)
+            t, a, b = self.open_bet(conn)
+            self.assertNotEqual(ledger.my_bets_live_version(conn=conn), v0)
+            mine = [r for r in ledger.my_bets_live_open(conn=conn) if r[0] == t]        # the real bets are left alone
+            self.assertEqual([r[:3] for r in mine], [(t, "yes", 100)])
+            names = ("my_bets_live_version", "my_bets_live_last", "my_bets_live_save", "combo_legs")
+            patches = [mock.patch.object(ledger, "my_bets_live_open", lambda **_: mine)]
+            patches += [mock.patch.object(ledger, n, lambda *x, _f=getattr(ledger, n), **k: _f(*x, **{**k, "conn": conn})) for n in names]
+            for p in patches:
+                p.start()
+                self.addCleanup(p.stop)
+            kalshi, now = Public(), datetime.now(UTC)
+            kalshi.m = {a: quote(a, .5), b: quote(b, .4)}
+            state = lj.State()
+            lj.live_job(client=kalshi, now=now, state=state)
+            kalshi.m[a] = {"ticker": a, "status": "finalized", "result": "yes"}
+            for i in (1, 2):
+                lj.live_job(client=kalshi, now=now + timedelta(minutes=i), state=state)
+            live = conn.execute("SELECT my_bets_live(false)").fetchone()[0]
+            self.assertEqual({k: live["bets"][t][k] for k in ("c", "w", "l")}, {"c": .6, "w": 60, "l": {f"{a}:yes": 1, f"{b}:no": .6}})
+            self.assertEqual([(x["k"], x["d"], x["p"]) for x in live["night"] if x["m"] == a], [("in", 30, 1)])
+            self.assertEqual([p[1] for p in conn.execute("SELECT my_bet_worth(%s)", (t,)).fetchone()[0]], [30, 60])
+            # A worker that starts again reads its own last prices, and says nothing twice.
+            lj.live_job(client=kalshi, now=now + timedelta(minutes=3), state=lj.State())
+            self.assertEqual(len(conn.execute("SELECT my_bet_worth(%s)", (t,)).fetchone()[0]), 2)
+            self.assertEqual(len([x for x in conn.execute("SELECT my_bets_live(false)").fetchone()[0]["night"] if x["m"] == a]), 1)
+
+    def test_old_points_go_and_new_ones_stay(self) -> None:
+        with _rolled_back() as conn:
+            t, *_ = self.open_bet(conn)
+            conn.execute("ALTER TABLE my_bet_line DISABLE TRIGGER USER")
+            conn.execute("DELETE FROM my_bet_line")
+            conn.execute("INSERT INTO my_bet_line (ticker, at, chance, worth) VALUES (%(t)s, now() - interval '91 days', .1, 1), "
+                         "(%(t)s, now() - interval '89 days', .1, 2)", {"t": t})
+            row = {"ticker": t, "chance": .1, "worth": 3, "pays": None, "legs": {}}
+            ledger.my_bets_live_save([row], [row], [], conn=conn)
+            self.assertEqual([p[1] for p in conn.execute("SELECT my_bet_worth(%s)", (t,)).fetchone()[0]], [2, 3])
+
+    def test_the_fixture_is_priced_and_never_beside_a_real_bet(self) -> None:
+        with _rolled_back() as conn:
+            conn.execute("INSERT INTO e2e_markers (marker_sha256) VALUES (encode(sha256(convert_to('tl', 'UTF8')), 'hex'))")
+            _act_as(conn.cursor(), "authenticated", self.owner)
+            for _ in range(2):
+                self.assertEqual(conn.execute("SELECT add_test_my_bets_live('tl')").fetchone()[0], 5)
+            live = conn.execute("SELECT my_bets_live(true)").fetchone()[0]
+            self.assertEqual((live["bets"]["E2E-LIVE"]["w"], live["bets"]["E2E-LIVE"]["x"]), (23.66, 21.1))
+            self.assertEqual([(x["m"], x["t"], x["d"]) for x in live["night"]][:1], [("E2E-V2", "Test Guard: 25+ points", 9.28)])
+            self.assertEqual(len(conn.execute("SELECT my_bet_worth('E2E-LIVE', true)").fetchone()[0]) % 4, 0)
+            self.assertNotIn("E2E-", json.dumps(conn.execute("SELECT my_bets_live(false)").fetchone()[0]))
+            home = conn.execute("SELECT my_bets_home(true)").fetchone()[0]
+            d = next(o for o in home["open"] if o["bet"]["k"] == "E2E-LIVE")
+            self.assertEqual([leg.get("res") for leg in d["legs"]], [1, None, None])
+
+    def test_who_can_do_what(self) -> None:
+        with _rolled_back() as conn:
+            for t in LIVE_TABLES:
+                got = conn.execute(
+                    "SELECT has_table_privilege('anon', %(t)s, 'SELECT'), has_table_privilege('authenticated', %(t)s, 'SELECT'), "
+                    "has_table_privilege('authenticated', %(t)s, 'INSERT, UPDATE, DELETE, TRUNCATE'), "
+                    "has_table_privilege('valemont_readonly', %(t)s, 'SELECT'), "
+                    "(SELECT relrowsecurity FROM pg_class WHERE oid = %(t)s::regclass)", {"t": f"public.{t}"}).fetchone()
+                self.assertEqual(got, (False, True, False, True, True), t)
+            for f, want in (("my_bets_live(boolean)", (False, True, True)), ("my_bet_worth(text, boolean)", (False, True, True)),
+                            ("add_test_my_bets_live(text)", (False, True))):
+                roles = ("anon", "authenticated", "valemont_readonly")[:len(want)]
+                got = tuple(conn.execute("SELECT has_function_privilege(%s, %s, 'EXECUTE')", (r, f"public.{f}")).fetchone()[0] for r in roles)
+                self.assertEqual(got, want, f)
 
 
 class Access(MyBetsCase):

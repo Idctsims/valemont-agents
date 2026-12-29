@@ -543,6 +543,10 @@
 @utility grid-bets {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
 }
+/* A short first row beside a tall column: the rest starts right under it. */
+@utility grid-rows-lead {
+  grid-template-rows: auto 1fr;
+}
 @utility grid-lost {
   grid-template-columns: 8.25rem minmax(0, 1fr) auto;
 }
