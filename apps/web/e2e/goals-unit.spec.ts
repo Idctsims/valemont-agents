@@ -194,7 +194,7 @@ test.describe("navigation registry", () => {
       { key: "culture", name: "Culture", pages: [{ label: "The Arsenal", href: "/arsenal" },
                                                  { label: "Screening Room", href: "/screening" },
                                                  // Fit Lab 6.1 (db/096), on the nav by the owner's call, Dec 1.
-                                                 { label: "The Lookbook", href: "/lookbook/rack" },
+                                                 { label: "The Lookbook", href: "/lookbook" },
                                                  // Fits only (owner, Dec 2): the rest are the Lookbook's tabs.
                                                  { label: "Fits", href: "/lookbook/fits" }] },
       // Chat 4 Phase 1.

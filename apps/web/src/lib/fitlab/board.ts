@@ -47,3 +47,40 @@ export function nextSpot(existing: Placed[], pieceId: number): Placed {
 export function parseOccasions(text: string): string[] {
   return [...new Set(text.split(",").map((t) => t.trim().slice(0, 30)).filter(Boolean))].slice(0, 6);
 }
+
+// Where each part of an outfit lies when it is laid out for you (the redesign: the closet's fit, on the bed).
+const LAID: Record<string, [x: number, y: number, w: number, rot: number]> = {
+  head: [195, 160, 290, -8], top: [570, 300, 580, 0], outer: [700, 310, 540, 3], bottom: [660, 740, 400, 4],
+  shoes: [255, 810, 400, -4], accessories: [175, 500, 200, 0],
+};
+
+/** An outfit laid out head to toe: a layer beside its top, several of one kind stepped so each shows. */
+export function layOut(pieces: { id: number; slot: string }[]): Placed[] {
+  const layered = pieces.some((p) => p.slot === "outer") && pieces.some((p) => p.slot === "top");
+  const seen = new Map<string, number>();
+  return pieces.slice(0, 30).map((p, i) => {
+    const slot = LAID[p.slot] ? p.slot : "accessories";
+    const n = seen.get(slot) ?? 0;
+    seen.set(slot, n + 1);
+    const [x, y, w, rot] = LAID[slot];
+    const left = layered && slot === "top" ? -230 : 0;
+    return place({ piece_id: p.id, x: x + left + n * 60, y: y + n * 90, w: layered && slot === "top" ? 500 : w, rot, z: i + 1, cutout: false });
+  });
+}
+
+/** Tonight's fit before you touch anything: one owned piece for each part, a different set each day. */
+export function outfitFor(pieces: { id: number; slot: string; status: string }[], day: number): number[] {
+  const out: number[] = [];
+  for (const slot of ["head", "outer", "top", "bottom", "shoes"]) {
+    const own = pieces.filter((p) => p.slot === slot && p.status === "owned");
+    if (own.length) out.push(own[(day + slot.length) % own.length].id);
+  }
+  return out;
+}
+
+/** Putting a piece on or taking it off: one per part, any number of accessories. */
+export function wear(on: number[], piece: { id: number; slot: string }, pieces: { id: number; slot: string }[]): number[] {
+  if (on.includes(piece.id)) return on.filter((x) => x !== piece.id);
+  const slotOf = new Map(pieces.map((p) => [p.id, p.slot]));
+  return [...on.filter((x) => piece.slot === "accessories" || slotOf.get(x) !== piece.slot), piece.id];
+}

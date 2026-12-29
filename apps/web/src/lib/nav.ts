@@ -59,13 +59,13 @@ export const NAV: NavGroup[] = [
       // Built in Chat 4 Phase 3 (db/051); the owner named the route /screening.
       { n: 6, name: "Screening Room", built: true, href: "/screening" },
       // Fit Lab (db/096-098). On the nav by the owner's call, Dec 1; it opens the
-      // Rack (6.2, owner Q4). Under More it shows Fits only (owner, Dec 2):
-      // Inspo, Spaces & Gear, Style DNA and Sizes are the Lookbook's own tabs.
+      // closet (the redesign, Dec 29). Under More it shows Fits only (owner, Dec 2):
+      // Inspo, Spaces & Gear, Style and Sizes are on the Lookbook's front page.
       {
         n: 7,
         name: "The Lookbook",
         built: true,
-        href: "/lookbook/rack",
+        href: "/lookbook",
         pages: [{ label: "Fits", href: "/lookbook/fits" }],
       },
     ],

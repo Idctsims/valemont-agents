@@ -41,6 +41,7 @@ const PILLAR_OF: Record<string, Pillar> = {
   // Screening Room (db/051 ctx_screening): shelves, upcoming, new trailers.
   "/screening": "screening",
   // Fit Lab (db/100 ctx_fitlab): the size profile, Style DNA, the Rack, recent fits.
+  "/lookbook": "fitlab",
   "/lookbook/rack": "fitlab",
   "/lookbook/fits": "fitlab",
   "/lookbook/inspo": "fitlab",
