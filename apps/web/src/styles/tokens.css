@@ -271,6 +271,35 @@
   --hue-4: #14405a;
   --hue-5: #5a1830;
   --hue-6: #3b3a34;
+  /* The brief: a day, sunrise to night. */
+  --day-dawn: #f29a76;
+  --day-gold: #fcd9a6;
+  --day-sky: #a9d9e8;
+  --day-noon: #8ccbe3;
+  --day-late: #f4c07f;
+  --day-dusk: #b04f68;
+  --day-plum: #4a3f7d;
+  --day-blue: #1f2856;
+  --day-night: #10183a;
+  --day-ink: #16202b;
+  --day-table: #9c5a35;
+  --day-tower-1: #8a5a72;
+  --day-tower-2: #5f8fae;
+  --day-tower-3: #5b3560;
+  --day-tower-4: #1a2146;
+  --day-sea: #237d86;
+  --day-butter: #ffd27a;
+  --day-brown: #2a1504;
+  --day-steel: #2a2f45;
+  --day-board: #f3f6f7;
+  --day-board-ink: #5f6b76;
+  --day-paper: #fffaf0;
+  --day-neon: #ff6b57;
+  --day-neon-2: #ff9e6b;
+  --ticket-safer: #2c7344;
+  --ticket-mid: #1d3f7a;
+  --ticket-lotto: #8e2f4b;
+  --ticket-mixed: #7a5210;
   /* Ventures: the bay. */
   --bay-water: #3aa7ab;
   --bay-deep: #2f979d;

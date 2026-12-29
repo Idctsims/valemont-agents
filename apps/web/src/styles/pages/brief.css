@@ -1,0 +1,126 @@
+/* The brief as a day, sunrise to night (design-mocks/brief-options, owner,
+   Dec 29). The same in both themes: the day has its own light. */
+@layer components {
+  .day { margin-bottom: calc(-1 * var(--day-foot)); background: var(--day-night); color: var(--day-ink); --day-foot: calc(var(--vm-tabbar-height) + env(safe-area-inset-bottom, 0px) + 1.5rem); }
+  .day-step { position: relative; padding: 1.75rem 1.375rem 2.5rem; background: linear-gradient(var(--from), var(--to)); }
+  .day-copy { position: relative; z-index: 3; }
+  .day h1 { font-family: var(--font-display); font-size: 3.625rem; line-height: 0.95; }
+  .day h2 { font-family: var(--font-display); font-size: 2.25rem; line-height: 1.04; text-wrap: balance; }
+  .day h3 { font-size: 0.9375rem; font-weight: 500; }
+  .day p { margin-top: 0.5rem; font-size: 1rem; line-height: 1.4; text-wrap: pretty; }
+  .day-art { position: relative; margin-bottom: 1.25rem; }
+  .day-label { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: 0.5rem; font-size: 0.875rem; }
+  .day-label span + span { padding: 0 0.5rem; border-radius: 99px; background: color-mix(in srgb, white 45%, transparent); }
+  .day-go { display: inline-flex; align-items: center; min-height: 3.125rem; margin-top: 0.875rem; padding: 0 1.5rem; border-radius: 99px; background: var(--day-butter); color: var(--day-brown); font-weight: 600; }
+  .day-quiet { margin-left: 0.5rem; background: color-mix(in srgb, white 16%, transparent); color: var(--vm-on-sky); }
+  .day-city { position: absolute; inset: auto 0 0; z-index: 0; display: flex; align-items: end; gap: 0.3125rem; height: 45%; color: var(--day-tower-1); }
+  .day-city i { flex: 1; background: currentColor; }
+
+  .day-dawn { --from: var(--day-dawn); --to: var(--day-gold); min-height: 36rem; overflow: hidden; padding-top: calc(1.75rem + env(safe-area-inset-top, 0px)); }
+  .day-dawn .day-city { height: 40%; }
+  .day-dawn::after { content: ""; position: absolute; inset: auto 0 0; z-index: 1; height: 4rem; background: var(--day-table); }
+  .day-sun { position: absolute; left: 50%; bottom: 7.5rem; width: 15.625rem; height: 15.625rem; margin-left: -7.8125rem; border-radius: 50%; background: var(--sky-sun); box-shadow: 0 0 90px var(--sky-sun); animation: day-rise 1.6s ease-out both; }
+  .day-cup { position: absolute; left: 50%; bottom: 2.125rem; z-index: 2; width: 15.625rem; max-width: none; margin-left: -6.875rem; }
+
+  .day-v { position: absolute; left: 50%; bottom: 5.5rem; z-index: 2; margin-left: -0.8rem; color: var(--vm-green-fill); font-size: 3rem; line-height: 1; }
+
+  .day-move { --from: var(--day-sky); --to: var(--day-sky); padding-top: 1.25rem; }
+  .day-move .day-art { height: 20rem; margin-inline: -1.375rem; overflow: hidden; }
+  .day-move .place { position: relative; z-index: 1; height: 100%; width: auto; max-width: 100%; margin: auto; object-fit: contain; object-position: 50% 100%; }
+  .day-sea { position: absolute; inset: auto 0 0; height: 2.5rem; background: var(--day-sea); }
+  .day-also { margin-top: 1.75rem; }
+  .day-also li { padding: 0.75rem 0; border-top: 1px solid color-mix(in srgb, var(--day-ink) 22%, transparent); line-height: 1.4; }
+  .day-also h3 { margin-bottom: 0.5rem; }
+
+  .day-money { --from: var(--day-sky); --to: var(--day-noon); }
+  .day-tickets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .day-ticket { display: flex; flex-direction: column; min-height: 7.625rem; padding: 0.875rem 0.875rem 0.75rem; border-radius: 0.625rem; background: var(--c); color: var(--vm-on-sky); rotate: -1.5deg; box-shadow: 0 6px 14px color-mix(in srgb, black 20%, transparent); }
+  .day-ticket:nth-child(even) { rotate: 1.5deg; }
+  .day-safer { --c: var(--ticket-safer); }
+  .day-mid { --c: var(--ticket-mid); }
+  .day-lotto { --c: var(--ticket-lotto); }
+  .day-mixed { --c: var(--ticket-mixed); }
+  .day-ticket b { font-size: 0.9375rem; line-height: 1.15; }
+  .day-ticket em { margin-top: auto; font-size: 1.875rem; font-style: normal; line-height: 1; }
+  .day-dots { display: flex; flex-wrap: wrap; gap: 0.3125rem; margin: 0.5625rem 0; }
+  .day-dots i { width: 0.875rem; height: 0.875rem; border: 2px solid color-mix(in srgb, white 60%, transparent); border-radius: 50%; }
+  .day-dots .hit { border-color: var(--day-butter); background: var(--day-butter); }
+
+  .day-papers { --from: var(--day-noon); --to: var(--day-noon); }
+  .day-papers .day-art { display: grid; gap: 0.625rem; }
+  .day-papers li { padding: 0.875rem 1rem; background: var(--day-paper); font-size: 1.3125rem; line-height: 1.18; box-shadow: 0 5px 12px color-mix(in srgb, black 14%, transparent); rotate: -0.6deg; }
+  .day-papers li:nth-child(even) { rotate: 0.6deg; }
+
+  .day-goals { --from: var(--day-noon); --to: var(--day-noon); }
+  .day-goals .day-art { height: 20.625rem; margin-inline: -1.375rem; padding-top: 0.5rem; overflow: hidden; }
+  .day-goals .day-city { color: var(--day-tower-2); }
+  .day-board { position: relative; z-index: 2; width: 78%; margin: 0 auto; }
+  .day-board div { display: grid; place-items: center; aspect-ratio: 16 / 7.5; border: 9px solid var(--day-steel); border-radius: 4px; background: var(--day-board); color: var(--day-board-ink); font-size: 1.875rem; text-align: center; }
+  .day-board.is-lit div { background: var(--day-butter); color: var(--day-brown); box-shadow: 0 0 40px var(--day-butter); }
+  .day-board u { position: absolute; top: 100%; left: 24%; width: 9px; height: 15rem; background: var(--day-steel); }
+  .day-board u + u { left: auto; right: 24%; }
+
+  .day-afternoon { --from: var(--day-noon); --to: var(--day-late); }
+  .day-games { display: grid; gap: 0.75rem; }
+  .day-game { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; height: 8.625rem; border-radius: 1.125rem; color: var(--vm-on-sky); box-shadow: 0 8px 20px color-mix(in srgb, black 20%, transparent); }
+  .day-logo { width: 5.5rem; height: 5.5rem; font-size: 3rem; filter: drop-shadow(0 3px 5px color-mix(in srgb, black 25%, transparent)); }
+  .day-name { padding: 0 0.75rem; font-size: 1.25rem; line-height: 1.05; text-align: center; }
+  .day-time { font-size: 2.125rem; line-height: 1; text-align: center; text-shadow: 0 1px 7px color-mix(in srgb, black 60%, transparent); }
+  .day-time small { display: block; margin-top: 0.1875rem; font-family: var(--font-sans); font-size: 0.8125rem; }
+
+  .day-word { --from: var(--day-late); --to: var(--day-dusk); color: var(--vm-on-sky); }
+  .day-word .day-art { height: 17rem; margin-inline: -1.375rem; padding-top: 1.625rem; text-align: center; overflow: hidden; }
+  .day-word .day-city { height: 50%; color: var(--day-tower-3); }
+  .day-neon { position: relative; z-index: 2; display: inline-block; padding: 0 0.375rem 0.5rem; border-bottom: 5px solid var(--day-steel); font-size: clamp(2.5rem, 14vw, 3.625rem); line-height: 1; text-shadow: 0 0 8px var(--day-neon-2), 0 0 26px var(--day-neon), 0 0 50px var(--day-neon); }
+  .day-legs { position: relative; z-index: 1; display: flex; justify-content: center; gap: 2.125rem; }
+  .day-legs i { width: 5px; height: 4.375rem; background: var(--day-steel); }
+
+  .day-evening { --from: var(--day-dusk); --to: var(--day-plum); color: var(--vm-on-sky); }
+  .day-film { --from: var(--day-plum); --to: var(--day-blue); color: var(--vm-on-sky); }
+  .day-film .day-art { display: block; }
+  .day-film img { width: 13.75rem; aspect-ratio: 2 / 3; object-fit: cover; margin: 0 auto; border-radius: 0.75rem; box-shadow: 0 16px 40px color-mix(in srgb, black 45%, transparent); }
+
+  .day-night { --from: var(--day-blue); --to: var(--day-night); padding: 18.75rem 1.375rem calc(var(--day-foot) + 1.5rem); color: var(--vm-on-sky); overflow: hidden; }
+  .day-night .day-city { inset: auto 0 calc(100% - 18.75rem); height: 13rem; color: var(--day-tower-4); }
+  .day-wags { position: absolute; top: 1.25rem; left: 50%; z-index: 1; width: 13.75rem; height: 17.5rem; margin-left: -6.875rem; object-fit: cover; object-position: 50% 0; }
+  .day-night .day-copy { margin: 0 -1.375rem calc(-1 * (var(--day-foot) + 1.5rem)); padding: 1.375rem 1.375rem calc(var(--day-foot) + 1.5rem); background: var(--day-night); }
+  .day-night h3 { margin: 1.75rem 0 0.625rem; }
+  .day-past { display: grid; gap: 0.625rem; }
+  .day-past li { min-width: 0; }
+  .day-past a { display: block; min-height: 3.75rem; padding: 0.625rem 0.875rem; border-radius: 0.875rem; background: color-mix(in srgb, white 13%, transparent); }
+  .day-past b { font-size: 0.9375rem; font-weight: 600; }
+  .day-past span { display: block; overflow: hidden; font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
+  .day-night summary { min-height: 2.75rem; margin-top: 0.625rem; padding: 0.625rem 0; cursor: pointer; }
+
+  @keyframes day-rise { from { transform: translateY(8.75rem); } }
+
+  @media (width >= 64rem) {
+    .day { --day-foot: 5rem; }
+    .day-step { display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; gap: 2.75rem; padding: 3rem max(6%, calc(50% - 34rem)); }
+    .day-step:nth-child(odd) { grid-template-columns: 1fr 1.2fr; }
+    .day-step:nth-child(odd) .day-copy { order: -1; }
+    .day-step .day-art { margin: 0; }
+    .day-step .day-copy:only-child { grid-column: 1 / -1; }
+    .day h1 { font-size: 5.75rem; }
+    .day h2 { font-size: 3.125rem; }
+    .day p { font-size: 1.125rem; }
+    .day-step.day-dawn { display: block; min-height: 40rem; }
+    .day-sun { bottom: 5.5rem; width: 23.75rem; height: 23.75rem; margin-left: -11.875rem; }
+    .day-cup { width: 23.75rem; margin-left: -10rem; }
+    .day-move .day-art { height: 24rem; overflow: visible; }
+    .day-move .day-sea { border-radius: 99px; }
+    .day-v { bottom: 7.4rem; margin-left: -1rem; font-size: 4.5rem; }
+    .day-game { height: 10.625rem; }
+    .day-logo { width: 7rem; height: 7rem; }
+    .day-neon { font-size: 5rem; }
+    .day-word .day-art { height: 20rem; }
+    .day-film img { width: 17.5rem; }
+    .day-step.day-night { display: block; min-height: 38rem; padding-block: 5rem calc(var(--day-foot) + 2rem); }
+    .day-night .day-city { inset: auto 0 0; height: 60%; }
+    .day-night .day-wags { top: auto; bottom: 0; right: max(6%, calc(50% - 34rem)); left: auto; width: 25rem; height: 32rem; margin: 0; }
+    .day-night .day-copy { width: 54%; margin: 0; padding: 0; background: none; }
+    .day-past { grid-template-columns: 1fr 1fr; }
+    .day-past a { background: color-mix(in srgb, var(--day-night) 60%, var(--day-plum)); }
+  }
+}
+body:has(.day) { background: var(--day-night); }

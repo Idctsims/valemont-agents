@@ -55,27 +55,26 @@ test("Home: the brief's one move leads to the brief", async () => {
   await expect(page).toHaveURL(/\/brief$/);
 });
 
-test("/brief renders today's brief: headline, sections, one move last", async () => {
+test("/brief renders today's brief: the headline, the one move first, then the sections", async () => {
   await page.goto("/brief");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(HEADLINE);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Morning, boss");
+  await expect(page.getByTestId("brief-headline")).toHaveText(HEADLINE);
+  await expect(page.getByTestId("brief-one-move")).toContainText("file the DEP application before noon.");
   const sections = page.getByTestId("brief-section");
   await expect(sections).toHaveCount(2);
-  await expect(sections.nth(1)).toHaveAttribute("data-key", "ventures");
-  await expect(sections.nth(1).getByRole("listitem")).toHaveCount(2);
-  const order = await page.evaluate(() => {
-    const at = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().top ?? 0;
-    return { lastSection: at('[data-testid="brief-section"]:last-of-type'), move: at('[data-testid="brief-one-move"]') };
-  });
-  expect(order.move).toBeGreaterThan(order.lastSection);
+  // The ventures ride with the move; the goals keep their own place.
+  await expect(sections.first()).toHaveAttribute("data-key", "ventures");
+  await expect(sections.first().getByRole("listitem")).toHaveCount(2);
+  await expect(sections.nth(1)).toHaveAttribute("data-key", "goals");
 });
 
-test("history lists past dates in a fold and opens one by date", async () => {
+test("past mornings open by date", async () => {
   await page.goto("/brief");
   const fold = page.getByTestId("brief-history");
-  await fold.getByRole("button", { name: /^Past briefs · \d+$/ }).click();
   await fold.getByRole("link").filter({ hasText: OLD_HEADLINE }).click();
   await expect(page).toHaveURL(new RegExp(`/brief/${YESTERDAY}$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(OLD_HEADLINE);
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Morning, boss");
+  await expect(page.getByTestId("brief-headline")).toHaveText(OLD_HEADLINE);
   await page.goto(`/brief/${TODAY}`);
   await expect(page).toHaveURL(/\/brief$/);
 });

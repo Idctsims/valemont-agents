@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { BriefPage } from "@/components/brief/brief-page";
 import { requireOwner } from "@/lib/auth";
 import { briefFor, briefHistory } from "@/lib/brief/data";
+import { briefExtras } from "@/lib/brief/extras";
 import { MARKER_HEADER, decideMarker } from "@/lib/capital/marker";
 import { localToday } from "@/lib/goals/period";
 import { createClient } from "@/lib/supabase/server";
@@ -17,5 +18,6 @@ export default async function Page() {
   const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
   const today = localToday();
   const [brief, history] = await Promise.all([briefFor(supabase, today, { withTests }), briefHistory(supabase, { withTests })]);
-  return <BriefPage brief={brief} history={history} day={today} isToday />;
+  const extras = brief && (await briefExtras(supabase, brief, { isToday: true, withTests }));
+  return <BriefPage extras={extras} brief={brief} history={history} day={today} isToday />;
 }
