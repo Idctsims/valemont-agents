@@ -6,7 +6,8 @@
 // stats, five "race to" events in one series), so nothing here names a series:
 // the grouping reads each market's own fields.
 
-import { parseConsensus } from "./board";
+import type { SlateSide } from "@/lib/gameday/teams";
+import { parseConsensus, type LiveScore } from "./board";
 
 export type Tab = "lines" | "players" | "periods";
 export const TABS: readonly Tab[] = ["lines", "players", "periods"];
@@ -42,6 +43,9 @@ export type GameMeta = {
   g: string; title: string; startsAt: string | null; sport: string | null; league: string | null; test: boolean;
   /** The linked ESPN game's teams, db/083's card shape: [city, nickname, logo key, colour], away first unless hs. */
   tm?: [string, string | null, string | null, string | null][]; hs?: boolean;
+  /** The linked ESPN game: its Game Day id, ESPN's id and day (the stars' photos), both sides' logos and
+   *  colours in Kalshi's order, and its score once it has started. */
+  se?: number; eid?: string; day?: string; sides?: [SlateSide, SlateSide]; live?: LiveScore;
 };
 
 /** "Other" is asked for as the empty stat (db/079). */
@@ -106,10 +110,10 @@ export function periodsOf(events: readonly Pick<TabEvent, "pd">[]): string[] {
   return [...have].sort((x, y) => PERIOD_ORDER.indexOf(x) - PERIOD_ORDER.indexOf(y));
 }
 
-/** A stat's chip: "receiving yards (protected)" -> "Receiving yards · protected"; "" -> "Other". */
+/** A stat's chip: "receiving yards (protected)" -> "Receiving yards, protected"; "" -> "Other". */
 export function statLabel(st: string): string {
   if (st === OTHER_STAT) return "Other";
-  const s = st.replace(/\s*\(protected\)\s*$/, " · protected");
+  const s = st.replace(/\s*\(protected\)\s*$/, ", protected").replace(/^combined /, "").replace(/, and /, ", ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
@@ -230,7 +234,7 @@ export function winnerConsensus(ev: TabEvent): { source: string; p: (number | nu
   // The best source any side has: books, then ESPN's book, then Kalshi's own mid.
   const first = qs.find((q) => q?.t === "b") ?? qs.find((q) => q?.t === "e") ?? qs.find(Boolean);
   const source = !first ? "Kalshi prices" : first.t === "b" ? `${first.n ?? 0} books say`
-    : first.t === "e" ? "ESPN's book says" : "Kalshi mid";
+    : first.t === "e" ? "ESPN's book says" : "Kalshi's price says";
   return { source, p: qs.map((q) => (q ? q.p : null)) };
 }
 

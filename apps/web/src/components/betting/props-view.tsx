@@ -1,147 +1,189 @@
 "use client";
 
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import { CaretDown, MagnifyingGlass } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 
-import { useBetting } from "@/components/betting/betting-store";
-import { Segmented } from "@/components/betting/segmented";
+import { UnitSwitch, useBetting } from "@/components/betting/betting-store";
+import { Seg } from "@/components/betting/bt-parts";
+import { initials } from "@/components/betting/parlay-card";
+import { useFaces } from "@/components/betting/use-faces";
+import { gameName, playerFace, type GameFaces } from "@/lib/betting/face-map";
+import { statLabel } from "@/lib/betting/game";
 import {
-  PAGE_SIZE, SINGLE_TIERS, SINGLE_TIER_BAND, SINGLE_TIER_NAME, ageText, costText, edgeText, rowWords, singlesHref,
-  stale, startText, toLeg, type SingleRow, type SinglesKind, type SinglesPage, type SinglesQuery, type SinglesSort,
+  SINGLE_TIERS, SINGLE_TIER_NAME, ageText, byPlayer, costText, edgeText, lineFace, pageSize, rowWords, singlesHref,
+  stale, startText, toLeg, type PlayerBets, type SingleRow, type SinglesPage, type SinglesQuery, type SinglesSort, type SingleTier,
 } from "@/lib/betting/singles";
 
-// The Props tab's interactive part (docs/props_tab.md): Props / Lines, the tier
-// bar with counts, the sort, the search, the rows, the pages. Every filter is a
-// URL (a reload or Back keeps it); a row's + Slip puts that side in the slip,
-// which prices any games and sports as one combo. Nothing here bets.
+// The Props tab as faces (the approved mock, owner, Dec 29): a player's photo
+// on their team's colour, their stats as tabs, their lines as buttons, then
+// the price and Add. Game lines are a plain list. Every filter is a URL (a
+// reload or Back keeps it); Add puts that side in the slip, which prices any
+// games and sports as one parlay. Prices are after Kalshi's fee. Nothing here bets.
 
-const KINDS = ["prop", "line"] as const;
-const KIND_NAME: Record<SinglesKind, string> = { prop: "Props", line: "Lines" };
 const SORTS: { s: SinglesSort; face: string }[] = [{ s: "edge", face: "Best value" }, { s: "mult", face: "Biggest payout" }];
+const KINDS = [{ k: "prop", face: "Players" }, { k: "line", face: "Game lines" }] as const;
+const SORT_OF: Record<Exclude<SingleTier, "low">, string> = { safer: "likely", mid: "coin flips", lotto: "long shots" };
 
-function Row({ r, sport }: { r: SingleRow; sport?: string }) {
+/** The price, the chance, and the button; under them, where the number comes from. */
+function Foot({ r, sport, pic }: { r: SingleRow; sport?: string; pic?: { pic?: string; c?: string } }) {
   const { unit, legs, put, remove } = useBetting();
   const w = rowWords(r);
   const inSlip = legs.find((l) => l.t === r.m);
   const here = inSlip?.side === r.side;
   const edge = edgeText(r);
   return (
-    <li data-testid="single" data-tier={r.tier} data-side={r.side} data-ticker={r.m}
-        className="flex items-start gap-3 border-b border-border py-3.5">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-text">{w.title}</p>
-        {w.detail && <p className="text-sm text-text">{w.detail}</p>}
-        {(w.game || r.start) && (
-          <p className="truncate text-xs text-text-muted">{[w.game, startText(r.start)].filter(Boolean).join(" · ")}</p>
-        )}
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
-          {r.tier !== "kalshi" && (
-            <span data-testid="single-source" className="label-mono rounded-tile bg-accent px-1.5 text-on-accent">
-              {r.tier === "books" ? "books" : "ESPN"}
-            </span>
-          )}
-          {r.p !== undefined && <span>fair {Math.round(r.p * 1000) / 10}%</span>}
-          {edge && <span data-testid="single-edge">{edge}</span>}
-          {r.age !== undefined && (
-            <span className={stale(r) ? "font-semibold text-on-pace" : undefined}>
-              {stale(r) ? "stale · " : ""}{ageText(r.age)}
-            </span>
-          )}
-          {r.combo === "no" && <span>not in combos</span>}
-          {r.combo === "yes_only" && <span>YES only in a combo</span>}
-        </p>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <span data-testid="single-price" className="font-mono text-lg tabular-nums text-text">{costText(r, unit)}</span>
-        <button type="button" data-testid="single-add" aria-pressed={here}
+    <>
+      <div className="bt-foot">
+        <span>
+          <b data-testid="single-price">{costText(r, unit)}</b>
+          {r.p !== undefined && <small>{Math.round(r.p * 100)}% chance</small>}
+        </span>
+        <button type="button" data-testid="single-add" aria-pressed={here} className="bt-add"
                 aria-label={here ? `Remove ${w.title} from the slip` : `Add ${w.title} to the slip`}
-                onClick={() => (here ? remove(r.m) : put(toLeg(r, sport, w)))}
-                className={`tap inline-flex items-center justify-center rounded-pill border px-3.5 text-sm font-semibold transition-colors ${
-                  here ? "border-accent bg-accent text-on-accent" : "border-border text-text hover:border-text"}`}>
-          {here ? "In slip" : inSlip ? "Switch side" : "+ Slip"}
+                onClick={() => (here ? remove(r.m) : put({ ...toLeg(r, sport, w), ...pic }))}>
+          {here ? "In your slip" : inSlip ? "Switch side" : "Add"}
         </button>
       </div>
+      <p className="bt-why">
+        {edge && <span data-testid="single-edge" data-tier={r.tier} className={r.tier !== "kalshi" && (r.edge ?? 0) > 0 ? "text-hit" : undefined}>{edge}</span>}
+        {stale(r) && <span className="font-semibold text-on-pace">stale, {ageText(r.age)}</span>}
+        {r.combo === "no" && <span>can&apos;t go in a parlay</span>}
+        {r.combo === "yes_only" && <span>only yes goes in a parlay</span>}
+      </p>
+    </>
+  );
+}
+
+function PlayerCard({ p, sport, faces }: { p: PlayerBets; sport?: string; faces?: GameFaces }) {
+  const [stat, setStat] = useState(p.stats[0].stat);
+  const s = p.stats.find((x) => x.stat === stat) ?? p.stats[0];
+  const [pick, setPick] = useState<string | null>(null);
+  const id = (r: SingleRow) => `${r.m}-${r.side}`;
+  const r = s.rows.find((x) => id(x) === pick) ?? s.first;
+  const face = playerFace(faces, p.name);
+  const [bad, setBad] = useState(false);
+  const pic = { ...(face.img ? { pic: face.img } : {}), ...(face.color ? { c: face.color } : {}) };
+  return (
+    <li data-testid="single" data-tier={r.tier} data-side={r.side} data-ticker={r.m} className="bt-player">
+      <div className="bt-banner" style={face.color ? ({ "--c": face.color } as React.CSSProperties) : undefined}>
+        {face.img && !bad
+          // eslint-disable-next-line @next/next/no-img-element -- ESPN's headshot, sized in CSS
+          ? <img src={face.img} alt="" loading="lazy" onError={() => setBad(true)} />
+          : <i aria-hidden>{initials(p.name)}</i>}
+        <div>
+          <h3>{p.name}</h3>
+          <small>{gameName(faces) ?? p.game}</small>
+          {p.start && <small>{startText(p.start)}</small>}
+        </div>
+      </div>
+      <div role="group" aria-label="Stat" className="bt-stats">
+        {p.stats.map((x) => (
+          <button key={x.stat} type="button" aria-pressed={x === s} onClick={() => { setStat(x.stat); setPick(null); }}>{statLabel(x.stat)}</button>
+        ))}
+      </div>
+      <div role="group" aria-label="Line" className="bt-lines">
+        {s.rows.map((x) => (
+          <button key={id(x)} type="button" data-testid="single-line" aria-pressed={x === r} onClick={() => setPick(id(x))}>{lineFace(x)}</button>
+        ))}
+      </div>
+      <Foot r={r} sport={sport} pic={pic} />
     </li>
   );
 }
 
-export function PropsView({ sport, q, page }: { sport?: string; q: SinglesQuery; page: SinglesPage }) {
+function LineRow({ r, sport }: { r: SingleRow; sport?: string }) {
+  const w = rowWords(r);
+  const where = [w.game, startText(r.start)].filter(Boolean).join(", ");
+  return (
+    <li data-testid="single" data-tier={r.tier} data-side={r.side} data-ticker={r.m} className="flex-wrap">
+      <div>
+        <b className="font-semibold">{w.title}</b>
+        {w.detail && <span className="block text-sm">{w.detail}</span>}
+        {where && <span className="bt-note block">{where}</span>}
+      </div>
+      <Foot r={r} sport={sport} />
+    </li>
+  );
+}
+
+export function PropsView({ sport, q, page, chips }: { sport?: string; q: SinglesQuery; page: SinglesPage; chips: React.ReactNode }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [text, setText] = useState(q.q ?? "");
   const go = (change: Partial<SinglesQuery>) => start(() => router.push(singlesHref(q, change)));
   const n = page.counts[q.tier] ?? 0;
-  const from = q.offset + 1;
+  const size = pageSize(q.kind);
   const to = q.offset + page.rows.length;
+  const players = useMemo(() => (q.kind === "prop" ? byPlayer(page.rows) : []), [q.kind, page.rows]);
+  const faces = useFaces(players.map((p) => p.g));
 
   return (
-    <section data-testid="props-list" aria-busy={busy} aria-label="Singles">
-      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:gap-3">
-        <Segmented label="Market kind" options={KINDS} value={q.kind} name={(k) => KIND_NAME[k]} testid="props-kind"
-                   onChange={(kind) => go({ kind })} />
-        <Segmented label="Tier" options={SINGLE_TIERS} value={q.tier as (typeof SINGLE_TIERS)[number]}
-                   counts={page.counts} name={(t) => SINGLE_TIER_NAME[t]} testid="props-tier"
-                   onChange={(tier) => go({ tier })} />
-      </div>
-
-      {/* Phone: the search on its own line, the sort under it (side by side it cut the placeholder off). */}
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <form role="search" className="flex w-full min-w-0 items-center gap-2 rounded-pill border border-border bg-surface px-3 sm:max-w-sm sm:flex-1"
-              onSubmit={(e) => { e.preventDefault(); go({ q: text.trim() || undefined }); }}>
-          <MagnifyingGlass size={16} aria-hidden className="shrink-0 text-text-muted" />
-          <input type="search" value={text} onChange={(e) => setText(e.target.value)} data-testid="props-search"
-                 placeholder="Player, team or stat" aria-label="Search player, team or stat"
-                 className="min-h-10 min-w-0 flex-1 bg-transparent text-base text-text placeholder:text-text-muted focus:outline-none" />
+    <section data-testid="props-list" aria-busy={busy} aria-label="Bets">
+      <header className="bt-head">
+        <h1>{q.kind === "prop" ? "Player props" : "Game lines"}</h1>
+        <UnitSwitch />
+        <form role="search" className="bt-find" onSubmit={(e) => { e.preventDefault(); go({ q: text.trim() || undefined }); }}>
+          <MagnifyingGlass size={18} aria-hidden />
+          <input type="search" enterKeyHint="search" value={text} onChange={(e) => setText(e.target.value)} data-testid="props-search"
+                 placeholder={q.kind === "prop" ? "Find a player" : "Find a team"} aria-label="Search player, team or stat" />
         </form>
-        <div role="group" aria-label="Sort" className="flex gap-4">
-          {SORTS.map((s) => (
-            <button key={s.s} type="button" aria-pressed={q.sort === s.s} data-testid={`props-sort-${s.s}`} onClick={() => go({ sort: s.s })}
-                    className={`-mb-px min-h-10 border-b-2 text-sm transition-colors ${
-                      q.sort === s.s ? "border-accent-ink font-semibold text-text" : "border-transparent text-text-muted hover:text-text"}`}>
-              {s.face}
-            </button>
-          ))}
-        </div>
+      </header>
+      {chips}
+      <Seg label="How likely" testid="props-tier" options={SINGLE_TIERS} value={q.tier === "low" ? null : q.tier} name={(t) => SINGLE_TIER_NAME[t]}
+           sub={(t) => <><span data-testid={`props-tier-${t}-n`}>{page.counts[t] ?? 0}</span> {SORT_OF[t]}</>} onChange={(tier) => go({ tier })} />
+      <div className="bt-chips mt-3">
+        {KINDS.map((x) => (
+          <button key={x.k} type="button" aria-pressed={q.kind === x.k} data-testid={`props-kind-${x.k}`} onClick={() => go({ kind: x.k })}>{x.face}</button>
+        ))}
+        <label className="relative ml-auto">
+          {SORTS.find((s) => s.s === q.sort)?.face} <CaretDown size={14} aria-hidden />
+          <select aria-label="Sort by" data-testid="props-sort" value={q.sort} onChange={(e) => go({ sort: e.target.value as SinglesSort })}
+                  className="absolute inset-0 w-full cursor-pointer appearance-none text-base opacity-0">
+            {SORTS.map((s) => <option key={s.s} value={s.s}>{s.face}</option>)}
+          </select>
+        </label>
       </div>
-
-      <p className="mt-4 text-sm text-text-muted">
-        {q.tier === "low" ? (
-          <>Long shots under 5¢. <Link href={singlesHref(q, { tier: "safer" })} className="underline">Back to the tiers</Link></>
-        ) : (
-          <>
-            <span className="hidden sm:inline">{SINGLE_TIER_NAME[q.tier]}: each side priced {SINGLE_TIER_BAND[q.tier]}.{" "}</span>
-            {(page.counts.low ?? 0) > 0 && (
-              <Link href={singlesHref(q, { tier: "low" })} data-testid="props-low" className="underline">
-                Long shots under 5¢ ({page.counts.low})
-              </Link>
-            )}
-          </>
-        )}
-      </p>
 
       {page.rows.length === 0 ? (
-        <p data-testid="props-none" className="mt-4 border-t border-border pt-4 text-base text-text">
-          {q.q ? `Nothing matches “${q.q}” in this tier.` : "Nothing in this tier for games not yet started."}
+        <p data-testid="props-none" className="bt-empty">
+          {q.q ? `Nothing matches “${q.q}” here.` : "Nothing here for games that haven't started."}
         </p>
+      ) : q.kind === "prop" ? (
+        <ul className="bt-players">{players.map((p) => <PlayerCard key={p.key} p={p} sport={sport} faces={p.g ? faces[p.g] : undefined} />)}</ul>
       ) : (
-        <ul className="mt-2 border-t border-border">
-          {page.rows.map((r) => <Row key={`${r.m}-${r.side}`} r={r} sport={sport} />)}
-        </ul>
+        <ul className="bt-list">{page.rows.map((r) => <LineRow key={`${r.m}-${r.side}`} r={r} sport={sport} />)}</ul>
       )}
 
-      {n > PAGE_SIZE && (
-        <nav aria-label="Pages" className="mt-4 flex items-center justify-between gap-3 text-sm">
-          {q.offset > 0 ? (
-            <Link href={singlesHref(q, { offset: Math.max(q.offset - PAGE_SIZE, 0) })} data-testid="props-prev" className="tap inline-flex items-center text-text">‹ Previous</Link>
-          ) : <span />}
-          <span className="label-mono text-text-muted">{from}–{to} of {n}</span>
-          {to < n ? (
-            <Link href={singlesHref(q, { offset: q.offset + PAGE_SIZE })} data-testid="props-next" className="tap inline-flex items-center text-text">Next ›</Link>
-          ) : <span />}
+      {n > size && (
+        <nav aria-label="Pages" className="bt-pages">
+          {q.offset > 0
+            ? <Link href={singlesHref(q, { offset: Math.max(q.offset - size, 0) })} data-testid="props-prev" className="bt-link tap flex items-center">Previous</Link>
+            : <span />}
+          <span className="bt-note">{q.offset + 1} to {to} of {n}</span>
+          {to < n
+            ? <Link href={singlesHref(q, { offset: q.offset + size })} data-testid="props-next" className="bt-link tap flex items-center">Next</Link>
+            : <span />}
         </nav>
       )}
+      <footer className="bt-note mt-4 max-w-measure">
+        {q.tier === "low"
+          ? <Link href={singlesHref(q, { tier: "safer" })} className="bt-link tap flex items-center">Back from the long shots under 5¢</Link>
+          : (page.counts.low ?? 0) > 0 && (
+            <Link href={singlesHref(q, { tier: "low" })} data-testid="props-low" className="bt-link tap flex items-center">
+              Long shots under 5¢ ({page.counts.low})
+            </Link>
+          )}
+        <details data-testid="props-how" className="bt-fold">
+          <summary>How the prices work</summary>
+          <p>
+            Safer costs 60 to 85¢, Mid 30 to 60¢, Lotto 5 to 30¢. Every price is after Kalshi&apos;s fee. Where the
+            sportsbooks or ESPN price the same bet, it shows how the two compare. Everywhere else the only price is
+            Kalshi&apos;s own, so the number is what it costs to trade, not an edge.
+          </p>
+        </details>
+      </footer>
     </section>
   );
 }

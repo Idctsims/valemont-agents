@@ -24,7 +24,7 @@ test.describe("owner", () => {
     context = await browser.newContext(testInfo.project.use);
     await useE2eMarker(context, testInfo.project.use.baseURL!);
     page = await context.newPage();
-    await signIn(page, "/betting/props");
+    await signIn(page, "/betting/parlays");
     await page.evaluate(() => localStorage.removeItem("vm-combo-legs"));
   });
 
@@ -38,10 +38,9 @@ test.describe("owner", () => {
     test.skip(testInfo.project.name !== "phone", "phone project");
   });
 
-  test("the sheet: amounts, the multiple, the warning past 100x, a refused amount", async () => {
-    await page.goto("/betting/props");
-    await page.getByTestId("payout-open").click();
-    await expect(page.getByTestId("payout-sheet")).toBeVisible();
+  test("the form: amounts, the multiple, the warning past 100x, a refused amount", async () => {
+    await page.goto("/betting/parlays");
+    await expect(page.getByTestId("payout-form")).toBeVisible();
     await page.getByTestId("payout-stake").fill("10");
     await page.getByTestId("payout-back").fill("2000");
     await expect(page.getByTestId("payout-multiple")).toHaveText("200× your stake");

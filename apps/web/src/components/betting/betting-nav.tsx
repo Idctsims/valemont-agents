@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { UnitSwitch } from "@/components/betting/betting-store";
 
 // /betting's sections on a green band across the top (the approved mock,
 // design-mocks/betting-header-icons-mock.html): Board (and every game page under
 // it), Props, Parlays, Record, My Bets (real money). The open tab is cut from the
-// page below. The x / % switch sits under the band where a price is shown.
+// page below.
 
 const Icon = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 32 32" aria-hidden className="tab-icon size-7.5 lg:size-7">{children}</svg>
@@ -72,15 +71,12 @@ function current(path: string): string {
   return "board";
 }
 
-/** Where the x / % switch changes something. */
-const PRICED = new Set(["board", "props"]);
-
 export function BettingNav() {
   const on = current(usePathname() ?? "/betting");
   return (
     <div className="mb-5 lg:mb-9">
       {/* Up over the page's own top padding, to meet the header. */}
-      <div className="band-bleed -mt-8 pt-2.5 lg:-mt-16 lg:pt-3.5">
+      <div className="band-bleed -mt-6 pt-2.5 lg:-mt-10 lg:pt-3.5">
         <nav aria-label="Betting sections" className="-mx-2 flex lg:-mx-4 lg:gap-1.5">
           {SECTIONS.map((s) => (
             <Link key={s.key} href={s.href} data-testid={`betting-tab-${s.key}`} aria-current={on === s.key ? "page" : undefined}
@@ -92,7 +88,6 @@ export function BettingNav() {
           ))}
         </nav>
       </div>
-      {PRICED.has(on) && <div className="mt-4 flex justify-end"><UnitSwitch /></div>}
     </div>
   );
 }

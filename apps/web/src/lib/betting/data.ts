@@ -2,12 +2,14 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { BoardCard, Credits, SportChip } from "./board";
+import { clockWords, gameDay } from "@/lib/gameday/slate";
+import { slateSides, type TeamRow } from "@/lib/gameday/teams";
+import type { BoardCard, Credits, LiveScore, SportChip } from "./board";
 import type { ComboState, Quote } from "./combo";
 import type { GameMeta, GameTabs, Tab, TabEvent } from "./game";
 import type { PayoutAnswer, PayoutState } from "./payout";
-import { PAGE_SIZE, type SinglesPage, type SinglesQuery } from "./singles";
-import { teamTuples } from "./teams";
+import { pageSize, type SinglesPage, type SinglesQuery } from "./singles";
+import { inTickerOrder, teamTuples } from "./teams";
 
 // Reads only, through the owner's session (RLS on db/071's tables), via its
 // narrow functions: never the tables themselves. One sport's cards (the
@@ -24,7 +26,47 @@ export async function loadSports(supabase: SupabaseClient, withTests: boolean): 
 export async function loadCards(supabase: SupabaseClient, sport: string, withTests: boolean): Promise<BoardCard[]> {
   const { data, error } = await supabase.rpc("kalshi_board_cards", { p_sport: sport, p_tests: withTests });
   if (error) throw new Error(`Couldn't read the games: ${error.message}`);
-  return (data ?? []) as BoardCard[];
+  return ((data ?? []) as BoardCard[]).map((c) => (c.w ? { ...c, w: inTickerOrder(c.g, c.w, (w) => w[0]) } : c));
+}
+
+type LiveRow = { id: number; status: string | null; status_detail: string | null; score: { home?: unknown; away?: unknown } | null };
+
+/** A linked ESPN game once it has started; swapped when Kalshi names the home side first. */
+function liveScore(r: LiveRow, swapped: boolean): LiveScore | undefined {
+  if (!r.status || r.status === "scheduled") return undefined;
+  const st = r.status === "final" ? "final" : r.status === "postponed" || r.status === "canceled" ? "off" : "live";
+  const words = st === "final" ? "Final" : r.status === "postponed" ? "Postponed" : r.status === "canceled" ? "Called off"
+    : clockWords({ detail: r.status_detail ?? undefined, status: r.status as "live" });
+  const [a, h] = [Number(r.score?.away ?? NaN), Number(r.score?.home ?? NaN)];
+  return { st, words, ...(Number.isFinite(a) && Number.isFinite(h) ? { score: swapped ? [h, a] : [a, h] } : {}) };
+}
+
+/** The scores of a sport's games that have started, by game ticker. Never throws: the board goes without them. */
+export async function loadBoardLive(supabase: SupabaseClient, cards: readonly BoardCard[], now: number): Promise<Record<string, LiveScore>> {
+  const begun = cards.filter((c) => c.at <= now && c.tm).map((c) => c.g).slice(0, 150);
+  const swapped = new Set(cards.filter((c) => c.hs).map((c) => c.g));
+  if (!begun.length) return {};
+  try {
+    const { data, error } = await supabase.from("kalshi_board_events")
+      .select("g:event_ticker, id:sports_event_id").in("event_ticker", begun).not("sports_event_id", "is", null);
+    if (error) throw new Error(error.message);
+    const links = (data ?? []) as { g: string; id: number }[];
+    if (!links.length) return {};
+    const { data: ev, error: e2 } = await supabase.from("sports_events")
+      .select("id, status, status_detail, score").in("id", links.map((l) => l.id));
+    if (e2) throw new Error(e2.message);
+    const by = new Map(((ev ?? []) as LiveRow[]).map((r) => [r.id, r]));
+    const out: Record<string, LiveScore> = {};
+    for (const l of links) {
+      const r = by.get(l.id);
+      const s = r && liveScore(r, swapped.has(l.g));
+      if (s) out[l.g] = s;
+    }
+    return out;
+  } catch (e) {
+    console.error(`board scores: ${(e as Error).message}`);
+    return {};
+  }
 }
 
 // ---- The game page (db/079): the three tabs' counts, and one tab (one stat
@@ -52,17 +94,31 @@ export async function loadGameMeta(supabase: SupabaseClient, game: string, withT
   // The linked ESPN game's teams (names, logos, colours: the mock's header), when the game's own event has one.
   const own = rows.find((r) => r.event_ticker === game);
   let teams: ReturnType<typeof teamTuples> = null;
+  let extra: Partial<GameMeta> = {};
   if (own?.sports_event_id) {
     const { data: se, error: e3 } = await supabase.from("sports_events")
-      .select("participants, home, away, home_away_swapped, kind").eq("id", own.sports_event_id).maybeSingle();
+      .select("id, espn_id, starts_at, status, status_detail, score, participants, home, away, home_away_swapped, kind").eq("id", own.sports_event_id).maybeSingle();
     if (e3) throw new Error(`Couldn't read the game's teams: ${e3.message}`);
-    const row = se as { participants: unknown; home: string | null; away: string | null; home_away_swapped: boolean | null;
-                        kind: string } | null;
-    if (row && row.kind === "game") teams = teamTuples(row);
+    const row = se as LiveRow & { participants: unknown; home: string | null; away: string | null; home_away_swapped: boolean | null;
+                                  kind: string; espn_id: string; starts_at: string } | null;
+    if (row && row.kind === "game") {
+      teams = teamTuples(row);
+      const side = (s: "away" | "home", k: string) => {
+        const v = (row.participants as Record<string, Record<string, unknown>> | null)?.[s]?.[k];
+        return typeof v === "string" ? v : null;
+      };
+      const t: TeamRow = { id: row.id, aloc: side("away", "loc"), an: side("away", "nick"), al: side("away", "logo"), ac: side("away", "color"),
+                           hloc: side("home", "loc"), hn: side("home", "nick"), hl: side("home", "logo"), hc: side("home", "color"),
+                           aa: side("away", "alt"), ha: side("home", "alt") };
+      const sides = slateSides(t);
+      const live = liveScore(row, !!row.home_away_swapped);
+      extra = { se: row.id, eid: row.espn_id, day: gameDay(row.starts_at),
+                ...(sides ? { sides: row.home_away_swapped ? [sides[1], sides[0]] : sides } : {}), ...(live ? { live } : {}) };
+    }
   }
   return { g: game, title: ev.game_title ?? game, startsAt: ev.starts_at ?? ev.milestone_start,
            sport: series?.sport ?? null, league: series?.league ?? null, test: ev.is_test,
-           ...(teams ? { tm: teams.tm, ...(teams.hs ? { hs: true } : {}) } : {}) };
+           ...(teams ? { tm: teams.tm, ...(teams.hs ? { hs: true } : {}) } : {}), ...extra };
 }
 
 export async function loadGameTabs(supabase: SupabaseClient, game: string, withTests: boolean): Promise<GameTabs> {
@@ -140,7 +196,7 @@ export async function loadComboRequest(supabase: SupabaseClient, id: number): Pr
 export async function loadSingles(supabase: SupabaseClient, sport: string, q: SinglesQuery, withTests: boolean): Promise<SinglesPage> {
   const { data, error } = await supabase.rpc("kalshi_singles", {
     p_sport: sport, p_kind: q.kind, p_tier: q.tier, p_q: q.q ?? null, p_sort: q.sort,
-    p_offset: q.offset, p_limit: PAGE_SIZE, p_tests: withTests,
+    p_offset: q.offset, p_limit: pageSize(q.kind), p_tests: withTests,
   });
   if (error) throw new Error(`Couldn't read the props: ${error.message}`);
   return (data ?? { asof: 0, counts: {}, rows: [] }) as SinglesPage;

@@ -92,7 +92,7 @@ export function usePricing(legs: readonly ComboLeg[]) {
 function Chip({ children, testId, title }: { children: React.ReactNode; testId: string; title?: string }) {
   return (
     <span data-testid={testId} title={title}
-          className="label-mono inline-flex h-6 items-center whitespace-nowrap rounded-pill border border-border px-2 text-text-muted">
+          className="inline-flex min-h-6 items-center whitespace-nowrap rounded-pill bg-surface-3 px-2.5 text-xs">
       {children}
     </span>
   );
@@ -104,20 +104,18 @@ export function QuoteView({ id, quote, legs }: { id: number; quote: Quote; legs:
   const mc = quote.blocks.some((b) => b.method === "monte_carlo");
   return (
     <div data-testid="combo-quote" data-status={quote.combo_status} className="mt-3">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-sm tabular-nums">
-        <dt className="text-text-muted">Naive</dt>
-        <dd data-testid="combo-naive" className="text-right text-text">{probLabel(quote.naive_p)}</dd>
-        <dt className="text-text-muted">Fair (correlated)</dt>
-        <dd data-testid="combo-fair" className="text-right text-text">
-          {probLabel(quote.fair_p)}
-          {mc && <span data-testid="combo-se" className="ml-1 text-text-muted">{seLabel(quote.se)}</span>}
-        </dd>
-        <dt className="text-text-muted">Fair / naive</dt>
-        <dd data-testid="combo-ratio" className="text-right text-text">{ratioLabel(quote)}</dd>
-        <dt className="text-text-muted" title="Each leg's ask plus its own fee, multiplied: what Phase 3 showed. Kalshi charges one fee on a combo.">
-          Naive cost, fee per leg
-        </dt>
-        <dd data-testid="combo-cost" className="text-right text-text">{costLabel(quote.kalshi_naive_cost)}</dd>
+      <p><b className="bt-serif text-3xl">{probLabel(quote.fair_p)}</b> <span className="bt-note">real chance all of it hits</span></p>
+      <dl className="bt-facts">
+        <div>
+          <dt>Chance, counting how the legs move together</dt>
+          <dd data-testid="combo-fair">{probLabel(quote.fair_p)}{mc && <span data-testid="combo-se" className="ml-1 font-normal text-text-muted">{seLabel(quote.se)}</span>}</dd>
+        </div>
+        <div><dt>If the legs had nothing to do with each other</dt><dd data-testid="combo-naive">{probLabel(quote.naive_p)}</dd></div>
+        <div><dt>The first over the second</dt><dd data-testid="combo-ratio">{ratioLabel(quote)}</dd></div>
+        <div>
+          <dt title="Each leg's price plus its own fee, multiplied. Kalshi charges one fee on a combo.">Cost of $1 bought leg by leg, fees in</dt>
+          <dd data-testid="combo-cost">{costLabel(quote.kalshi_naive_cost)}</dd>
+        </div>
       </dl>
       <p data-testid="combo-status" className="mt-2 text-sm text-text">{comboStatusLabel(quote)}</p>
       <p className="mt-2 flex flex-wrap gap-2">
@@ -141,16 +139,16 @@ export function QuoteView({ id, quote, legs }: { id: number; quote: Quote; legs:
         {legs.map((l) => {
           const q = quoted.get(l.t);
           return (
-            <li key={l.t} data-testid="combo-quoted-leg" className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-sm">
+            <li key={l.t} data-testid="combo-quoted-leg" className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
               <span className="min-w-0 flex-1 text-text">
                 {l.side === "no" ? "NOT " : ""}{l.label}
               </span>
-              <span className="font-mono tabular-nums text-text-muted">{q ? probLabel(q.p) : "—"}</span>
+              <span className="tabular-nums text-text-muted">{q ? probLabel(q.p) : "—"}</span>
               {q && <Chip testId="combo-leg-tier">{legTierLabel(q.tier)}</Chip>}
               {q && (
                 <span data-testid="combo-leg-age" data-stale={q.stale_k ? "1" : "0"}
-                      className={`label-mono basis-full text-right ${q.stale_k ? "text-text" : "text-text-muted"}`}>
-                  {ageLabel(q.age_s)}{q.stale_k ? " · stale" : ""}
+                      className={`basis-full text-xs ${q.stale_k ? "text-text" : "text-text-muted"}`}>
+                  {ageLabel(q.age_s)}{q.stale_k ? ", stale" : ""}
                 </span>
               )}
             </li>
@@ -158,11 +156,11 @@ export function QuoteView({ id, quote, legs }: { id: number; quote: Quote; legs:
         })}
       </ul>
       <p className="mt-2 text-xs text-text-muted">
-        A fair price is not a profit or a pick. Nothing is ever bet automatically.
+        A fair price isn&apos;t a profit or a pick.
       </p>
       <button type="button" data-testid="combo-ask-wags"
-              onClick={() => wags.open({ label: `Combo · #${id}`, pillar: "combos", slug: String(id) })}
-              className="tap mt-2 inline-flex items-center rounded-pill border border-border px-3 text-sm text-text hover:border-accent-ink hover:text-accent-ink">
+              onClick={() => wags.open({ label: `Parlay price #${id}`, pillar: "combos", slug: String(id) })}
+              className="tap mt-2 inline-flex items-center rounded-pill bg-surface-3 px-4 text-sm font-semibold">
         Ask Wags about this
       </button>
     </div>

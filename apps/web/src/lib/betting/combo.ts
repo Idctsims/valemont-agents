@@ -12,7 +12,13 @@ export type ComboLeg = {
   t: string; // market ticker
   side: Side;
   label: string;
+  /** The NO side in words ("Under 47.5"), when the page knows them. */
+  alt?: string;
   game: string; // the game's title
+  /** A photo or logo for the slip (ESPN's), and its ring's colour. */
+  pic?: string;
+  logo?: boolean;
+  c?: string;
   sport?: string;
   /** The side's price when it was ticked, before fee (/betting's slip totals it after fee). */
   a?: number;
@@ -24,6 +30,16 @@ export type ComboLeg = {
   /** The event takes YES only in a Kalshi combo: the slip will not flip it to NO. */
   yo?: boolean;
 };
+
+/** A leg in words, on the side it is: "Orlando −8.5", "Milwaukee +8.5", "Not Orlando to win". */
+export function legText(l: Pick<ComboLeg, "label" | "alt" | "side">): string {
+  if (l.side === "yes") return l.label;
+  return l.alt ?? (/^(under|no|not)\b/i.test(l.label) ? l.label : `Not ${l.label}`);
+}
+
+const PIC = /^https:\/\/a\.espncdn\.com\//;
+/** The leg's picture, only ever ESPN's: the slip is read back from the browser's storage. */
+export const legPic = (l: Pick<ComboLeg, "pic">) => (typeof l.pic === "string" && PIC.test(l.pic) ? l.pic : undefined);
 
 /** Why a leg cannot flip to NO here, or null when it can. */
 export function noRefusal(leg: Pick<ComboLeg, "yo" | "pn">): string | null {
@@ -46,7 +62,7 @@ export function flipLeg(leg: ComboLeg, side: Side): { leg: ComboLeg } | { refuse
 
 /** A leg as tapped: the side's price from the market's YES bid and ask, and both sides kept for a flip. */
 export function legFrom(
-  base: Pick<ComboLeg, "t" | "label" | "game" | "sport" | "tm">, side: Side,
+  base: Pick<ComboLeg, "t" | "label" | "alt" | "game" | "sport" | "tm" | "pic" | "logo" | "c">, side: Side,
   m: { a?: number | null; b?: number | null }, yesOnly: boolean,
 ): ComboLeg {
   const py = price(m.a);

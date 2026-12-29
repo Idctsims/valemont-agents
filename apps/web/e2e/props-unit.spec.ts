@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  ageText, cents, costText, edgeText, parseSingles, rowWords, singlesHref, stale, toLeg, type SingleRow,
+  ageText, byPlayer, cents, costText, edgeText, lineFace, parseSingles, rowWords, singlesHref, stale, toLeg, type SingleRow,
 } from "../src/lib/betting/singles";
 
 // The Props tab's pure logic (owner, Nov 25; docs/props_tab.md): the URL, a row
@@ -70,5 +70,21 @@ test.describe("a row", () => {
     expect(no).toMatchObject({ side: "no", a: 0.4, yo: true, label: "Shai Gilgeous-Alexander: 29 or fewer pts" });
     const line = toLeg(prop({ k: "game_line", who: "OKC", stat: "winner", label: "OKC", line: undefined }), "Basketball");
     expect(line).toMatchObject({ label: "OKC wins", game: "MIN Timberwolves at OKC Thunder" });
+  });
+});
+
+test.describe("a player's card", () => {
+  test("one card a player and game, his stats, each stat's lines in order", () => {
+    const m = (t: string) => `KXNBAPTS-26NOV25MINOKC-OKCSGA2-${t}`;
+    const cards = byPlayer([
+      prop({ m: m("35"), line: 34.5 }), prop({ m: m("30"), line: 29.5 }), prop({ m: m("40"), line: 39.5, side: "no" }),
+      prop({ m: "KXNBAAST-26NOV25MINOKC-OKCSGA2-6", stat: "assists", line: 5.5 }),
+    ]);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].stats.map((s) => s.rows.map(lineFace))).toEqual([["30+", "35+", "Under 40"], ["6+"]]);
+  });
+
+  test("a protected line says so: it is a different bet from the plain one", () => {
+    expect(lineFace(prop({ m: "KXNBAPTSPROT-26NOV25MINOKC-OKCSGA2-30", line: 29.5 }))).toBe("30+, protected");
   });
 });

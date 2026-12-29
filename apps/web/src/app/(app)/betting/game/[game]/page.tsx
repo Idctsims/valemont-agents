@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
-import { BettingFrame } from "@/components/betting/frame";
 import { GameView } from "@/components/betting/game-view";
 import { requireOwner } from "@/lib/auth";
 import { loadGameMeta, loadGameTab, loadGameTabs } from "@/lib/betting/data";
@@ -31,9 +30,5 @@ export default async function GamePage({ params }: { params: Promise<{ game: str
   ]);
   if (!meta) notFound();
 
-  return (
-    <BettingFrame>
-      <GameView key={game} meta={meta} tabs={tabs} initial={lines} />
-    </BettingFrame>
-  );
+  return <GameView key={game} meta={meta} tabs={tabs} initial={lines} />;
 }

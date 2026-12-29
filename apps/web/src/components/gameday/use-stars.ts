@@ -6,7 +6,7 @@ import type { SlateRow } from "@/lib/gameday/slate";
 import { STAR_LEAGUES, type Stars } from "@/lib/gameday/stars";
 
 /** The stars of the games shown, one request a day of games. A failed read leaves the logos up. */
-export function useStars(rows: readonly SlateRow[]): Stars {
+export function useStars(rows: readonly Pick<SlateRow, "eid" | "league" | "day">[]): Stars {
   const [stars, setStars] = useState<Stars>({});
   const asked = useRef(new Set<string>());
   const keys = [...new Set(rows.filter((r) => r.eid && Object.hasOwn(STAR_LEAGUES, r.league)).map((r) => `${r.day}|${r.league}`))].sort().join(",");

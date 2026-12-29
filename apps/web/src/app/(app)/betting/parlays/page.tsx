@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 
+import { PayoutBuilder } from "@/components/betting/payout-builder";
 import { ParlaysView } from "@/components/betting/parlays-view";
 import { requireOwner } from "@/lib/auth";
 import { DAY_RE, chicagoToday, e2eParlayDay, loadParlayDay, loadParlayDays, loadPlacedIds } from "@/lib/betting/parlay-data";
@@ -39,6 +40,11 @@ export default async function ParlaysPage({ searchParams }: { searchParams: Prom
   }
   const placed = await loadPlacedIds(supabase, data.tickets.map((t) => t.id));
   // Keyed by day: a new day starts with its own first ticket selected (the desktop panel).
-  return <ParlaysView key={data.day} day={data} today={today} days={await daysP} placed={placed}
-                      tier={asTier(params.tier)} status={asStatus(params.status)} />;
+  return (
+    <>
+      <div className="bt-page mb-6"><PayoutBuilder /></div>
+      <ParlaysView key={data.day} day={data} today={today} days={await daysP} placed={placed}
+                   tier={asTier(params.tier)} status={asStatus(params.status)} />
+    </>
+  );
 }

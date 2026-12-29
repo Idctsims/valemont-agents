@@ -73,27 +73,25 @@ test.describe("owner", () => {
     await page.goto("/betting?sport=Basketball");
     await expect(page.getByTestId("betting-tab-board")).toHaveAttribute("aria-current", "page");
     await expect(page.locator('[data-testid="board-sport-chip"][data-sport="Basketball"]')).toHaveAttribute("aria-current", "page");
-    await expect(page.getByTestId("betting-credits")).toContainText("/ 500 used this month");
-    // The mock's card (db/083): the linked ESPN game's teams, city large, nickname and away / home under it.
-    await expect(card().getByTestId("team-name")).toHaveText(["Testville", "Hometown"]);
-    await expect(card().getByTestId("matchup-team").first()).toContainText("Away · away");
-    await expect(card().getByTestId("matchup-team").last()).toContainText("Home · home");
+    await expect(page.getByTestId("betting-credits")).toContainText("500 used this month");
+    // The mock's card (db/083): the linked ESPN game's teams, by nickname, away first.
+    await expect(card().getByTestId("team-name")).toHaveText(["Away", "Home"]);
     // Both moneylines, Kalshi's ask as the big number, away first as the title names them.
     await expect(card().getByTestId("ml-pick")).toHaveCount(2);
     await expect(card().getByTestId("ml-pick").first()).toHaveAttribute("data-ticker", `${game}-AWY`);
     await expect(card().getByTestId("market-price")).toHaveText(["2.56×", "1.59×"]);
-    // The books' consensus in the teams' colours: AWY its normalized mid (no outside row), HOM 0.648.
-    await expect(card().getByTestId("game-consensus")).toContainText("3 books say");
-    await expect(card().getByTestId("bar-away")).toHaveText("38.0%");
-    await expect(card().getByTestId("bar-home")).toHaveText("64.8%");
-    await expect(card().getByTestId("bar-team").first()).toHaveAttribute("style", /--vm-team:\s*#2b6cb0/);
-    // The spread at the books' line (-6.5, not the -3.5 nearer 50c), the total nearest 50c.
-    await expect(card().locator('[data-testid="card-line"][data-kind="spread"]')).toContainText("Hometown −6.5");
-    await expect(card().locator('[data-testid="card-line"][data-kind="spread"]').getByTestId("card-line-price")).toHaveText("2.50×");
-    await expect(card().locator('[data-testid="card-line"][data-kind="total"]')).toContainText("Over 220.5");
-    await expect(card().locator('[data-testid="card-line"][data-kind="total"]').getByTestId("card-line-price")).toHaveText("2.08×");
-    await expect(card().getByTestId("board-game-open")).toContainText("11 markets");
-    await expect(card().getByTestId("card-claimed")).toHaveText("claimed edge");
+    // The books' word under each team: AWY its normalized mid (no outside row), HOM 0.648.
+    await expect(card().getByTestId("team-books")).toHaveText(["Books 38%", "Books 65%"]);
+    // The spread at the books' line (-6.5, not the -3.5 nearer 50c), the total nearest 50c; a cell per side.
+    const line = (kind: string, side: string) => card().locator(`[data-testid="card-line"][data-kind="${kind}"][data-side="${side}"]`);
+    await expect(line("spread", "yes")).toContainText("−6.5");
+    await expect(line("spread", "no")).toContainText("+6.5");
+    await expect(line("spread", "yes").getByTestId("card-line-price")).toHaveText("2.50×");
+    await expect(line("total", "yes")).toContainText("Over 220.5");
+    await expect(line("total", "no")).toContainText("Under 220.5");
+    await expect(line("total", "yes").getByTestId("card-line-price")).toHaveText("2.08×");
+    await expect(card().getByTestId("board-game-open")).toContainText("11 bets");
+    await expect(card().getByTestId("card-claimed")).toContainText("Has an edge");
   });
 
   test("the Claimed edges filter keeps the claimed test game", async () => {
@@ -124,12 +122,10 @@ test.describe("owner", () => {
     await expect(page.getByTestId("game-consensus")).toContainText("64.8%");
     // Only a claimed edge is up (db/078). HOM's books row carries a span that claims (db/082's fixture).
     await expect(ml("HOM")).toHaveAttribute("data-claimed", "1");
-    await expect(ml("HOM").getByTestId("market-price")).toHaveClass(/text-hit/);
     await expect(ml("AWY")).toHaveAttribute("data-claimed", "0");
-    await expect(ml("AWY").getByTestId("market-price")).not.toHaveClass(/text-hit/);
     const claim = page.locator(`[data-testid="box-claim"][data-ticker="${game}-HOM"]`);
     await expect(claim).toHaveAttribute("data-side", "yes");
-    await expect(claim).toContainText("Claimed edge +0.2¢ on YES");
+    await expect(claim).toContainText("Has an edge of 0.2¢ on yes");
     await expect(page.getByTestId("game-tab-lines")).toContainText("7");
     await expect(page.getByTestId("game-tab-players")).toContainText("4");
     await expect(page.getByTestId("game-tab-periods")).toContainText("0");
@@ -155,7 +151,6 @@ test.describe("owner", () => {
     // 10+ passes the shipped method (+0.64c) and fails the least favourable (-2.16c): no claim, no up colour.
     const ten = row.locator(`[data-testid="board-market"][data-ticker="${game}PTS-P1-10"]`);
     await expect(ten).toHaveAttribute("data-claimed", "0");
-    await expect(ten.getByTestId("market-price")).not.toHaveClass(/text-hit/);
     await expect(panel.getByTestId("box-claim")).toHaveCount(0);
     // Back to Game lines and again: from the cache, still the same page.
     await page.getByTestId("game-tab-lines").click();
@@ -178,9 +173,9 @@ test.describe("owner", () => {
 
   test("Refresh shows the source time; an empty tab says so", async () => {
     await page.getByTestId("tab-refresh").click();
-    await expect(page.getByTestId("tab-asof")).toContainText(/Prices as of \d{1,2}:\d\d [AP]M · before fee/);
+    await expect(page.getByTestId("tab-asof")).toContainText(/Prices as of \d{1,2}:\d\d [AP]M, before fee/);
     await page.getByTestId("game-tab-periods").click();
-    await expect(page.getByTestId("tab-panel")).toContainText("No half or quarter markets are open for this game yet.");
+    await expect(page.getByTestId("tab-panel")).toContainText("No bets on a half or quarter are open for this game yet.");
   });
 
   // Phase 4.5: Today became Parlays (its old URL redirects); both tabs open. Their content: e2e/parlays.spec.ts.

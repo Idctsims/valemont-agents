@@ -3,7 +3,7 @@
 // server. Nothing here bets (CLAUDE.md §1).
 
 import type { ComboLeg } from "./combo";
-import { legWords, type LegWords } from "./parlays";
+import { baseStat, legWords, type LegWords } from "./parlays";
 import { multiplier, percent, type PriceUnit } from "./price";
 
 /** One side of one market, as kalshi_singles returns it (db/093). */
@@ -50,7 +50,8 @@ export const SINGLE_TIER_BAND: Record<SingleTier, string> = {
 
 export type SinglesKind = "prop" | "line";
 export type SinglesSort = "edge" | "mult";
-export const PAGE_SIZE = 50;
+/** Sides read at a time: enough of them on Props that a player's lines come together (db/093's own cap). */
+export const pageSize = (kind: SinglesKind) => (kind === "prop" ? 200 : 50);
 /** Kalshi's price older than this is stale (db/074's 20 minutes). */
 export const STALE_S = 20 * 60;
 
@@ -101,6 +102,39 @@ export function rowWords(r: SingleRow): LegWords {
     side: r.side, label: r.label ?? r.m, kind: r.k, who: r.who, stat: r.stat, line: r.line,
     team: r.team, per: r.per, gt: r.game,
   });
+}
+
+/** One player's bets on this page of rows: a tab for each stat, its lines low to high. */
+export type PlayerBets = {
+  key: string; name: string; g?: number; game?: string; start?: number; team?: string;
+  stats: { stat: string; rows: SingleRow[]; /** The first as the page is sorted: best value, or biggest payout. */ first: SingleRow }[];
+};
+
+/** The page's rows by player and game, in the order each first comes up; a row with no player stands alone. */
+export function byPlayer(rows: readonly SingleRow[]): PlayerBets[] {
+  const out = new Map<string, PlayerBets>();
+  for (const r of rows) {
+    const name = r.who ?? rowWords(r).title;
+    const key = `${r.g ?? r.gt ?? r.game ?? ""}|${name}`;
+    let p = out.get(key);
+    if (!p) out.set(key, p = { key, name, stats: [], g: r.g, game: r.game, start: r.start, team: r.team });
+    const stat = baseStat(r.stat) ?? "";
+    const s = p.stats.find((x) => x.stat === stat);
+    if (s) s.rows.push(r); else p.stats.push({ stat, rows: [r], first: r });
+  }
+  const at = (r: SingleRow) => (r.line ?? 0) + (r.side === "no" ? 1e6 : 0);
+  for (const p of out.values()) for (const s of p.stats) s.rows.sort((a, b) => at(a) - at(b));
+  return [...out.values()];
+}
+
+/** A line on its button: "25+", "Under 25", else the bet in words. */
+export function lineFace(r: SingleRow): string {
+  if (typeof r.line === "number") {
+    const n = Math.floor(r.line) + 1;
+    // Kalshi lists some lines twice, the second in a "protected" series: they are two different bets.
+    return (r.side === "no" ? `Under ${n}` : `${n}+`) + (/PROT$/.test(r.m.split("-")[0]) ? ", protected" : "");
+  }
+  return rowWords(r).detail ?? (r.side === "no" ? "No" : "Yes");
 }
 
 /** The price after the fee, in the chosen unit: × is what $1 returns, % what one $1 contract costs. */

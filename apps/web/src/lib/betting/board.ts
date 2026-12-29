@@ -44,6 +44,9 @@ export type BoardCard = {
   hc?: boolean;
 };
 
+/** A game that has started, from its linked ESPN row: the clock in words, and each side's score in Kalshi's order. */
+export type LiveScore = { st: "live" | "final" | "off"; words: string; score?: [number, number] };
+
 export type CardPrice = { t: string; code: string; b?: number; a?: number };
 
 /** A card's moneyline prices, ready to show and to tap: each market's ticker and Kalshi's code for it. */

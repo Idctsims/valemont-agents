@@ -41,8 +41,13 @@ test.describe("owner", () => {
     test.skip(testInfo.project.name !== "phone", "phone project");
   });
 
+  // A player's card holds every line of his at this likelihood; the card is on the line picked.
   const row = (suffix: string, side: "yes" | "no" = "yes") =>
     page.locator(`[data-testid="single"][data-ticker="${game}PTS${suffix}"][data-side="${side}"]`);
+  const pick = async (face: string) => {
+    const c = page.locator(`[data-testid="single"][data-ticker^="${game}PTS"]`);
+    await c.getByTestId("single-line").getByText(face, { exact: true }).click();
+  };
 
   test("the tab opens on Props, Safer; the tier bar counts each tier", async () => {
     await page.goto(base);
@@ -58,26 +63,30 @@ test.describe("owner", () => {
   test("a Mid prop in words, its price after fee, its books edge; a Lotto prop", async () => {
     await page.getByTestId("props-tier-mid").click();
     await expect(page).toHaveURL(/tier=mid/);
+    await pick("10+");
     const p10 = row("-P1-10");
     await expect(p10).toContainText("Test Player");
-    await expect(p10).toContainText("10+ pts");
-    await expect(p10.getByTestId("single-source")).toHaveText("books");
+    await expect(p10).toContainText("Points");
+    await expect(p10.getByTestId("single-edge")).toHaveAttribute("data-tier", "books");
     await expect(p10.getByTestId("single-edge")).toContainText("vs books");
     await expect(p10.getByTestId("single-price")).toHaveText(/×$/);
     await page.getByTestId("props-tier-lotto").click();
-    await expect(row("-P1-20")).toContainText("20+ pts");
+    await pick("20+");
+    await expect(row("-P1-20")).toContainText("Test Player");
     await expect(row("-P1-20").getByTestId("single-edge")).toContainText("to trade");
   });
 
-  test("+ Slip adds a side; two props from the tab make a two-leg slip; the filters survive a reload", async () => {
+  test("Add puts a side in the slip; two props from the tab make a two-leg slip; the filters survive a reload", async () => {
     await row("-P1-20").getByTestId("single-add").click();
-    await expect(row("-P1-20").getByTestId("single-add")).toHaveText("In slip");
+    await expect(row("-P1-20").getByTestId("single-add")).toHaveText("In your slip");
     await page.getByTestId("props-tier-mid").click();
+    await pick("10+");
     await row("-P1-10").getByTestId("single-add").click();
     await expect(page.getByTestId("slip-head")).toContainText("2 legs");
     await page.reload();
     await expect(page.getByTestId("props-tier-mid")).toHaveAttribute("aria-pressed", "true");
-    await expect(row("-P1-10").getByTestId("single-add")).toHaveText("In slip");
+    await pick("10+");
+    await expect(row("-P1-10").getByTestId("single-add")).toHaveText("In your slip");
     await row("-P1-10").getByTestId("single-add").click();
     await expect(page.getByTestId("slip-head")).toContainText("1 leg");
   });
@@ -88,7 +97,7 @@ test.describe("owner", () => {
     await expect(page).toHaveURL(/kind=line/);
     await expect(page.locator('[data-testid="single"]').first()).toBeVisible();
     await expect(page.locator(`[data-testid="single"][data-ticker^="${game}PTS"]`)).toHaveCount(0);
-    await page.getByTestId("props-sort-mult").click();
+    await page.getByTestId("props-sort").selectOption("mult");
     await expect(page).toHaveURL(/sort=mult/);
     const prices = await page.getByTestId("single-price").allTextContents();
     const xs = prices.map((t) => Number(t.replace("×", "")));

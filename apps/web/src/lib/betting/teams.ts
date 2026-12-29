@@ -67,6 +67,19 @@ export function titleSides(title: string): [string, string] | null {
   return hit ? [hit[1].trim(), hit[2].trim()] : null;
 }
 
+/**
+ * The winner prices in the teams' order, a tie last. Kalshi's ticker says it: ...CHIATL is Chicago, then
+ * Atlanta. The reader orders them by the title, which since Kalshi writes "CHI Bulls at ATL Hawks" no longer
+ * names a price's subject ("Chicago"), so they came back by code and each team showed the other's price.
+ */
+export function inTickerOrder<T>(game: string, ms: readonly T[], code: (m: T) => string): T[] {
+  const two = ms.filter((m) => !/^tie$/i.test(code(m)));
+  if (two.length !== 2) return [...ms];
+  const [x, y] = two.map(code);
+  const swap = !!x && !!y && !game.endsWith(x + y) && game.endsWith(y + x);
+  return [...(swap ? [two[1], two[0]] : two), ...ms.filter((m) => !two.includes(m))];
+}
+
 /** The card's two sides, in Kalshi's order (the winner prices' order): from the linked ESPN game when
  *  there is one, else from the title. Each carries its winner market's Kalshi code. */
 export function cardTeams(c: Pick<BoardCard, "tm" | "hs" | "t" | "w">): Team[] | null {
@@ -112,7 +125,7 @@ export function cardTitle(c: Pick<BoardCard, "tm" | "hs" | "t" | "w" | "g">): st
 export function cardBar(c: Pick<BoardCard, "w" | "wn" | "we">): { p: (number | null)[]; source: string } | null {
   const w = c.w ?? [];
   if (w.length < 2 || w.every((x) => typeof x[3] !== "number")) return null;
-  const source = c.wn ? `${c.wn} books say` : c.we ? "ESPN's book says" : "Kalshi mid";
+  const source = c.wn ? `${c.wn} books say` : c.we ? "ESPN's book says" : "Kalshi's price says";
   return { p: w.map((x) => (typeof x[3] === "number" ? x[3] : null)), source };
 }
 
@@ -127,7 +140,8 @@ function num(v: number): string {
   return Number.isInteger(v) ? v.toFixed(0) : String(v);
 }
 
-export type MainLine = { t: string; label: string; b?: number; a?: number; yesOnly: boolean };
+/** side: the winner code of the team the spread is written for; n: the number itself. */
+export type MainLine = { t: string; label: string; b?: number; a?: number; yesOnly: boolean; n: number; side?: string };
 
 /** The card's Spread and Total cells: "Orlando −8.5", "Over 224.5", each with its market to tap. */
 export function cardLines(c: Pick<BoardCard, "g" | "sp" | "to" | "tm" | "hs" | "t" | "w">): { spread?: MainLine; total?: MainLine } {
@@ -137,11 +151,11 @@ export function cardLines(c: Pick<BoardCard, "g" | "sp" | "to" | "tm" | "hs" | "
     const [t, who, line, b, a, yo] = c.sp;
     const team = cardTeams(c)?.find((x) => x.code === who);
     out.spread = { t: expandTicker(t, c.g), label: `${team?.city ?? who ?? ""} −${num(line)}`.trim(), b: price(b), a: price(a),
-                   yesOnly: yo === 1 };
+                   yesOnly: yo === 1, n: line, ...(who ? { side: who } : {}) };
   }
   if (c.to) {
     const [t, line, b, a, yo] = c.to;
-    out.total = { t: expandTicker(t, c.g), label: `Over ${num(line)}`, b: price(b), a: price(a), yesOnly: yo === 1 };
+    out.total = { t: expandTicker(t, c.g), label: `Over ${num(line)}`, b: price(b), a: price(a), yesOnly: yo === 1, n: line };
   }
   return out;
 }

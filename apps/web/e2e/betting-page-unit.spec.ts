@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import { boardHeadline, boardHref, byDay, cardPrices, claimedFilter, parseFilters } from "../src/lib/betting/board";
-import { flipLeg, legFrom, loadLegs, noRefusal, requestLegs, type ComboLeg } from "../src/lib/betting/combo";
+import { flipLeg, legFrom, legPic, legText, loadLegs, noRefusal, requestLegs, type ComboLeg } from "../src/lib/betting/combo";
 import {
-  cardBar, cardLines, cardTeams, cardTitle, expandTicker, logoKey, logoUrls, priceTeams, teamTuples,
+  cardBar, cardLines, cardTeams, cardTitle, expandTicker, inTickerOrder, logoKey, logoUrls, priceTeams, teamTuples,
 } from "../src/lib/betting/teams";
 import {
   OTHER_STAT, boxTitle, eventTag, isLadder, isWinnerEvent, mainIndex, marketTicker, orderBoxes, periodLabel,
@@ -288,17 +288,36 @@ test.describe("the mock's card: teams, logos, bar, main lines (db/083)", () => {
     expect(cardTitle({ ...nba, t: "MIL Bucks at ORL Magic" })).toBe("MIL Bucks at ORL Magic");
   });
 
+  // Dec 29: Kalshi titles a game "CHI Bulls at ATL Hawks" while the prices came sorted by code (ATL, CHI),
+  // so each team wore the other's price. The game's ticker says who is first.
+  test("winner prices follow the game's ticker, not the alphabet; a tie stays last", () => {
+    const order = (g: string, codes: string[]) => inTickerOrder(g, codes, (c) => c);
+    expect(order("KXNBAGAME-26DEC29CHIATL", ["ATL", "CHI"])).toEqual(["CHI", "ATL"]);
+    expect(order("KXNBAGAME-26DEC29CHIATL", ["CHI", "ATL"])).toEqual(["CHI", "ATL"]);
+    expect(order("KXEPLGAME-26DEC29LIVARS", ["ARS", "LIV", "TIE"])).toEqual(["LIV", "ARS", "TIE"]);
+    expect(order("KXPGATOUR-X26", ["B", "A", "C"])).toEqual(["B", "A", "C"]);
+    expect(order("KXATPMATCH-26DEC29SOMETHING", ["ATL", "CHI"])).toEqual(["ATL", "CHI"]);
+  });
+
+  test("a leg in words for the side it is on, and only ESPN's pictures", () => {
+    expect(legText({ label: "Magic −8.5", alt: "Bucks +8.5", side: "yes" })).toBe("Magic −8.5");
+    expect(legText({ label: "Magic −8.5", alt: "Bucks +8.5", side: "no" })).toBe("Bucks +8.5");
+    expect(legText({ label: "Bulls to win", side: "no" })).toBe("Not Bulls to win");
+    expect(legPic({ pic: "https://a.espncdn.com/i/x.png" })).toBe("https://a.espncdn.com/i/x.png");
+    expect(legPic({ pic: "https://elsewhere.example/x.png" })).toBeUndefined();
+  });
+
   test("the bar: each side's p and whose number it is", () => {
     expect(cardBar(nba)).toEqual({ p: [0.231, 0.769], source: "9 books say" });
     expect(cardBar({ ...nba, wn: undefined, we: true })!.source).toBe("ESPN's book says");
-    expect(cardBar({ ...nba, wn: undefined })!.source).toBe("Kalshi mid");
+    expect(cardBar({ ...nba, wn: undefined })!.source).toBe("Kalshi's price says");
     expect(cardBar({ w: [["A", 0.4, 0.42, null], ["B", 0.5, 0.52, null]] })).toBeNull();
   });
 
   test("the Spread and Total cells: the team's city and the line, the full ticker back from '~'", () => {
     const { spread, total } = cardLines(nba);
-    expect(spread).toEqual({ t: "KXNBASPREAD-26NOV13MILORL-ORL8", label: "Orlando −8.5", b: 0.52, a: 0.53, yesOnly: true });
-    expect(total).toEqual({ t: "KXNBATOTAL-26NOV13MILORL-224", label: "Over 224.5", b: 0.51, a: 0.52, yesOnly: false });
+    expect(spread).toEqual({ t: "KXNBASPREAD-26NOV13MILORL-ORL8", label: "Orlando −8.5", b: 0.52, a: 0.53, yesOnly: true, n: 8.5, side: "ORL" });
+    expect(total).toEqual({ t: "KXNBATOTAL-26NOV13MILORL-224", label: "Over 224.5", b: 0.51, a: 0.52, yesOnly: false, n: 224.5 });
     expect(expandTicker("KXNBASPREAD-OTHER-ORL8", nba.g)).toBe("KXNBASPREAD-OTHER-ORL8");
     expect(cardLines({ g: "G" })).toEqual({});
   });
@@ -437,7 +456,7 @@ test.describe("the game page", () => {
   });
 
   test("stat chips, and Other as the empty stat", () => {
-    expect(statLabel("receiving yards (protected)")).toBe("Receiving yards · protected");
+    expect(statLabel("receiving yards (protected)")).toBe("Receiving yards, protected");
     expect(statLabel("points")).toBe("Points");
     expect(statLabel(OTHER_STAT)).toBe("Other");
     expect(tabKey("players", "points")).toBe("players|points");

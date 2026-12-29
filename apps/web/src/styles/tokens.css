@@ -145,6 +145,19 @@
   --vm-icon: #f1f6f1;
   --vm-icon-2: #86cba3;
   --vm-icon-open-2: #5b9a75;
+  /* The redesign (owner, Dec 29): a price's ground, the payout button's gold,
+     and a colour for each kind of ticket (as a strip, and as text). */
+  --bt-cell: #e9ece2;
+  --bt-cell-over: #dfe6d9;
+  --bt-gold: #f0c874;
+  --bt-on-gold: #2a1c04;
+  --bt-miss: #c98a75;
+  --bt-safer: #17462f;
+  --bt-safer-ink: #17462f;
+  --bt-mid: #8a5a1e;
+  --bt-mid-ink: #8a5a1e;
+  --bt-lotto: #6d2748;
+  --bt-lotto-ink: #6d2748;
 }
 
 [data-theme="night"]:has(.betting-theme) {
@@ -164,6 +177,17 @@
   --vm-icon: #f1f6f1;
   --vm-icon-2: #86cba3;
   --vm-icon-open-2: #c9e8d5;
+  --bt-cell: #262c26;
+  --bt-cell-over: #2f382f;
+  --bt-gold: #f0c874;
+  --bt-on-gold: #2a1c04;
+  --bt-miss: #a9614a;
+  --bt-safer: #1f5a3d;
+  --bt-safer-ink: #86cba3;
+  --bt-mid: #7d5119;
+  --bt-mid-ink: #e0b36a;
+  --bt-lotto: #6d2748;
+  --bt-lotto-ink: #e39bbc;
 }
 
 /* The Lookbook's own palette (the redesign, owner, Dec 29): pale blue paper,
@@ -949,11 +973,15 @@
 @utility grid-lost {
   grid-template-columns: 8.25rem minmax(0, 1fr) auto;
 }
+/* The redesigned betting tabs sit on a deeper paper (owner, Dec 29); My Bets keeps the lighter one. */
+[data-theme="day"]:has(.bt-page) { --vm-bg: #eceae3; --vm-text-muted: #5b5d54; }
+
 /* /betting's green band (design-mocks/betting-header-icons-mock.html): it runs
    the width of the screen; the open tab is cut from the page below, its feet
    curving into the band; each icon's main ink, second ink and knock-out. */
 @utility band-bleed {
-  border-image: conic-gradient(var(--vm-accent) 0 0) fill 0 / 0 / 0 100vmax;
+  /* Out to both edges, and up under the phone's clock strip. */
+  border-image: conic-gradient(var(--vm-accent) 0 0) fill 0 / 0 / 2.5rem 100vmax 0;
   --vm-knock: var(--vm-accent);
 }
 @utility tab-open {

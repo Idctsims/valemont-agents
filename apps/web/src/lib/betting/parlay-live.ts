@@ -30,7 +30,7 @@ function teamId(p: unknown, side: GameSide): string | null {
 }
 
 /** ESPN's roster for one team: [full name, photo]. Flat (basketball, hockey) or grouped by position (football). */
-async function roster(path: string, team: string): Promise<[string, string][]> {
+export async function roster(path: string, team: string): Promise<[string, string][]> {
   try {
     const res = await fetch(`${BASE}/${path}/teams/${team}/roster`, {
       next: { revalidate: 86_400 }, signal: AbortSignal.timeout(TIMEOUT_MS),
