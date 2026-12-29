@@ -166,29 +166,28 @@
   --vm-icon-open-2: #c9e8d5;
 }
 
-/* The Lookbook's own palette (Fit Lab; owner, 2026-12-01: "approved, rebuild
-   the pages to match" apps/web/design-mocks/fitlab-mock.html): a tailor's
-   cutting table. White ground, deep indigo for actions, tape-measure yellow
-   for sizes and matches, brick only for a clash; night is the same at night.
-   Scoped like /betting's (:has(.fitlab-theme), set on the Lookbook layout).
-   check:contrast holds every pair below to AA, merged over its theme. */
+/* The Lookbook's own palette (the redesign, owner, Dec 29): pale blue paper,
+   white cards, denim for links and picks, tape-measure yellow for the main
+   button; night is the same at night. Scoped like /betting's
+   (:has(.fitlab-theme), set on the Lookbook layout). check:contrast holds
+   every pair below to AA, merged over its theme. */
 [data-theme="day"]:has(.fitlab-theme) {
-  --vm-bg: #ffffff;
-  --vm-surface: #f7f8fb;
-  --vm-surface-2: #eef0f7;
-  --vm-surface-3: #dadde8;
-  --vm-border: #dadde8;
-  --vm-text: #141729;
-  --vm-text-muted: #5b6078;
-  --vm-accent: #1f2a6b;
+  --vm-bg: #f2f4f7;
+  --vm-surface: #ffffff;
+  --vm-surface-2: #e4e9f1;
+  --vm-surface-3: #d3dbe7;
+  --vm-border: #cfd7e3;
+  --vm-text: #1c2230;
+  --vm-text-muted: #535d72;
+  --vm-accent: #2f5088;
   --vm-on-accent: #ffffff;
-  --vm-accent-ink: #1f2a6b;
-  --vm-band: #eef0f7;
-  --vm-pick: #e6e9f5;
-  --vm-danger: #b8442f;
+  --vm-accent-ink: #2a4a80;
+  --vm-band: #dbe3ee;
+  --vm-pick: #dbe3ee;
+  --vm-danger: #a93a26;
   --vm-danger-fill: #fbf1ee;
-  --vm-tape: #f2c230;
-  --vm-on-tape: #1d1a0c;
+  --vm-tape: #ffd34d;
+  --vm-on-tape: #1c2230;
   --vm-linen: #ece6da;
 }
 
@@ -206,8 +205,8 @@
   --vm-band: #11152b;
   --vm-pick: #1c2347;
   --vm-danger: #ee8a74;
-  --vm-tape: #f2c230;
-  --vm-on-tape: #1d1a0c;
+  --vm-tape: #ffd34d;
+  --vm-on-tape: #1c2230;
   --vm-linen: #2a2722;
 }
 
@@ -285,6 +284,15 @@
   --ars-deal: #27406f;
   --ars-homies: #7a2743;
   /* The Screening Room. */
+  /* The Lookbook's closet: its wood, rail and shelves, and a fit's verdict. */
+  --closet-wood: #5d3d26;
+  --closet-wood-2: #553721;
+  --closet-shelf: #a87443;
+  --closet-rod: #f0e2c4;
+  --closet-rod-2: #a08a62;
+  --fit-works: #23804a;
+  --fit-clash: #b8442f;
+  --hunt-tile: #ffffff;
   --scr-page: #1c1512;
   --scr-seen: #5fd08b;
   --scr-on: #6cb8ff;

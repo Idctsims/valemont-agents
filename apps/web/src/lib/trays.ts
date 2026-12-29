@@ -27,7 +27,7 @@ export const TRAYS: Tray[] = [
     pages: [
       page("scr", "Screening", "/screening"),
       page("ars", "Arsenal", "/arsenal"),
-      page("look", "Lookbook", "/lookbook/rack"),
+      page("look", "Lookbook", "/lookbook"),
     ],
   },
 ];

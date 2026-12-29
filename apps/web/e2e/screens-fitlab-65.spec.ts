@@ -37,7 +37,7 @@ test("fit lab 6.5 screens", async ({ page }, testInfo) => {
     await shot(page, "build", phone, theme);
     for (const [name, path] of [["rack", "/lookbook/rack"], ["inspo", "/lookbook/inspo"], ["fits", "/lookbook/fits"], ["things", "/lookbook/things"]] as const) {
       await page.goto(path);
-      await expect(page.getByTestId("lookbook-nav")).toBeVisible();
+      await expect(page.getByTestId("lookbook-back")).toBeVisible();
       await shot(page, name, phone, theme);
     }
     await page.goto("/lookbook/style");

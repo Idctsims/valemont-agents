@@ -57,3 +57,27 @@ export function floodRemove(d: Uint8ClampedArray, w: number, h: number, tol = TO
 
 /** Did the cutout work: some ground cleared, but not the whole picture? */
 export const cutoutUsable = (share: number) => share >= MIN_CLEARED && share <= MAX_CLEARED;
+
+/** After a cut: the smallest box holding what is left, with the edge pixels half cleared. Null when less than
+ *  a third of that box is left, which means the cut ate into the piece. */
+export function trimBox(d: Uint8ClampedArray, w: number, h: number): { x: number; y: number; w: number; h: number } | null {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1, kept = 0;
+  const edge: number[] = [];
+  for (let p = 0; p < w * h; p++) {
+    if (d[p * 4 + 3] === 0) continue;
+    const x = p % w;
+    const y = (p - x) / w;
+    kept++;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if ((x > 0 && d[p * 4 - 1] === 0) || (x < w - 1 && d[p * 4 + 7] === 0)
+      || (y > 0 && d[(p - w) * 4 + 3] === 0) || (y < h - 1 && d[(p + w) * 4 + 3] === 0)) edge.push(p);
+  }
+  if (x1 < 0) return null;
+  const box = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  if (kept / (box.w * box.h) < 1 / 3) return null;
+  for (const p of edge) d[p * 4 + 3] = 110;
+  return box;
+}

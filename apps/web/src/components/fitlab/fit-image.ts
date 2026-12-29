@@ -1,6 +1,6 @@
 "use client";
 
-import { cutoutUsable, floodRemove } from "@/lib/fitlab/cutout";
+import { cutoutUsable, floodRemove, trimBox } from "@/lib/fitlab/cutout";
 import { shareFiles } from "@/lib/share";
 import { containIn, type Background, type Placed } from "@/lib/fitlab/board";
 import type { BoardPiece } from "@/lib/fitlab/fits";
@@ -54,6 +54,34 @@ export async function makeCutout(piece: BoardPiece): Promise<Blob | null> {
   if (!cutoutUsable(floodRemove(data.data, w, h))) return null;
   ctx.putImageData(data, 0, 0);
   return toBlob(canvas);
+}
+
+/** The gentler cut the pages show without asking (nothing stored): the ground cleared, the edge softened and
+ *  the picture trimmed to the piece. Null when the ground isn't plain, or when too little of the piece is left
+ *  (a white shirt on white). */
+export async function cutPicture(piece: BoardPiece): Promise<Blob | null> {
+  if (!piece.image) return null;
+  const img = await load(piece.image.url);
+  const r = region(img, piece);
+  const scale = Math.min(1, 640 / Math.max(r.sw, r.sh));
+  const w = Math.max(1, Math.round(r.sw * scale));
+  const h = Math.max(1, Math.round(r.sh * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h);
+  if (!cutoutUsable(floodRemove(data.data, w, h, 10))) return null;
+  const box = trimBox(data.data, w, h);
+  if (!box) return null;
+  ctx.putImageData(data, 0, 0);
+  const out = document.createElement("canvas");
+  out.width = box.w;
+  out.height = box.h;
+  out.getContext("2d")?.drawImage(canvas, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+  return toBlob(out);
 }
 
 /** The table drawn the way the page draws it, at W x H (4:5). */
