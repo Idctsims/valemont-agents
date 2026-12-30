@@ -1,3 +1,4 @@
+import { HELD_FOR_MS, fresh } from "../src/lib/home/last-rule";
 import { expect, test } from "@playwright/test";
 
 import type { SlateRow } from "../src/lib/gameday/slate";
@@ -47,4 +48,10 @@ test("time until, and the wall for the hour", () => {
   expect(until(10, 12.5)).toBe("2 hr 30 min");
   expect(until(10, 11)).toBe("1 hr");
   expect([partAt(8), partAt(15), partAt(21), partAt(25)]).toEqual(["morning", "afternoon", "night", "night"]);
+});
+
+test("a card's last version shows for 18 hours, then the card waits", () => {
+  const at = Date.parse("2026-12-29T22:00:00Z");
+  expect(fresh({ v: "a", at }, at + HELD_FOR_MS, HELD_FOR_MS)).toBe("a");
+  expect(fresh({ v: "a", at }, at + HELD_FOR_MS + 1, HELD_FOR_MS)).toBeNull();
 });
