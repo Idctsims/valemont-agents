@@ -79,5 +79,5 @@ export function placedText(p: Placement): string {
   else if (p.stake !== null) parts.push(money.format(p.stake));
   else if (p.payout !== null) parts.push(`pays ${money.format(p.payout)}`);
   if (p.afterStart) parts.push("marked after start");
-  return parts.join(" · ");
+  return parts.join(", ");
 }

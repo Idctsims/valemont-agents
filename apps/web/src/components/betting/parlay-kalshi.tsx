@@ -67,17 +67,17 @@ function useKalshiLink(request: AskLink, initial: KalshiLink | null) {
 
 export function LinkButton({ request, initial }: { request: AskLink; initial: KalshiLink | null }) {
   const { link, phase, ask, checkAgain } = useKalshiLink(request, initial);
-  const primary = "tap inline-flex w-full items-center justify-center rounded-inner bg-accent px-4 font-semibold text-on-accent";
+  const primary = "bt-go mt-0 flex items-center justify-center px-4";
 
   if (link?.status === "answered" && link.url) {
     return (
       <a href={link.url} target="_blank" rel="noopener noreferrer" data-testid="kalshi-open" className={primary}>
-        Open on Kalshi ↗
+        Open on Kalshi
       </a>
     );
   }
   if (phase.kind === "asking" || phase.kind === "polling") {
-    return <p data-testid="kalshi-finding" aria-busy="true" className="py-2 text-center text-sm text-text-muted">Finding the combo on Kalshi…</p>;
+    return <p data-testid="kalshi-finding" aria-busy="true" className="grid min-h-12 place-items-center text-sm text-text-muted">Finding it on Kalshi…</p>;
   }
   if (phase.kind === "slow") {
     return (
@@ -105,29 +105,29 @@ export function LinkButton({ request, initial }: { request: AskLink; initial: Ka
 /** A leg as the checklist needs it: market, side, the words to show and its Kalshi event. */
 export type ChecklistLeg = { m: string; side: "yes" | "no"; label?: string | null; e?: string | null };
 
-export function Checklist({ legs, title = "Or build it on Kalshi leg by leg" }: { legs: ChecklistLeg[]; title?: string }) {
+export function Checklist({ legs, title = "Build it leg by leg" }: { legs: ChecklistLeg[]; title?: string }) {
   return (
-    <div className="mt-4" data-testid="kalshi-checklist">
-      <h3 className="label-mono text-text-muted">{title}</h3>
-      <ol className="mt-1">
+    <details className="bt-fold" data-testid="kalshi-checklist" open={legs.length < 2}>
+      <summary>{title}</summary>
+      <ol>
         {legs.map((l) => {
           const [label] = splitLabel(l.label ?? l.m);
           return (
-            <li key={`${l.m}-${l.side}`} data-testid="kalshi-leg" className="flex items-center gap-3 border-b border-border py-2">
-              <span className={`label-mono w-9 shrink-0 rounded-tile px-1.5 text-center ${
-                l.side === "yes" ? "bg-hit-fill text-hit" : "bg-danger-fill text-danger"}`}>{l.side.toUpperCase()}</span>
+            <li key={`${l.m}-${l.side}`} data-testid="kalshi-leg" className="flex items-center gap-3 border-b border-border py-1.5">
+              <span className={`w-10 shrink-0 rounded-tile px-1.5 text-center text-sm font-semibold ${
+                l.side === "yes" ? "bg-hit-fill text-hit" : "bg-danger-fill text-danger"}`}>{l.side === "yes" ? "Yes" : "No"}</span>
               <span className="min-w-0 flex-1 text-sm text-text">{label}</span>
               {l.e && (
                 <a href={legKalshiUrl(l.e)} target="_blank" rel="noopener noreferrer"
-                   aria-label={`${label} on Kalshi`} className="tap shrink-0 text-sm font-semibold text-accent-ink">
-                  Kalshi ↗
+                   aria-label={`${label} on Kalshi`} className="tap flex shrink-0 items-center text-sm font-semibold text-accent-ink">
+                  Open
                 </a>
               )}
             </li>
           );
         })}
       </ol>
-    </div>
+    </details>
   );
 }
 
@@ -138,7 +138,7 @@ function PlaceForm({ ticketId, onSaved, onCancel }: {
   const [payout, setPayout] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const field = "min-h-11 w-full min-w-0 rounded-inner border border-border bg-surface px-3 font-mono text-base text-text";
+  const field = "min-h-12 w-full min-w-0 rounded-inner bg-surface px-3 text-base font-semibold text-text";
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,19 +166,23 @@ function PlaceForm({ ticketId, onSaved, onCancel }: {
       {error && <p role="alert" data-testid="kalshi-place-error" className="col-span-2 text-sm text-danger">{error}</p>}
       <button type="submit" disabled={busy} data-testid="kalshi-place-save"
               className="tap rounded-inner bg-accent px-4 font-semibold text-on-accent">Save</button>
-      <button type="button" onClick={onCancel} className="tap rounded-inner border border-border px-4 font-semibold text-text">
+      <button type="button" onClick={onCancel} className="tap rounded-inner bg-surface-3 px-4 font-semibold text-text">
         Cancel
       </button>
     </form>
   );
 }
 
-export function KalshiPanel({ ticketId, legs, link, placement: initial, onPlaced }: {
+export function KalshiPanel({ ticketId, legs, link, placement: initial, onPlaced, share, over = false }: {
   ticketId: number;
   legs: ParlayDetails["legs"];
   link: KalshiLink | null;
   placement: Placement | null;
   onPlaced?: (id: number, placed: boolean) => void;
+  /** The Share button, beside Kalshi's. */
+  share?: React.ReactNode;
+  /** It's settled: there is nothing left to open on Kalshi. */
+  over?: boolean;
 }) {
   const [placement, setPlacement] = useState<Placement | null>(initial);
   const [form, setForm] = useState(false);
@@ -197,24 +201,30 @@ export function KalshiPanel({ ticketId, legs, link, placement: initial, onPlaced
 
   if (placement) {
     return (
-      <div className="mt-3 rounded-inner bg-surface-2 px-3 py-2.5" aria-busy={busy}>
-        <p data-testid="kalshi-placed" className="font-semibold text-text">{placedText(placement)}</p>
-        {error && <p role="alert" className="mt-1 text-sm text-danger">{error}</p>}
-        <button type="button" onClick={undo} disabled={busy} data-testid="kalshi-not-placed"
-                className="tap text-sm font-semibold text-accent-ink">Not placed</button>
+      <div className="bt-ways">
+        <div className="rounded-inner bg-surface px-4 py-2.5" aria-busy={busy}>
+          <p data-testid="kalshi-placed" className="font-semibold text-text">{placedText(placement)}</p>
+          {error && <p role="alert" className="mt-1 text-sm text-danger">{error}</p>}
+          <button type="button" onClick={undo} disabled={busy} data-testid="kalshi-not-placed" className="bt-link tap text-sm">Not placed</button>
+        </div>
+        {share}
       </div>
     );
   }
   return (
-    <div className="mt-3" data-testid="kalshi-panel">
-      <LinkButton request={() => requestKalshiLink(ticketId)} initial={link} />
-      <Checklist legs={legs} />
+    <div data-testid="kalshi-panel">
+      <div className="bt-ways">
+        {over ? <p className="grid min-h-12 items-center text-sm text-text-muted">This one is finished.</p>
+          : <LinkButton request={() => requestKalshiLink(ticketId)} initial={link} />}
+        {share}
+      </div>
+      {!over && <Checklist legs={legs} />}
       {form ? (
         <PlaceForm ticketId={ticketId} onCancel={() => setForm(false)}
                    onSaved={(p) => { setPlacement(p); setForm(false); onPlaced?.(ticketId, true); }} />
       ) : (
         <button type="button" onClick={() => setForm(true)} data-testid="kalshi-placed-open"
-                className="tap mt-2 text-sm font-semibold text-accent-ink">I placed this on Kalshi</button>
+                className="bt-link tap">I placed this on Kalshi</button>
       )}
     </div>
   );

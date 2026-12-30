@@ -119,7 +119,7 @@ export function ShareBar({ day, tickets, games, live, now, onDone }: {
   return (
     <>
       <div data-testid="parlays-share-bar" role="region" aria-label="Share picked tickets"
-           className="fixed inset-x-0 bottom-dock z-40 flex items-center justify-between gap-3 border-t border-border bg-surface px-4 py-3 lg:bottom-0">
+           className="fixed inset-x-3 bottom-dock z-40 flex items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 border border-border lg:bottom-4 lg:left-auto lg:w-96">
         <p role="status" aria-live="polite" className="text-sm text-text-muted">
           {phase.kind === "links" ? `Getting Kalshi links… ${phase.done} of ${phase.of}`
             : phase.kind === "picture" ? "Making the picture…"
@@ -154,7 +154,7 @@ export function ShareBar({ day, tickets, games, live, now, onDone }: {
         <div ref={stage} aria-hidden data-testid="parlays-share-stage" className="share-stage flex flex-col gap-3 bg-bg p-4">
           <p className="label-mono text-text-muted">{shareHeader(day)}</p>
           {tickets.map((t) => (
-            <TicketCard key={t.id} t={t} games={games} live={live} now={now} onDetails={() => undefined} share />
+            <TicketCard key={t.id} t={t} games={games} live={live} now={now} />
           ))}
         </div>
       )}

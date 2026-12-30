@@ -33,18 +33,14 @@ export default async function ParlaysPage({ searchParams }: { searchParams: Prom
   } catch (e) {
     console.error(`parlays: ${(e as Error).message}`);
     return (
-      <p role="alert" data-testid="parlays-error" className="max-w-measure border-t border-border pt-4 text-lg text-text">
+      <p role="alert" data-testid="parlays-error" className="bt-empty">
         The parlays didn&apos;t load. Try again in a moment.
       </p>
     );
   }
   const placed = await loadPlacedIds(supabase, data.tickets.map((t) => t.id));
-  // Keyed by day: a new day starts with its own first ticket selected (the desktop panel).
   return (
-    <>
-      <div className="bt-page mb-6"><PayoutBuilder /></div>
-      <ParlaysView key={data.day} day={data} today={today} days={await daysP} placed={placed}
-                   tier={asTier(params.tier)} status={asStatus(params.status)} />
-    </>
+    <ParlaysView key={data.day} day={data} today={today} days={await daysP} placed={placed}
+                 tier={asTier(params.tier)} status={asStatus(params.status)} builder={<PayoutBuilder />} />
   );
 }

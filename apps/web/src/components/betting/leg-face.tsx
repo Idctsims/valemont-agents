@@ -47,7 +47,7 @@ function Picture({ leg, game, img }: { leg?: BetLeg; game?: ParlayGame; img?: st
   return leg.who ? words : <Trophy weight="duotone" className="absolute inset-1/4 size-1/2 text-text-muted" />;
 }
 
-export function LegFace({ leg, game, img, tone, p = 0, badge = true, fresh = false, colour = false, title }: {
+export function LegFace({ leg, game, img, tone, p = 0, badge = true, fresh = false, colour = false, bright = false, title }: {
   leg?: BetLeg; game?: ParlayGame; img?: string; tone: Tone;
   /** How far along it is, 0 to 1, while it plays. */
   p?: number;
@@ -56,13 +56,15 @@ export function LegFace({ leg, game, img, tone, p = 0, badge = true, fresh = fal
   fresh?: boolean;
   /** Keep a missed leg in colour: on the graph the ring alone says which way it went. */
   colour?: boolean;
+  /** Keep a leg still to come in colour: its ticket is a plan, not a race. */
+  bright?: boolean;
   title?: string;
 }) {
   const full = tone === "play" ? Math.min(1, Math.max(0, p)) : tone === "later" ? 0 : 1;
   const mark = badge ? BADGE[tone] : undefined;
   return (
     <span aria-hidden data-testid="leg-face" data-tone={tone} title={title} className="relative block aspect-square w-full">
-      <span className={`absolute inset-face overflow-hidden rounded-pill bg-surface-2 ${tone === "later" ? "opacity-45 grayscale" : (tone === "miss" || tone === "gone") && !colour ? "opacity-60 grayscale" : ""}`}>
+      <span className={`absolute inset-face overflow-hidden rounded-pill bg-surface-2 ${tone === "later" ? (bright ? "" : "opacity-45 grayscale") : (tone === "miss" || tone === "gone") && !colour ? "opacity-60 grayscale" : ""}`}>
         <Picture leg={leg} game={game} img={img} />
       </span>
       <svg viewBox="0 0 40 40" className="absolute inset-0 size-full overflow-visible">

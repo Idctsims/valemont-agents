@@ -5,22 +5,18 @@ import {
   TennisBall, Trophy, Volleyball, type Icon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useState } from "react";
 
 import { TeamLogo } from "@/components/betting/matchup";
 import {
-  TIER_NAME, firstStart, inferLeg, legGame, legKey, legLive, legWords, multText, normName, signedUsd, stage, tally, usd,
+  TIER_NAME, inferLeg, legGame, legKey, legLive, legWords, multText, normName, stage, tally,
   type GameLive, type GameTeam, type LegLive, type ParlayGame, type ParlayLeg, type ParlayTicket,
 } from "@/lib/betting/parlays";
 import { logoKey, logoUrls, type Team } from "@/lib/betting/teams";
 
-// A Parlays ticket (Phase 4.5; docs/parlays_page.md §3): the tier, the
-// multiplier and the paper stake up top, then each leg with its player's
-// photo (or the teams' logos), in plain words, counting live like a
-// PrizePicks lineup. No cents (owner, Nov 24). Paper: nothing here bets.
+// A leg as a row (its face, plain words, counting live), used by an open ticket,
+// and a ticket as the shared picture draws it. Paper: nothing here bets.
 
 const CT = "America/Chicago";
-const SHOW = 5;
 
 /** Whole class names (Tailwind only generates what it can read). */
 const TONE_TEXT = { hit: "text-hit", danger: "text-danger", "on-pace": "text-on-pace", "accent-ink": "text-text" } as const;
@@ -94,7 +90,7 @@ const MARK: Record<string, { face: string; cls: string; label: string }> = {
   busted: { face: "✕", cls: "bg-danger-fill text-danger", label: "busted" },
 };
 
-function LegRow({ leg: raw, game, live, now, sport }: { leg: ParlayLeg; game?: ParlayGame; live?: GameLive; now: number; sport?: string }) {
+export function LegRow({ leg: raw, game, live, now, sport }: { leg: ParlayLeg; game?: ParlayGame; live?: GameLive; now: number; sport?: string }) {
   const leg = inferLeg(raw, game);
   const words = legWords(leg, game);
   const st: LegLive = legLive(leg, game, live, now);
@@ -108,9 +104,9 @@ function LegRow({ leg: raw, game, live, now, sport }: { leg: ParlayLeg; game?: P
     ? <span role="img" aria-label={MARK[st.state].label}
             className={`inline-flex size-8 items-center justify-center rounded-pill font-semibold ${MARK[st.state].cls}`}>{MARK[st.state].face}</span>
     : counting
-      ? <span className="text-right font-mono tabular-nums"><b className={`text-xl font-semibold ${TONE_TEXT[tone]}`}>{st.now}</b>
+      ? <span className="text-right tabular-nums"><b className={`text-xl font-semibold ${TONE_TEXT[tone]}`}>{st.now}</b>
           <span className="text-sm text-text-muted">/{st.target}</span></span>
-      : st.state === "pre" && leg.start ? <span className="font-mono text-sm text-text-muted">{startText(leg.start, now)}</span> : null;
+      : st.state === "pre" && leg.start ? <span className="text-sm text-text-muted">{startText(leg.start, now)}</span> : null;
   const body = (
     <>
       <Face leg={leg} game={game} img={img} sport={sport} />
@@ -126,7 +122,7 @@ function LegRow({ leg: raw, game, live, now, sport }: { leg: ParlayLeg; game?: P
         {(st.note || (words.game && leg.kind === "prop")) && (
           <span className={`mt-1 text-xs ${st.state === "danger" ? "text-on-pace" : st.state === "cleared" ? "text-hit"
             : st.state === "busted" ? "text-danger" : "text-text-muted"}`}>
-            {[leg.kind === "prop" ? words.game : undefined, st.note].filter(Boolean).join(" · ")}
+            {[leg.kind === "prop" ? words.game : undefined, st.note].filter(Boolean).join(", ").replaceAll(" · ", ", ")}
           </span>
         )}
       </span>
@@ -159,96 +155,40 @@ function Ring({ cleared, total, out, pre }: { cleared: number; total: number; ou
   );
 }
 
-export function TicketCard({ t, games, live, now, onDetails, selected, placed = false, share = false, pick }: {
+/** A ticket as the shared picture draws it (Dec 7): every leg, no money, no buttons. */
+export function TicketCard({ t, games, live, now }: {
   t: ParlayTicket;
   games: Record<string, ParlayGame>;
   live: Record<string, GameLive>;
   now: number;
-  onDetails: (id: number) => void;
-  selected?: boolean;
-  /** The owner marked it placed on Kalshi (db/104). */
-  placed?: boolean;
-  /** The card as a shared picture (Dec 7): every leg, no money, no PAPER or Placed, no buttons. */
-  share?: boolean;
-  /** Picking tickets to share: a checkbox on the card. */
-  pick?: { checked: boolean; onToggle: () => void };
 }) {
-  const [all, setAll] = useState(false);
-  const st = stage(t, now);
   const at = (l: ParlayTicket["legs"][number]) => { const k = legKey(l); return k ? live[k] : undefined; };
-  const states = t.legs.map((l) => legLive(l, legGame(l, games, live), at(l), now));
-  const { cleared, out } = tally(states);
-  const liveGames = new Set(t.legs.filter((l, i) => legKey(l) && states[i].state !== "pre" && !l.res && at(l)?.state === "in")
-    .map((l) => legKey(l))).size;
-  const next = firstStart(t, now);
-  const status = t.outcome === "hit" ? `paid ${usd(t.paid ?? t.pays)} · ${signedUsd((t.paid ?? t.pays) - t.stake)}`
-    : t.outcome === "partial" ? `paid ${usd(t.paid ?? 0)} · ${signedUsd((t.paid ?? 0) - t.stake)}`
-    : t.outcome === "miss" ? signedUsd(-t.stake)
-    // Display only (withSettled): Kalshi settled a leg as lost; the record settles after the last game.
-    : t.lost ? `${signedUsd(-t.stake)} · a leg lost on Kalshi · settles after the last game`
-    : st === "live" ? (out ? "a leg is out" : liveGames ? `${liveGames} game${liveGames === 1 ? "" : "s"} live` : "under way")
-    : next ? `first game ${startText(next, now)}` : "";
-  const legs = t.legs.length > SHOW + 1 && !all && !share ? t.legs.slice(0, SHOW) : t.legs;
-  const where = t.scope === "cross_sport" ? "Cross-sport" : t.sport ?? "";
+  const { cleared, out } = tally(t.legs.map((l) => legLive(l, legGame(l, games, live), at(l), now)));
+  const where = t.scope === "cross_sport" ? "Mixed sports" : t.sport ?? "";
   return (
-    <article data-testid="parlay-ticket" data-id={t.id} data-tier={t.tier} data-stage={st} data-outcome={t.outcome ?? ""}
-             aria-label={`${TIER_NAME[t.tier]} ${where} ticket, ${multText(t)}`}
-             className={`rounded-card border bg-surface p-4 ${selected && !share ? "border-accent-ink" : "border-border"} ${
-               st === "live" && !out && !share ? "border-live" : ""} ${t.outcome === "miss" || t.lost ? "opacity-80" : ""}`}>
+    <article className="rounded-card bg-surface p-4">
       <header className="flex items-center justify-between gap-3">
         <p className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-text">{TIER_NAME[t.tier]}</span>
           <span className="text-sm text-text-muted">{where}</span>
-          {!share && <span className="label-mono rounded-tile bg-paper-bg px-1.5 text-paper-fg">PAPER</span>}
-          {t.fill && !share && <span className="label-mono rounded-tile border border-on-pace px-1.5 text-on-pace">{t.fill}</span>}
-          {placed && !share && <span data-testid="parlay-placed" className="label-mono rounded-tile border border-accent-ink px-1.5 text-accent-ink">Placed</span>}
         </p>
-        {pick && (
-          <label className="tap -m-2 inline-flex size-11 shrink-0 items-center justify-center">
-            <input type="checkbox" data-testid="parlay-pick" className="size-5 accent-accent" checked={pick.checked}
-                   onChange={pick.onToggle} aria-label={`Pick ${TIER_NAME[t.tier]} ${where} ticket, ${multText(t)}`} />
-          </label>
-        )}
-        {pick ? null : t.outcome
-          ? <span data-testid="parlay-result" className={`label-mono rounded-pill px-2.5 py-1 ${
-              t.outcome === "miss" ? "bg-danger-fill text-danger" : "bg-hit-fill text-hit"}`}>
-              {t.outcome === "hit" ? "Hit" : t.outcome === "partial" ? "Partial" : "Missed"}
-            </span>
-          : t.lost
-          ? <span data-testid="parlay-result" data-early="true" className="label-mono rounded-pill bg-danger-fill px-2.5 py-1 text-danger">
-              Lost
-            </span>
-          : <Ring cleared={cleared} total={t.legs.length} out={out > 0} pre={st === "pre"} />}
+        {t.outcome || t.lost ? (
+          <span className={`rounded-pill px-2.5 py-1 text-sm font-semibold ${
+            t.outcome === "miss" || t.lost ? "bg-danger-fill text-danger" : "bg-hit-fill text-hit"}`}>
+            {t.outcome === "hit" ? "Hit" : t.outcome === "partial" ? "Partly hit" : "Missed"}
+          </span>
+        ) : <Ring cleared={cleared} total={t.legs.length} out={out > 0} pre={stage(t, now) === "pre"} />}
       </header>
       <div className="mt-2 flex items-baseline gap-4">
-        <span data-testid="parlay-mult" className="font-display text-4xl leading-none text-text">{multText(t)}</span>
-        {share
-          ? <span className="text-sm text-text-muted">{t.legs.length} legs</span>
-          : <span className="flex flex-col text-sm text-text-muted">
-              <span><b data-testid="parlay-stake" className="font-semibold text-text">{usd(t.stake)}</b> to win{" "}
-                <b className="font-semibold text-text">{usd(t.pays)}</b></span>
-              <span>{t.legs.length} legs{status ? ` · ${status}` : ""}</span>
-            </span>}
+        <span className="font-display text-4xl leading-none text-text">{multText(t)}</span>
+        <span className="text-sm text-text-muted">{t.legs.length} legs</span>
       </div>
       <ul className="mt-3 border-t border-border">
-        {legs.map((l, i) => (
+        {t.legs.map((l, i) => (
           <LegRow key={i} leg={l} game={legGame(l, games, live)} live={at(l)} now={now}
                   sport={t.scope === "cross_sport" ? undefined : t.sport} />
         ))}
       </ul>
-      {t.legs.length > SHOW + 1 && !share && (
-        <button type="button" onClick={() => setAll(!all)} data-testid="parlay-more"
-                className="tap mt-1 text-sm font-semibold text-accent-ink">
-          {all ? "Show fewer" : `+ ${t.legs.length - SHOW} more legs`}
-        </button>
-      )}
-      <footer className="mt-1 flex items-center justify-between gap-3 text-sm text-text-muted">
-        <span>{t.combo === "fits" ? "Fits as one Kalshi combo" : t.combo ? "Build it by hand on Kalshi" : ""}</span>
-        {!share && !pick && (
-          <button type="button" onClick={() => onDetails(t.id)} data-testid="parlay-details-open"
-                  className="tap px-1 font-semibold text-accent-ink">Details</button>
-        )}
-      </footer>
     </article>
   );
 }

@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  asStatus, asTier, dayOption, filterCounts, matchesStatus, menuDays,
-  emptySlots, legLive, legWords, multText, multiplier, normName, perDollar, signedUsd, sortTickets, stage, statNow,
+  asStatus, asTier, back, dayOption, filterCounts, graphPaths, matchesStatus, menuDays,
+  emptySlots, legLive, legWords, multText, multiplier, normName, signedUsd, sortTickets, stage, statNow,
   tally, usd, type GameLive, type ParlayGame, type ParlayLeg, type ParlayTicket,
 } from "../src/lib/betting/parlays";
 
@@ -139,8 +139,15 @@ test.describe("money and the day", () => {
     expect(usd(100)).toBe("$100");
     expect(signedUsd(-41.34)).toBe("−$41.34");
     expect(signedUsd(58.66)).toBe("+$58.66");
-    expect(perDollar(-0.2615)).toBe("−$0.26 per $1 staked");
     for (const s of [usd(3.18), signedUsd(-3.18), multText(t({ stake: 3.18 }))]) expect(s).not.toMatch(/¢/);
+  });
+
+  test("the Record: what $1 gave back, and its line against even", () => {
+    expect(back(-0.158)).toBe("84¢");
+    expect(back(0.1642)).toBe("$1.16");
+    expect(back(-1)).toBe("0¢");
+    // Up $1.50, then down $1: the peak is the top, even is the bottom.
+    expect(graphPaths([1.5, -1])).toEqual({ even: "M0 94.0H300", line: "M0 94.0H150.0V6.0H300.0V64.7" });
   });
 
   test("stage, tally and the order: tiers, per-sport before cross-sport", () => {
