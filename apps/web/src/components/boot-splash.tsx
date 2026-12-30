@@ -1,25 +1,21 @@
-import { signature } from "@/app/fonts";
+import { CityLine, Mark } from "@/components/brand/mark";
 
 /**
- * Splash for a cold start of the installed PWA: one of two places the pixel
- * signature face appears (the other is the 404).
+ * The opening of the installed app: the sun comes up between the two towers
+ * of the V and the city's windows come on. iOS shows a still of its first
+ * frame while the app starts (public/icons/splash), so nothing jumps.
  *
- * Pure CSS (tokens.css, .boot-splash): hidden unless display-mode is
- * standalone, fades itself out by 600ms, and pointer-events: none, so it
- * never blocks a tap or a navigation. Client-side navigations never re-render
- * the root layout, so it cannot reappear mid-session.
+ * Pure CSS (styles/pages/brand.css, .boot-splash): hidden unless display-mode
+ * is standalone, fades itself out, and pointer-events: none, so it never
+ * blocks a tap or a navigation. Client-side navigations never re-render the
+ * root layout, so it cannot reappear mid-session.
  */
 export function BootSplash() {
   return (
-    <div
-      aria-hidden
-      className={`boot-splash ${signature.variable} flex-col items-center justify-center gap-4 bg-bg`}
-    >
-      <p className="font-signature text-2xl text-accent">VALEMONT</p>
-      <p className="label-mono flex items-center gap-2 text-text-muted">
-        Opening command
-        <span className="inline-block h-3 w-2 animate-pulse bg-accent-strong" />
-      </p>
+    <div aria-hidden className="boot-splash">
+      <Mark />
+      <p className="font-display">Valemont</p>
+      <CityLine />
     </div>
   );
 }

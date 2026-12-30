@@ -74,9 +74,9 @@ export function isKind(v: string): v is "movie" | "tv" {
   return v === "movie" || v === "tv";
 }
 
-/** `?view=` on the Trailers tab (Phase 4): For you (default, ranked by the
- * screening profile) or Latest (newest first). */
+/** `?view=` on the Trailers tab: Latest (default, newest first; owner, Dec 29)
+ * or For you (ranked by the screening profile). */
 export type TrailerView = "for_you" | "latest";
 export function trailerViewFromParam(raw: string | string[] | undefined): TrailerView {
-  return (Array.isArray(raw) ? raw[0] : raw) === "latest" ? "latest" : "for_you";
+  return (Array.isArray(raw) ? raw[0] : raw) === "for_you" ? "for_you" : "latest";
 }

@@ -1,0 +1,39 @@
+/* The mark in motion: the opening screen and the loader. Its still twin is
+   scripts/gen-icons.mjs. */
+.mark { display: block; }
+.mark-sun { fill: var(--sky-sun); filter: drop-shadow(0 0 60px var(--sky-lit)); }
+.mark-tower { fill: var(--city-ground); }
+.mark-window { fill: var(--sky-lit); }
+.brand-sky { background: linear-gradient(var(--sky-dusk-1), var(--city-rose) 60%, var(--sky-sunset-2)); }
+
+/* Installed app, cold start only (data-booted: an inline script in the root
+   layout, once a session). It covers the first paint, plays once and leaves
+   on its own, with no JS and no pointer events, so it can never block a tap. */
+.boot-splash { display: none; }
+@media (display-mode: standalone) {
+  :root:not([data-booted]) .boot-splash {
+    position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; color: var(--vm-on-sky);
+    background: linear-gradient(var(--sky-dusk-1), var(--city-rose) 60%, var(--sky-sunset-2)); animation: vm-boot-out 1500ms var(--ease-standard) forwards;
+  }
+}
+.boot-splash .mark { width: 11rem; height: 11rem; margin-top: -9rem; overflow: visible; }
+.boot-splash p { margin-top: 1.25rem; font-size: 2.75rem; line-height: 1; animation: vm-boot-name 600ms 500ms both; }
+.boot-splash .mark-city { position: absolute; inset: auto 0 0; width: 100%; height: 12.5rem; }
+.boot-splash .mark-sun { animation: vm-sunrise 950ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.boot-splash .mark-window { animation: vm-light 250ms both; animation-delay: calc(250ms + var(--w, 0) * 130ms); }
+.mark-w1 { --w: 1; } .mark-w2 { --w: 2; } .mark-w3 { --w: 3; } .mark-w4 { --w: 4; }
+@keyframes vm-sunrise { from { transform: translateY(620px); opacity: 0; } }
+@keyframes vm-light { from { opacity: 0; } }
+@keyframes vm-boot-name { from { opacity: 0; transform: translateY(0.5rem); } }
+@keyframes vm-boot-out { 0%, 82% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* A page on its way: the icon, its sun coming up and its lights coming on. */
+.loader { display: grid; place-items: center; min-height: 65dvh; animation: vm-light 200ms 180ms both; }
+.loader > span { width: 5.5rem; height: 5.5rem; overflow: hidden; border-radius: 1.375rem; box-shadow: 0 10px 30px color-mix(in srgb, black 18%, transparent); }
+.loader .mark-sun { animation: vm-loader-sun 1400ms ease-in-out infinite alternate; }
+.loader .mark-window { animation: vm-light 500ms infinite alternate; animation-delay: calc(var(--w, 0) * 210ms); }
+@keyframes vm-loader-sun { from { transform: translateY(420px); } }
+@media (prefers-reduced-motion: reduce) {
+  :root .boot-splash { display: none !important; }
+  .loader :is(.mark-sun, .mark-window) { animation: none; }
+}

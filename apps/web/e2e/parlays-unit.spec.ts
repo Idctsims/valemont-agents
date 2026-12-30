@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   asStatus, asTier, back, dayOption, filterCounts, graphPaths, matchesStatus, menuDays,
-  emptySlots, legLive, legWords, multText, multiplier, normName, signedUsd, sortTickets, stage, statNow,
+  emptySlots, legLive, legWords, multText, multiplier, normName, pickTicket, signedUsd, sortTickets, stage, statNow,
   tally, usd, type GameLive, type ParlayGame, type ParlayLeg, type ParlayTicket,
 } from "../src/lib/betting/parlays";
 
@@ -204,4 +204,14 @@ test.describe("filters and the day menu (owner, Nov 25)", () => {
     expect(menuDays(days, "2026-11-24")).toBe(days);
     expect(menuDays(days, "2026-11-25").map((e) => e.d)).toEqual(["2026-11-25", "2026-11-24", "2026-11-21"]);
   });
+});
+
+test("Home's one ticket: playing, then to come, then one that hit, never one that lost", () => {
+  const leg = (start: number) => [{ side: "yes", label: "x", start }];
+  const t = (id: number, start: number, over = {}) => ({ id, legs: leg(start), ...over }) as unknown as Parameters<typeof pickTicket>[0][number];
+  const hit = t(1, 5, { outcome: "hit" }), lost = t(2, 5, { lost: true }), later = t(3, 20), on = t(4, 5);
+  expect(pickTicket([hit, lost, later, on], 10)?.id).toBe(4);
+  expect(pickTicket([hit, lost, later], 10)?.id).toBe(3);
+  expect(pickTicket([hit, lost], 10)?.id).toBe(1);
+  expect(pickTicket([lost], 10)).toBeUndefined();
 });

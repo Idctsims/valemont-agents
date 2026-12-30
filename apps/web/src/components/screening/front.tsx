@@ -4,6 +4,7 @@ import Link from "next/link";
 import { TmdbAttribution } from "@/components/screening/attribution";
 import type { UpcomingRow } from "@/lib/screening/data";
 import type { ShelfTitle } from "@/lib/screening/types";
+import type { TrailerCard } from "@/lib/screening/trailers";
 import { shortDate } from "@/lib/screening/types";
 import { splitProviders, tmdbImage } from "@/lib/tmdb/services";
 
@@ -12,7 +13,7 @@ import { Moods } from "./moods";
 import { PosterLink, ServiceLogo } from "./poster";
 import { SeenBanner } from "./seen-banner";
 import { Shelves, type Wall } from "./shelves";
-import { TrailerReel, type TrailerCard } from "./trailer-reel";
+import { TrailerReel } from "./trailer-reel";
 
 export type Keeping = ShelfTitle & { backdropPath: string | null; seasons: number | null };
 export type PosterRow = { titleId: number; tmdbId: number; kind: "movie" | "tv"; name: string; posterPath: string | null; service: string | null; isTest: boolean };

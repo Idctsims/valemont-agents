@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { LiveSlate } from "@/components/home/live-slate";
 import { Sky, type Tonight } from "@/components/home/sky";
@@ -15,6 +16,7 @@ import { gameDay } from "@/lib/gameday/slate";
 import { ensureRollover, weekGoals } from "@/lib/goals/data";
 import { localToday } from "@/lib/goals/period";
 import { hourAt, partAt } from "@/lib/home/day";
+import { held } from "@/lib/home/held";
 import { forYou } from "@/lib/screening/recs";
 import { createClient } from "@/lib/supabase/server";
 import { tmdbImage } from "@/lib/tmdb/services";
@@ -25,7 +27,8 @@ export const metadata: Metadata = { title: "Home" };
 type HomeParams = { feed?: string | string[]; latest?: string | string[]; foryou?: string | string[] };
 
 // Home (the approved mock, owner, Dec 29): the sky, what is next, and a wall
-// that rearranges for the hour. The feed and the bets stream in after.
+// that rearranges for the hour. Only the games hold the page; every card
+// arrives on its own.
 export default async function Home({ searchParams }: { searchParams: Promise<HomeParams> }) {
   await requireOwner();
   const params = await searchParams;
@@ -41,33 +44,38 @@ export default async function Home({ searchParams }: { searchParams: Promise<Hom
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
   const day = gameDay(new Date(now));
-  await ensureRollover(supabase);
   const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
-  // The sky's games and tonight's title are extras: Home stands without them.
-  const extra = <T,>(what: string, read: Promise<T>, none: T) =>
-    read.catch((e: Error) => {
-      console.error(`home ${what}: ${e.message}`);
-      return none;
-    });
-  const [goals, due, brief, slate, recs] = await Promise.all([
-    weekGoals(supabase, today),
-    ventureToday(supabase),
-    briefFor(supabase, today, { withTests }),
-    extra("slate", loadSlate(supabase, { day, all: false, withTests }), []),
-    extra("tonight", forYou(supabase, { withTests, limit: 6 }), []),
-  ]);
-  const pick = recs.find((r) => r.tonight.length && r.posterPath) ?? recs.find((r) => r.posterPath);
-  const poster = tmdbImage(pick?.posterPath, "w780");
-  const tonight: Tonight | null = pick && poster
-    ? { name: pick.name, href: `/screening/title/${pick.kind}/${pick.tmdbId}`, poster, line: pick.tonight.length ? `Tonight on ${pick.tonight[0]}` : "For you tonight" }
-    : null;
+  // Everything starts reading now and lands when it is ready: only the games
+  // hold the page, and Home stands without any one of them.
+  const reads = {
+    goals: held("goals", ensureRollover(supabase).then(() => weekGoals(supabase, today))),
+    due: held("due", ventureToday(supabase)),
+    brief: held("brief", briefFor(supabase, today, { withTests })),
+    tonight: held("tonight", forYou(supabase, { withTests, limit: 6 }).then(tonightOf)),
+  };
+  const slate = (await held("slate", loadSlate(supabase, { day, all: false, withTests }))) ?? [];
   const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
   const games = slate.filter((r) => r.day === day || r.status === "live" || r.status === "delayed");
 
   return (
     <LiveSlate rows={games} now={now}>
-      <Sky day={day} weekday={weekday} tonight={tonight} />
-      <Wall supabase={supabase} part={partAt(hourAt(now))} day={day} today={today} brief={brief} goals={goals} due={due} tonight={tonight} withTests={withTests} />
+      <Suspense fallback={<Sky day={day} weekday={weekday} tonight={null} />}>
+        <SkyTonight day={day} weekday={weekday} tonight={reads.tonight} />
+      </Suspense>
+      <Wall supabase={supabase} part={partAt(hourAt(now))} day={day} today={today} reads={reads} withTests={withTests} />
     </LiveSlate>
   );
+}
+
+async function SkyTonight({ tonight, ...sky }: { day: string; weekday: string; tonight: Promise<Tonight | null> }) {
+  return <Sky {...sky} tonight={await tonight} />;
+}
+
+/** The best thing to watch tonight, with its poster. */
+function tonightOf(recs: Awaited<ReturnType<typeof forYou>>): Tonight | null {
+  const pick = recs.find((r) => r.tonight.length && r.posterPath) ?? recs.find((r) => r.posterPath);
+  const poster = tmdbImage(pick?.posterPath, "w780");
+  return pick && poster
+    ? { name: pick.name, href: `/screening/title/${pick.kind}/${pick.tmdbId}`, poster, line: pick.tonight.length ? `Tonight on ${pick.tonight[0]}` : "For you tonight" }
+    : null;
 }

@@ -2,26 +2,15 @@
 
 import { Play } from "@phosphor-icons/react";
 import Image from "next/image";
-import { useRef, useState } from "react";
 
-import { sendOpen } from "@/components/feed/use-reactions";
 import { storyPic } from "@/lib/pictures/find";
+import type { TrailerCard } from "@/lib/screening/trailers";
 
-export type TrailerCard = { id: number; name: string; line: string; url: string; videoKey: string | null };
-
-/** YouTube's privacy-enhanced player, already asked to play. */
-export const playerUrl = (key: string) => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?autoplay=1&playsinline=1&rel=0`;
+import { useTrailerPlayer } from "./trailer-player";
 
 /** New trailers: tap one and it plays over the page. */
 export function TrailerReel({ trailers }: { trailers: TrailerCard[] }) {
-  const [on, setOn] = useState<TrailerCard | null>(null);
-  const box = useRef<HTMLDialogElement>(null);
-  const play = (t: TrailerCard) => {
-    sendOpen(t.id, "screening");
-    if (!t.videoKey) return void window.open(t.url, "_blank", "noopener");
-    setOn(t);
-    box.current?.showModal();
-  };
+  const { play, player } = useTrailerPlayer();
   return (
     <>
       <ul data-testid="trailer-reel" className="scr-reel">
@@ -35,14 +24,7 @@ export function TrailerReel({ trailers }: { trailers: TrailerCard[] }) {
           </li>
         ))}
       </ul>
-      <dialog ref={box} className="scr-player" aria-label={on ? `${on.name} trailer` : "Trailer"} onClose={() => setOn(null)}
-              onClick={(e) => { if (e.target === e.currentTarget) box.current?.close(); }}>
-        {on?.videoKey && (
-          <iframe src={playerUrl(on.videoKey)} title={`${on.name} trailer`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                  allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-        )}
-        <p><b>{on?.name}</b><button type="button" onClick={() => box.current?.close()}>Close</button></p>
-      </dialog>
+      {player}
     </>
   );
 }

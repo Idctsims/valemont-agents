@@ -41,10 +41,10 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
   const faces = await sportsFaces(supabase, now);
   const who = whoFromParam(params.who, faces);
   const feed = who
-    ? await latestStories(supabase, { pillar: "sports", page, withTests, words: who.words })
+    ? latestStories(supabase, { pillar: "sports", page, withTests, words: who.words })
     : tab === "latest"
-      ? await latestStories(supabase, { pillar: "sports", page, withTests, sport })
-      : await forYouStories(supabase, { pillar: "sports", page, sport });
+      ? latestStories(supabase, { pillar: "sports", page, withTests, sport })
+      : forYouStories(supabase, { pillar: "sports", page, sport });
 
   return (
     <WallSection
@@ -58,10 +58,9 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
       }))}
       chipTestId="sport-chip"
       chipsLabel="Sport"
-      stories={feed.stories}
+      feed={feed}
       page={page}
       pageHref={(p) => feedHref("/sports", { tab, sport: who ? null : sport, who: who?.id, page: p, anchor: false })}
-      hasMore={feed.hasMore}
       now={now}
       empty={who ? `Nothing on ${who.short} yet.` : sport ? "Nothing here yet. Everything has the rest." : "No stories yet. They come in every half hour."}
     >

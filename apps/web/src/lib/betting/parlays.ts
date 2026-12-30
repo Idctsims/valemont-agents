@@ -543,6 +543,13 @@ export function sortTickets(ts: ParlayTicket[]): ParlayTicket[] {
     || b.at - a.at || a.id - b.id);
 }
 
+/** One ticket to show on its own: playing now, then still to come, then one that hit; the most players first. */
+export function pickTicket(ts: ParlayTicket[], now: number): ParlayTicket | undefined {
+  const rank = (t: ParlayTicket) => (t.outcome === "hit" ? 2 : { live: 0, pre: 1, done: 9 }[stage(t, now)]);
+  const faces = (t: ParlayTicket) => t.legs.filter((l) => l.kind === "prop" && l.g).length;
+  return ts.filter((t) => rank(t) < 9).sort((a, b) => rank(a) - rank(b) || faces(b) - faces(a) || a.id - b.id)[0];
+}
+
 /** The empty slots worth a line: every result but "no eligible market" sports, which fold into one. */
 export function emptySlots(results: SlotResult[]): { rows: SlotResult[]; noMarket: Map<string, string[]> } {
   const rows: SlotResult[] = [];

@@ -338,6 +338,10 @@
   --office-mint: #cfe3d5;
   --office-rose: #d8737a;
   --office-lilac: #a99bd0;
+  /* A practice ticket on Home, by tier (betting's own strip colours). */
+  --ticket-safer: #17462f;
+  --ticket-mid: #7d5119;
+  --ticket-lotto: #6d2748;
   /* A story with no picture. */
   --hue-0: #17462f;
   --hue-1: #1f4e79;
@@ -1220,39 +1224,6 @@
   }
 }
 
-/* ----------------------------------------------------------- boot splash */
-
-/* Installed-PWA cold start only. Hidden everywhere else; in standalone mode
-   it covers the first paint and fades out by 600ms on its own, with no JS
-   and pointer-events: none, so it can never block a tap or a navigation.
-   An inline script in the root layout sets data-booted once per app
-   session, so a reload inside the running app skips it. Reduced motion
-   removes it immediately. */
-.boot-splash {
-  display: none;
-}
-
-@media (display-mode: standalone) {
-  :root:not([data-booted]) .boot-splash {
-    display: flex;
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    pointer-events: none;
-    animation: vm-boot-out 600ms var(--ease-standard) forwards;
-  }
-}
-
-@keyframes vm-boot-out {
-  0%,
-  65% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
 /* Game Day (owner, Nov 20): the section bar sticks under the phone's notch and at the top on desktop; a jump lands below both. */
 @utility top-below-header {
   top: env(safe-area-inset-top, 0px);

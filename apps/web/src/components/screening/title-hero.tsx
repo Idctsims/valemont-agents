@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { tmdbImage } from "@/lib/tmdb/services";
 
-import { playerUrl } from "./trailer-reel";
+import { playerUrl } from "./trailer-player";
 
 /** The wide picture across the top; Trailer plays right there. */
 export function TitleHero({ name, backdropPath, posterPath, trailerKey, menu }: {

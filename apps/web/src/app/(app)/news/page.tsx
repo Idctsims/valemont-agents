@@ -35,9 +35,9 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   const withTests = decideMarker((await headers()).get(MARKER_HEADER), process.env).kind === "test";
   const feed =
     tab === "latest"
-      ? await latestStories(supabase, { pillar: "home", page, withTests, category })
+      ? latestStories(supabase, { pillar: "home", page, withTests, category })
       : // Home's pillar only: no tier-1 sports cross-ins on /news (owner, 2026-10-13).
-        await forYouStories(supabase, { pillar: "home", page, category, crossCap: 0 });
+        forYouStories(supabase, { pillar: "home", page, category, crossCap: 0 });
   // Display only ("3h"): rendered per request.
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
@@ -54,10 +54,9 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       }))}
       chipTestId="category-chip"
       chipsLabel="Category"
-      stories={feed.stories}
+      feed={feed}
       page={page}
       pageHref={(p) => feedHref("/news", { tab, category, page: p, anchor: false })}
-      hasMore={feed.hasMore}
       now={now}
       empty={category ? "Nothing here yet. Everything has the rest." : "No stories yet. They come in every half hour."}
     />
