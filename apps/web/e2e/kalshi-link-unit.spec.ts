@@ -44,12 +44,12 @@ test("the placed amounts: both optional, stake $0.01 to $10,000, payout more tha
 });
 
 test("the placed line", () => {
-  expect(placedText({ stake: 5, payout: 40, afterStart: false })).toBe("Placed on Kalshi · $5.00 to pay $40.00");
+  expect(placedText({ stake: 5, payout: 40, afterStart: false })).toBe("Placed on Kalshi, $5.00 to pay $40.00");
   expect(placedText({ stake: null, payout: null, afterStart: false })).toBe("Placed on Kalshi");
-  expect(placedText({ stake: 5, payout: null, afterStart: true })).toBe("Placed on Kalshi · $5.00 · marked after start");
-  expect(placedText({ stake: null, payout: 40, afterStart: false })).toBe("Placed on Kalshi · pays $40.00");
+  expect(placedText({ stake: 5, payout: null, afterStart: true })).toBe("Placed on Kalshi, $5.00, marked after start");
+  expect(placedText({ stake: null, payout: 40, afterStart: false })).toBe("Placed on Kalshi, pays $40.00");
   expect(placedText({ stake: 1250, payout: 9000.5, afterStart: false })).toBe(
-    "Placed on Kalshi · $1,250.00 to pay $9,000.50",
+    "Placed on Kalshi, $1,250.00 to pay $9,000.50",
   );
 });
 

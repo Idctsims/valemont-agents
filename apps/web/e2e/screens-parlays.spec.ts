@@ -33,8 +33,9 @@ test("parlays screens", async ({ page }, testInfo) => {
     await snap(page, "today", phone, theme);
     // The last day with settled tickets: back one day at a time (at most 3).
     for (let i = 0; i < 3 && !(await page.getByTestId("parlays-done").count()); i++) {
-      if (!(await page.getByTestId("parlays-prev").count())) break;
-      await page.getByTestId("parlays-prev").click();
+      const chip = page.getByTestId("parlays-day").nth(i + 1);
+      if (!(await chip.count())) break;
+      await chip.click();
       await page.waitForLoadState("networkidle");
     }
     await snap(page, "settled", phone, theme);
@@ -43,7 +44,7 @@ test("parlays screens", async ({ page }, testInfo) => {
       await open.click();
       await expect(page.getByTestId("parlay-details").first()).toBeVisible();
       await snap(page, "details", phone, theme);
-      if (phone) await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
     }
     await page.goto("/betting/record");
     await expect(page.getByTestId("record-page")).toBeVisible();

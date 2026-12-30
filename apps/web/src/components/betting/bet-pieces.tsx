@@ -6,10 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pollNight } from "@/app/(app)/betting/mybets/actions";
 import { pollParlays } from "@/app/(app)/betting/parlays/actions";
 import { Face, startText } from "@/components/betting/parlay-card";
-import { requests } from "@/components/betting/parlays-view";
 import { pct, type Night } from "@/lib/betting/live-bets";
 import { legLine, type BetDetail, type BetLeg } from "@/lib/betting/my-bets";
-import { inferLeg, legGame, legKey, normName, type GameLive, type LegLive } from "@/lib/betting/parlays";
+import { inferLeg, legGame, legKey, normName, requests, type GameLive, type LegLive } from "@/lib/betting/parlays";
 
 // What the My Bets list and a bet's own page share: a leg as a
 // row, and the live counts (the Parlays page's own poll: ESPN and Kalshi's public

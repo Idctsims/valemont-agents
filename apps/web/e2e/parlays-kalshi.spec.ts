@@ -41,7 +41,7 @@ test.describe("owner", () => {
   const ticket = () =>
     page.locator('[data-testid="parlay-ticket"][data-tier="lotto"]').filter({ hasText: "Test " }).first();
   // The fixtures were seeded once, so this one's first kickoff has likely passed: the mark says so.
-  const PLACED = /^Placed on Kalshi · \$5\.00 to pay \$40\.00( · marked after start)?$/;
+  const PLACED = /^Placed on Kalshi, \$5\.00 to pay \$40\.00(, marked after start)?$/;
   const sheet = () => page.getByTestId("parlay-sheet").getByTestId("parlay-details");
 
   const open = async () => {
@@ -57,11 +57,12 @@ test.describe("owner", () => {
     // A leftover mark from an interrupted run: undo it first.
     if (await d.getByTestId("kalshi-not-placed").isVisible()) await d.getByTestId("kalshi-not-placed").click();
     const legs = d.getByTestId("kalshi-checklist").getByTestId("kalshi-leg");
+    await d.getByTestId("kalshi-checklist").locator("summary").click();
     await expect(legs.first()).toBeVisible();
     const n = await legs.count();
     expect(n).toBeGreaterThan(1);
     for (let i = 0; i < n; i++) {
-      await expect(legs.nth(i)).toContainText(/^(YES|NO)/);
+      await expect(legs.nth(i)).toContainText(/^(Yes|No)/);
       await expect(legs.nth(i).getByRole("link")).toHaveAttribute("href", /^https:\/\/kalshi\.com\/markets\/[a-z0-9_-]+\/[a-z0-9_-]+\/[a-z0-9_-]+$/);
       await expect(legs.nth(i).getByRole("link")).toHaveAttribute("target", "_blank");
     }
@@ -94,7 +95,7 @@ test.describe("owner", () => {
     await expect(d.getByTestId("kalshi-checklist")).toHaveCount(0);
     await expect(d.getByTestId("kalshi-get")).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(ticket().getByTestId("parlay-placed")).toHaveText("Placed");
+    await expect(ticket().getByTestId("parlay-placed")).toHaveText(", placed on Kalshi");
 
     // A reload reads the mark back from the database.
     await open();

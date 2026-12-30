@@ -42,40 +42,42 @@ test.describe("owner", () => {
   const ticket = (tier: string) =>
     page.locator(`[data-testid="parlay-ticket"][data-tier="${tier}"]`).filter({ hasText: "Test " }).first();
 
-  test("each ticket shows its multiplier, paper stake and legs in words; no cents", async () => {
+  test("each ticket shows what $10 wins and its legs in words; no cents", async () => {
     await page.goto("/betting/parlays?day=e2e");
     await expect(page.getByTestId("betting-tab-parlays")).toHaveAttribute("aria-current", "page");
     const safer = ticket("safer");
-    await expect(safer.getByTestId("parlay-mult")).toHaveText("×2.42");
-    await expect(safer.getByTestId("parlay-stake")).toHaveText("$41.30");
-    await expect(safer).toContainText("PAPER");
-    await expect(safer).toContainText("Test Player");
-    await expect(safer).toContainText("4+ threes");
+    await expect(safer.getByTestId("parlay-win")).toHaveText("$10 to win $24");
+    await expect(safer).toContainText("Test Player 4+ threes");
+    await expect(page.getByTestId("parlays-page")).toContainText("Practice tickets, no real money.");
     await expect(safer).toContainText("Test Away doesn't win");
     await expect(safer).toContainText("Over 210.5");
     await expect(safer).not.toContainText("E2EPARLAY");
     await expect(page.getByTestId("parlays-page")).not.toContainText("¢");
   });
 
-  test("settled tickets show Hit / Missed and each leg's check or cross", async () => {
+  test("finished tickets show Hit / Missed and each leg's check or cross", async () => {
     const safer = ticket("safer");
     await expect(safer).toHaveAttribute("data-outcome", "hit");
     await expect(safer.getByTestId("parlay-result")).toHaveText("Hit");
-    await expect(safer.locator('[data-testid="parlay-leg"][data-state="hit"]')).toHaveCount(3);
+    await expect(safer.locator('[data-testid="leg-face"][data-tone="hit"]')).toHaveCount(3);
     const mid = ticket("mid");
     await expect(mid.getByTestId("parlay-result")).toHaveText("Missed");
-    await expect(mid.locator('[data-testid="parlay-leg"]').first()).toHaveAttribute("data-state", "miss");
-    await expect(mid).toContainText("−$15.80");
+    await expect(mid.getByTestId("leg-face").first()).toHaveAttribute("data-tone", "miss");
   });
 
-  test("the open cross-sport Lotto is its own, marked extrapolated fill, with more legs folded", async () => {
+  test("the open mixed-sports Lotto: six faces and the rest counted; every leg once it is open", async () => {
     const lotto = ticket("lotto");
-    await expect(lotto).toContainText("Cross-sport");
-    await expect(lotto).toContainText("extrapolated fill");
-    await expect(lotto.getByTestId("parlay-ring")).toHaveAttribute("aria-label", "0 of 11 legs cleared");
-    await expect(lotto.locator('[data-testid="parlay-leg"]')).toHaveCount(5);
-    await lotto.getByTestId("parlay-more").click();
-    await expect(lotto.locator('[data-testid="parlay-leg"]')).toHaveCount(11);
+    await expect(lotto).toContainText("Mixed sports, 11 legs");
+    await expect(lotto.getByTestId("leg-face")).toHaveCount(6);
+    await expect(lotto).toContainText("+5");
+    await page.waitForLoadState("networkidle"); // the live poll on open first: server actions queue
+    await lotto.getByTestId("parlay-details-open").click();
+    const d = page.getByTestId("parlay-sheet").getByTestId("parlay-details");
+    await expect(d.getByTestId("parlay-segs")).toHaveAttribute("aria-label", "0 of 11 legs in");
+    await expect(d.getByTestId("parlay-leg")).toHaveCount(11);
+    await d.getByTestId("parlay-pricing").locator("summary").click();
+    await expect(d.getByTestId("parlay-pricing")).toContainText("extrapolated fill");
+    await page.keyboard.press("Escape");
   });
 
   test("the tier filter is a list, never a total", async () => {
@@ -116,17 +118,19 @@ test.describe("owner", () => {
     await expect(menu.locator(`option[value="${day}"]`)).toContainText(/\d+ tickets?/);
   });
 
-  test("Details: stake, payout, the model's chance, CLV (proxy) with its ages and not profit, the log verbatim", async () => {
+  test("a ticket: its practice bet, our chance, the price against the close with its ages and not profit, the log verbatim", async () => {
     await ticket("safer").getByTestId("parlay-details-open").click();
     const d = page.getByTestId("parlay-sheet").getByTestId("parlay-details");
     await expect(d).toBeVisible();
-    await expect(d).toContainText("$41.30");
+    await expect(d.getByTestId("details-result")).toContainText("Hit. The practice bet was $41.30");
+    await d.getByTestId("parlay-pricing").locator("summary").click();
     await expect(d).toContainText("Pays if all hit");
     await expect(d.getByTestId("details-fair")).toHaveText("39.0%");
+    await d.getByTestId("parlay-close").locator("summary").click();
     await expect(d.getByTestId("details-clv")).toContainText("+1.8%");
-    await expect(d.getByTestId("details-ages")).toHaveText("median 1 min · max 3 min");
+    await expect(d.getByTestId("details-ages")).toHaveText("median 1 min, max 3 min");
     await expect(d).toContainText("not profit");
-    await expect(d).toContainText("Cohort 2 · P2.1");
+    await expect(d).toContainText("under rules P2.1");
     await d.getByTestId("parlay-log").locator("summary").click();
     await expect(d.getByTestId("parlay-log")).toContainText("YES Test Player: 4+ threes (Test Away at Test Home): ask 80¢");
     await page.keyboard.press("Escape");
@@ -141,22 +145,23 @@ test.describe("owner", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("the Record: four agents, cohorts apart, per $1 staked, CLV not profit", async () => {
+  test("the Record: four agents, rules apart, what $1 gave back, the close not profit", async () => {
     await page.goto("/betting/record?cohort=P2.1");
     await expect(page.getByTestId("record-page")).toHaveAttribute("data-cohort", "P2.1");
     await expect(page.getByTestId("record-agent")).toHaveCount(4);
     const safer = page.locator('[data-testid="record-agent"][data-tier="safer"]');
-    await expect(safer).toContainText("PAPER");
-    await expect(safer).toContainText("per $1 staked");
+    await expect(safer).toContainText("back for every $1");
+    await safer.getByTestId("record-more").locator("summary").click();
     await expect(safer).toContainText("not profit");
-    await expect(page.locator('[data-testid="record-agent"][data-scope="cross_sport"]')).toContainText("extrapolated fill");
+    await expect(page.locator('[data-testid="record-agent"][data-scope="cross_sport"]')).toContainText("mixed sports");
+    await expect(page.getByTestId("record-page")).toContainText("Practice tickets, no real money.");
     await expect(page.getByTestId("record-cohort-P2")).toBeVisible();
   });
 
   // Sharing several tickets (Dec 7; docs/superpowers/specs/2026-12-07-parlays-share-design.md). Only the
   // fixtures are picked: the worker refuses a test ticket's Kalshi link without calling Kalshi, and a real
   // ticket would make a real signed request. The share sheet is stubbed and records what it was handed.
-  test("Select, pick two fixtures, Share 2, Send: one PNG and the message; a filter keeps the picks", async () => {
+  test("Share, pick two fixtures, Share 2, Send: one PNG and the message; a filter keeps the picks", async () => {
     await page.addInitScript(() => {
       const w = window as unknown as { __shared?: { files: string[]; text: string } };
       Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
@@ -191,6 +196,6 @@ test.describe("owner", () => {
 
     await page.getByTestId("parlays-share-done").click();
     await expect(page.getByTestId("parlays-share-bar")).toHaveCount(0);
-    await expect(page.getByTestId("parlays-select")).toHaveText("Select");
+    await expect(page.getByTestId("parlays-select")).toHaveText("Share");
   });
 });

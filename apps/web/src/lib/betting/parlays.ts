@@ -96,7 +96,6 @@ export type ParlayDay = {
 };
 
 export const TIER_NAME: Record<string, string> = { safer: "Safer", mid: "Mid", lotto: "Lotto" };
-export const TIER_LEGS: Record<string, string> = { safer: "3–5 legs", mid: "6–10 legs", lotto: "11–20 legs" };
 const TIER_ORDER: Record<string, number> = { safer: 1, mid: 2, lotto: 3 };
 
 // --------------------------------------------------------------------------- money
@@ -120,11 +119,6 @@ export function multiplier(t: Pick<ParlayTicket, "stake" | "pays">): number {
 export function multText(t: Pick<ParlayTicket, "stake" | "pays">): string {
   const m = multiplier(t);
   return `×${m >= 100 ? m.toFixed(0) : m.toFixed(2)}`;
-}
-
-/** R per $1 staked as words: "−$0.26 per $1 staked". */
-export function perDollar(r: number): string {
-  return `${r < 0 ? "−" : "+"}$${Math.abs(r).toFixed(2)} per $1 staked`;
 }
 
 // --------------------------------------------------------------------------- legs in words
@@ -575,10 +569,6 @@ export type RecordRow = {
 
 export type ParlayRecord = { asof: number; cohorts: string[]; rows: RecordRow[] };
 
-export function cohortName(rv: string): string {
-  return rv === "P2" ? "Cohort 1 · P2" : rv === "P2.1" ? "Cohort 2 · P2.1" : `Rules ${rv}`;
-}
-
 // --------------------------------------------------------------------------- filters and the day menu
 
 /** One Chicago day in the day menu (db/092's parlay_days): ticket counts, never a sum of money. */
@@ -638,4 +628,37 @@ export function dayOption(e: ParlayDayEntry, today: string): string {
 export function menuDays(days: ParlayDayEntry[], shown: string): ParlayDayEntry[] {
   if (days.some((e) => e.d === shown)) return days;
   return [...days, { d: shown, n: 0, open: 0, hit: 0, miss: 0 }].sort((a, b) => b.d.localeCompare(a.d));
+}
+
+/** What the live poll asks for: each game (Game Day's id, else its Kalshi game ticker, db/095) with the
+ *  players the tickets name. */
+export function requests<T extends Pick<ParlayTicket, "legs">>(tickets: T[], games: ParlayDay["games"], only?: (t: T) => boolean) {
+  const by = new Map<string, { g?: number; k?: string; names: Set<string> }>();
+  for (const t of tickets) {
+    if (only && !only(t)) continue;
+    for (const l of t.legs) {
+      const key = legKey(l);
+      if (!key) continue;
+      const r = by.get(key) ?? (l.g ? { g: l.g, names: new Set<string>() } : { k: l.gk, names: new Set<string>() });
+      const x = inferLeg(l, l.g ? games[l.g] : undefined);
+      if (x.kind === "prop" && x.who) r.names.add(x.who);
+      by.set(key, r);
+    }
+  }
+  return [...by.values()].map((r) => ({ ...r, names: [...r.names] }));
+}
+
+/** What $1 gave back: "84¢", "$1.16". */
+export function back(r: number): string {
+  const c = Math.round((1 + r) * 100);
+  return c >= 100 ? `$${(c / 100).toFixed(2)}` : `${c}¢`;
+}
+
+/** Up or down with each finished ticket, $1 on every one; the dashes are even. */
+export function graphPaths(rs: readonly number[]): { even: string; line: string } {
+  const points = rs.reduce<number[]>((a, r) => [...a, a[a.length - 1] + r], [0]);
+  const lo = Math.min(...points), hi = Math.max(...points);
+  const y = (v: number) => (6 + ((hi - v) / (hi - lo || 1)) * 88).toFixed(1);
+  const x = (i: number) => ((i / (points.length - 1)) * 300).toFixed(1);
+  return { even: `M0 ${y(0)}H300`, line: points.slice(1).reduce((d, v, i) => `${d}H${x(i + 1)}V${y(v)}`, `M0 ${y(0)}`) };
 }
