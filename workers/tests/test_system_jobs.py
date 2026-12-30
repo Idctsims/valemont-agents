@@ -637,27 +637,6 @@ class Registry(unittest.TestCase):
         self.assertEqual(str(built["db_size"].trigger.timezone), "America/Chicago")
         self.assertEqual(built["health_monitor"].start_delay_s, 90)
 
-    def test_keep_warm_reads_everything_and_names_what_failed(self) -> None:
-        built = {j.name: j for j in system_jobs.build_system_jobs({})}
-        self.assertEqual(built["keep_warm"].expected_interval_s, 180)
-        reads, asked = [("home", "A"), ("sports", "B"), ("goals", "C")], []
-        with mock.patch.object(system_jobs.ledger, "warm_reads", lambda: reads), \
-                mock.patch.object(system_jobs.ledger, "warm_read", asked.append):
-            self.assertIn("3 reads", system_jobs.keep_warm().job_note)
-        self.assertEqual(asked, ["A", "B", "C"])
-
-        def one_down(sql: str) -> None:
-            asked.append(sql)
-            if sql == "B":
-                raise RuntimeError("timeout")
-
-        asked.clear()
-        with mock.patch.object(system_jobs.ledger, "warm_reads", lambda: reads), \
-                mock.patch.object(system_jobs.ledger, "warm_read", one_down), \
-                self.assertRaisesRegex(RuntimeError, "1 of 3 reads failed: sports"):
-            system_jobs.keep_warm()
-        self.assertEqual(asked, ["A", "B", "C"])
-
     def test_the_drill_is_opt_in(self) -> None:
         for value in ("", "false", "1", "yes"):
             with self.subTest(value=value):
@@ -679,7 +658,7 @@ class SystemOnlyBoot(SystemTestCase):
         orchestrator.start()
         self.addCleanup(orchestrator.shutdown, False)
         ids = {j.id for j in orchestrator._scheduler.get_jobs()}
-        self.assertEqual(ids, {"system:heartbeat", "system:keep_warm", "system:health_monitor",
+        self.assertEqual(ids, {"system:heartbeat", "system:health_monitor",
                                "system:db_size", "system:job_queue", "system:egress",
                                "system:goals_rollover", "system:goals_monday_push",
                                "system:capital_snapshot", "system:morning_brief",

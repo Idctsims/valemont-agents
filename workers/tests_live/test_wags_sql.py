@@ -23,7 +23,6 @@ from typing import Iterator
 
 import psycopg
 
-from core import ledger
 from core.paths import load_env
 
 load_env()
@@ -146,17 +145,6 @@ class Snapshot(WagsTestCase):
                     except psycopg.Error as exc:
                         cur.execute("ROLLBACK TO SAVEPOINT p")
                         self.fail(f"{key}: {exc}")
-
-    def test_every_read_keep_warm_makes_runs(self) -> None:
-        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-            try:
-                reads = ledger.warm_reads(conn=conn)
-                providers = conn.execute("SELECT count(*) FROM context_providers WHERE enabled").fetchone()[0]
-                self.assertEqual(len(reads), len(ledger.WARM_READS) + providers)
-                for _, sql in reads:
-                    ledger.warm_read(sql, conn=conn)
-            finally:
-                conn.rollback()
 
     def test_a_provider_that_raises_is_reported_and_sinks_nothing(self) -> None:
         with _rolled_back() as cur:
