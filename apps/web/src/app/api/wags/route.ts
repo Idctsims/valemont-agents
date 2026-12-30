@@ -11,6 +11,7 @@ import { forModel, loadThread, ventureNames } from "@/lib/wags/history";
 import { proposalLineTransform } from "@/lib/wags/proposals";
 import { pageSlice, parsePageContext } from "@/lib/wags/page-context";
 import { PERSONA, PERSONA_VERSION } from "@/lib/wags/persona";
+import { readSnapshot, recordSnapshot } from "@/lib/wags/snapshot-data";
 import { wagsTools, type WagsMetadata, type WagsUIMessage } from "@/lib/wags/tools";
 
 // POST /api/wags: one turn of a Wags thread, streamed.
@@ -18,8 +19,8 @@ import { wagsTools, type WagsMetadata, type WagsUIMessage } from "@/lib/wags/too
 //   1. owner, input, rate limit (12 user messages per rolling minute, counted
 //      by the database), budget (src/lib/ai/budget.ts: Sonnet, Haiku from 80%,
 //      refused at 100%);
-//   2. the user message is stored, then a context snapshot is built and
-//      recorded (db/029 context_snapshot_record), and the thread is rebuilt
+//   2. the user message is stored, then a context snapshot is built
+//      (lib/wags/snapshot.ts) and recorded, and the thread is rebuilt
 //      from the database (never from what the client sends);
 //   3. stream. System = [persona, context]; the cache breakpoint sits on the
 //      last system block, so both are cached. The clock and the page go on the
@@ -122,11 +123,9 @@ export async function POST(req: Request) {
 
   // Recorded, so what Wags knew stays on file. Local e2e (mock) only reads:
   // snapshots are append-only, and its "e2e …" rows would be there forever.
-  const snap = mock ? await supabase.rpc("context_snapshot") : await supabase.rpc("context_snapshot_record");
-  if (snap.error) return refuse(503, "Wags couldn't read your pillars just now. Try again in a moment.");
-  const { id: snapshotId, payload } = mock
-    ? { id: null, payload: snap.data as Record<string, unknown> }
-    : (snap.data as { id: number; payload: Record<string, unknown> });
+  const payload = await readSnapshot(supabase);
+  if (!payload) return refuse(503, "Wags couldn't read your pillars just now. Try again in a moment.");
+  const snapshotId = mock ? null : await recordSnapshot(supabase, user.id, payload);
 
   let model;
   try {
