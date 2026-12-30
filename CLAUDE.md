@@ -1226,6 +1226,19 @@ absent row as "I never looked."
 
 ## Current State (2026-10-09)
 
+- **Wags and the worker's memory, 2026-12-30 (UTC; the owner's evening of Dec 29):**
+  - **Wags reads each provider as its own call** (`apps/web/src/lib/wags/snapshot.ts`, six at a time), PR #231, merge `459b65a`, Vercel `success`. No migration.
+    - Why: `context_snapshot()` ran all 21 providers in one statement: 10.6 s cold, 1.5 s warm (slowest single one 1.8 s cold), against the signed-in role's 8 s. No Wags answer had been stored since Nov 6. It replaces the cached snapshot approved in November: the data stays live.
+    - A failing provider is `{"error"}` under its key and logged (`wags snapshot, left out:`). Same registry, key order, clock and dedupe. The Morning Brief still calls `context_snapshot()`.
+    - `tests_live.test_wags_sql` now runs **every** provider as the owner under the 8 s limit; a new provider must pass it. This closes the Nov 18 gap.
+    - **Pending:** the owner's first real message.
+  - **`keep_warm`, a worker job every 3 minutes:** it reads what Home, News, Sports, Tech, the Screening Room and Wags open on, one number back each, so the pages stay in the database's memory.
+    - Why (owner, the same evening: Home's cards took a long time): the database (328 MB) is larger than its 224 MB of shared buffers. With the pages in memory the home feed takes ~45 ms (about 18,000 buffers touched); from disk it took 3.6-5.8 s. Warm pages serve every connection (checked on 4 backends).
+    - **Made much worse that evening by the live test gate in five parallel streams:** the sports feed took 16 s and Home's film pick timed out three times (04:36-04:37 UTC). **Rule: never more than one `tests_live` stream against production while the owner may be using the app.**
+  - **Worker memory: not a steady leak.** Deployment `8dc1ba70` (Dec 22-28, sampled every 6 h): medians 181-188 MB to Dec 26, then 196-206 after a step that afternoon, flat since. On `1685c0e3` it sat at ~153 MB until the 10:33 Chicago parlay re-quote took it to 186, then ~175 after the :55 drop.
+    - The re-quote held the raw candidate rows, the markets and the re-priced markets together through ~80 s of Kalshi calls. Now the rows go as soon as they are converted, each repeated string is kept once, and `Market`, `Quote` and `Leg` use `slots`. Measured on 2,084 real markets: 5.4 MB held through the calls becomes ~2. Selection is unchanged.
+    - **Pending:** the resting figure after two slots on the new worker. Until then the last flat reading is ~200 MB.
+
 - **Database growth, 2026-11-20 (read via db_inspect and the Railway `db_size` log; MiB = 2^20):**
   - **Trend: ~1.43 MiB/day**, from 290,696,339 bytes (Nov 9) to 306,629,779 bytes (18:35 UTC Nov 19).
     The database was 316,763,283 bytes (~302.1 MiB) at 17:25 UTC Nov 20.

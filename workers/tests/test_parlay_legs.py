@@ -4,6 +4,7 @@ the spread at 3c, freshness at 20 minutes."""
 
 import json
 import unittest
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal as D
 
@@ -249,7 +250,7 @@ class FreshP(unittest.TestCase):
         m = market(p_yes=D("0.95"))
         (out,) = pl.with_fresh_p([m], {m.market_ticker: q("0.70", "0.72")})
         self.assertEqual(out.p_yes, D("0.710000"))
-        self.assertEqual(out.__dict__ | {"p_yes": m.p_yes}, m.__dict__)
+        self.assertEqual(asdict(out) | {"p_yes": m.p_yes}, asdict(m))
 
 
 class OrderAndAge(unittest.TestCase):

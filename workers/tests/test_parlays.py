@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal as D
 from pathlib import Path
@@ -111,7 +112,7 @@ class SharedRequote(LedgerTestCase):
             self.assertTrue(kb.SLOT_REQUOTE.is_set())  # the refresh yields for the whole re-quote
             return slot().requote
 
-        rows = [{k: v for k, v in market(i).__dict__.items()} for i in range(6)]
+        rows = [asdict(market(i)) for i in range(6)]
         data = ps.requote_slot(now=lambda: REQUOTED, read=lambda: (rows, {}), requote=requote)
         self.assertFalse(kb.SLOT_REQUOTE.is_set())
         self.assertEqual(len(calls), 1)
@@ -283,7 +284,7 @@ class LostSlot(LedgerTestCase):
             self.assertEqual(ps.running_since(self.KEY), REQUOTED)
             return slot().requote
 
-        rows = [{k: v for k, v in market(i).__dict__.items()} for i in range(3)]
+        rows = [asdict(market(i)) for i in range(3)]
         ps.requote_slot(now=lambda: REQUOTED, read=lambda: (rows, {}), requote=requote, timer=FakeTimer)
         (t,) = timers
         self.assertEqual(t.delay, 600.0)  # :33 to :43

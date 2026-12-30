@@ -3541,6 +3541,35 @@ class ForYouRow:
     why_it_matters: str | None
 
 
+#: What Home, News, Sports, Tech and the Screening Room open on, as the web asks
+#: for it (apps/web lib/feed/data.ts, lib/screening/recs.ts). keep_warm reads
+#: them, and every provider Wags reads, so the owner never waits on the disk.
+#: Each answers one number: nothing is carried out of the database.
+WARM_READS: Final[tuple[tuple[str, str], ...]] = (
+    ("home", "SELECT sum(octet_length(x::text)) FROM feed_for_you('home', 31, 0, NULL, NULL, 2) x"),
+    ("sports", "SELECT sum(octet_length(x::text)) FROM feed_for_you('sports', 31, 0) x"),
+    ("tech", "SELECT sum(octet_length(x::text)) FROM feed_for_you('tech', 31, 0) x"),
+    ("screening", "SELECT sum(octet_length(x::text)) FROM screening_for_you(12) x"),
+)
+WARM_TIMEOUT_S: Final = 30
+_PROVIDER_FN = re.compile(r"^(?:public\.)?ctx_[a-z0-9_]+\(\)$")
+
+
+def warm_reads(*, conn: psycopg.Connection | None = None) -> list[tuple[str, str]]:
+    """(name, SQL) of every read keep_warm makes: WARM_READS, then each enabled
+    context provider (db/029's registry)."""
+    with _brief_conn(conn) as c:
+        rows = c.execute("SELECT key, fn::text FROM context_providers WHERE enabled ORDER BY sort, key").fetchall()
+    return [*WARM_READS, *((k, f"SELECT octet_length({fn}::text)") for k, fn in rows if _PROVIDER_FN.match(fn))]
+
+
+def warm_read(sql: str, *, conn: psycopg.Connection | None = None) -> None:
+    """One of warm_reads(), for its effect on the database's memory only."""
+    with _brief_conn(conn) as c, c.transaction():
+        c.execute(f"SET LOCAL statement_timeout = '{WARM_TIMEOUT_S}s'")
+        c.execute(sql).fetchone()
+
+
 def feed_for_you(pillar: str, limit: int, offset: int = 0, *,
                  conn: psycopg.Connection | None = None) -> list[ForYouRow]:
     """db/039 feed_for_you(): the For you order, as the owner sees it."""

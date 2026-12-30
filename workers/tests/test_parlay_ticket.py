@@ -9,6 +9,7 @@ import gzip
 import itertools
 import json
 import unittest
+from dataclasses import asdict
 from collections import Counter
 from pathlib import Path
 from unittest import mock
@@ -56,7 +57,7 @@ class Order(unittest.TestCase):
         self.assertEqual([x.m.market_ticker for x in out], ["B", "C", "A", "A0"])
 
     def test_a_no_legs_mid_is_one_minus_the_yes_mid(self):
-        m = pl.Market(**(cand("N").leg.market.__dict__ | {"p_yes": D("0.15")}))
+        m = pl.Market(**(asdict(cand("N").leg.market) | {"p_yes": D("0.15")}))
         (no,), _ = pt.candidates([pl.Leg(m, "no", pl.Quote(D("0.18"), D("0.20"), NOW))])
         # NO ask = 1 - YES bid = 0.82; NO mid = 1 - 0.19 = 0.81
         self.assertEqual((no.ask, no.mid, no.ratio.quantize(D("0.0001"))), (D("0.82"), D("0.81"), D("1.0123")))
@@ -296,7 +297,7 @@ class Reasons(unittest.TestCase):
 
     def test_the_leg_is_named_by_its_kalshi_title_and_the_ticker_stays_the_key(self):
         leg = cand("KXNBAPTS-26NOV22AAABBB-P1-20").leg
-        titled = pt.Cand(pl.Leg(pl.Market(**{**leg.market.__dict__, "label": "  P One: 20+ "}), "no", leg.quote),
+        titled = pt.Cand(pl.Leg(pl.Market(**{**asdict(leg.market), "label": "  P One: 20+ "}), "no", leg.quote),
                          D("0.10"), D("0.21"))
         line = pt.leg_reasons([titled], [titled], {})[0]
         self.assertTrue(line.startswith("NO P One: 20+ pts: ask 21¢, mid 0.110, ask÷mid 1.909"), line)
@@ -306,7 +307,7 @@ class Reasons(unittest.TestCase):
         self.assertEqual(pt.leg_in(titled).label, "  P One: 20+ ")  # the pricer's refusals name it too
 
     def test_the_leg_in_words_has_its_stat_and_its_game(self):
-        base = cand("A").leg.market.__dict__
+        base = asdict(cand("A").leg.market)
 
         def label(**kw):
             return pt.label_of(pl.Market(**(base | kw)))
@@ -323,8 +324,8 @@ class Reasons(unittest.TestCase):
 
     def test_a_stale_stored_p_never_reaches_ordering(self):
         # Stored p would rank A first (ask/p 0.80/0.99); the fresh mids rank B first.
-        a = pl.Market(**(cand("A").leg.market.__dict__ | {"p_yes": D("0.99")}))
-        b = pl.Market(**(cand("B").leg.market.__dict__ | {"p_yes": D("0.50")}))
+        a = pl.Market(**(asdict(cand("A").leg.market) | {"p_yes": D("0.99")}))
+        b = pl.Market(**(asdict(cand("B").leg.market) | {"p_yes": D("0.50")}))
         quotes = {"A": pl.Quote(D("0.79"), D("0.81"), NOW), "B": pl.Quote(D("0.89"), D("0.91"), NOW)}
         fresh = pl.with_fresh_p([a, b], quotes)
         order, _ = pt.candidates([pl.Leg(m, "yes", quotes[m.market_ticker]) for m in fresh])

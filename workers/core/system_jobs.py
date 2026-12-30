@@ -12,6 +12,8 @@
                              retries with backoff, gives up after 5 attempts.
     health_drill     60 s    HEALTH_DRILL=true only: always fails, to prove
                              the alert path end to end.
+    keep_warm        3 min   reads what the pages and Wags open on, so it
+                             stays in the database's memory.
     goals_rollover   weekly  Monday 00:01 and the 1st 00:01, America/Chicago,
                              and once at boot: carries every ended week and
                              month not yet rolled (db/021), oldest first.
@@ -220,7 +222,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from apscheduler.triggers.combining import OrTrigger
 from apscheduler.triggers.cron import CronTrigger
@@ -300,6 +302,41 @@ QUEUE_CREDIT_DEFER = timedelta(hours=1)
 
 def heartbeat() -> None:
     """Nothing to do: the job_health ok stamp written by run_tracked is the beat."""
+
+
+# --------------------------------------------------------------- keep_warm
+
+KEEP_WARM_JOB = "keep_warm"
+KEEP_WARM_S = 3 * 60
+
+
+@dataclass(frozen=True)
+class WarmRun:
+    job_note: str
+
+
+def keep_warm(*, clock: Callable[[], float] = time.monotonic) -> WarmRun:
+    """Read what the pages and Wags open on, so it stays in the database's
+    memory (owner, 2026-12-29: Home's cards took seconds). The database is
+    larger than its 224 MB of shared buffers: pages nobody has read for a while
+    are dropped, and the next open waits on the disk (the news search: 3.6-5.8 s
+    from disk, ~0.1 s from memory). Reads only; one that fails never stops the
+    rest, and the job then fails naming it."""
+    failed: list[str] = []
+    slowest, slow_s, t0 = "", 0.0, clock()
+    reads = ledger.warm_reads()
+    for name, sql in reads:
+        t = clock()
+        try:
+            ledger.warm_read(sql)
+        except Exception as exc:
+            log.error("keep_warm: %s: %s", name, exc)
+            failed.append(name)
+        if clock() - t > slow_s:
+            slowest, slow_s = name, clock() - t
+    if failed:
+        raise RuntimeError(f"keep_warm: {len(failed)} of {len(reads)} reads failed: {', '.join(failed)}")
+    return WarmRun(f"{len(reads)} reads, {clock() - t0:.1f} s (slowest {slowest} {slow_s:.1f} s)")
 
 
 # ------------------------------------------------------------------ egress
@@ -864,6 +901,7 @@ def build_system_jobs(env: Mapping[str, str] = os.environ) -> list[SystemJob]:
                   check_db_size, misfire_grace=3600),
         SystemJob("job_queue", QUEUE_EXPECTED_S, IntervalTrigger(seconds=QUEUE_TICK_S), poll_queue,
                   misfire_grace=QUEUE_TICK_S - 1),
+        SystemJob(KEEP_WARM_JOB, KEEP_WARM_S, IntervalTrigger(seconds=KEEP_WARM_S), keep_warm, start_delay_s=30),
         SystemJob(EGRESS_JOB, EGRESS_INTERVAL_S, IntervalTrigger(seconds=EGRESS_INTERVAL_S), egress_job,
                   misfire_grace=600, start_delay_s=120),
         SystemJob("goals_rollover", WEEK_S,
