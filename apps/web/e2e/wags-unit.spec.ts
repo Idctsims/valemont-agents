@@ -11,6 +11,7 @@ import { expect, test } from "@playwright/test";
 import { alertDue, decide, mockAllowed, monthlyBudget } from "../src/lib/ai/policy";
 import { CHEAPEST_MODEL, PRICING, WAGS_MODEL, costUsd } from "../src/lib/ai/pricing";
 import { pageSlice, parsePageContext } from "../src/lib/wags/page-context";
+import { AT_ONCE, buildSnapshot, clock, rpcName, snapshotHash } from "../src/lib/wags/snapshot";
 import { forModel, rowsToMessages, type MessageRow } from "../src/lib/wags/thread";
 
 test.describe("budget policy", () => {
@@ -295,5 +296,54 @@ test.describe("the office", () => {
     ];
     expect(edgesFrom({ best_edges_tonight: rows })).toEqual([{ market: "A", cost: 54, worth: 61 }, { market: "No: B", cost: 55, worth: 60 }]);
     expect(edgesFrom(null)).toEqual([]);
+  });
+});
+
+test.describe("the context snapshot, one call per provider", () => {
+  const now = new Date("2026-12-30T05:07:00Z");
+  const reg = Array.from({ length: 21 }, (_, i) => ({ key: `p${i}`, fn: `ctx_p${i}()` }));
+
+  test("the clock is the owner's, as the SQL writes it", () => {
+    expect(clock(now)).toEqual({
+      built_at: "2026-12-30T05:07:00.000Z", local_date: "2026-12-29", local_time: "23:07",
+      weekday: "Tuesday", iso_week: "2026-W53", timezone: "America/Chicago",
+    });
+    expect(clock(new Date("2026-12-30T06:07:00Z")).local_time).toBe("00:07");
+  });
+  test("only a ctx_ function with no arguments is ever called", () => {
+    expect(rpcName("ctx_goals()")).toBe("ctx_goals");
+    expect(rpcName("public.ctx_goals()")).toBe("ctx_goals");
+    for (const bad of ["ctx_goals", "pg_sleep()", "ctx_goals(integer)", "x.ctx_goals()"]) expect(rpcName(bad), bad).toBeNull();
+  });
+  test("read side by side, at most AT_ONCE, keys in the registry's order", async () => {
+    let live = 0, most = 0;
+    const { payload, failed } = await buildSnapshot(reg, async (name) => {
+      most = Math.max(most, ++live);
+      await new Promise((r) => setTimeout(r, name === "ctx_p0" ? 30 : 3));
+      live--;
+      return { data: { name }, error: null };
+    }, now);
+    expect(most).toBe(AT_ONCE);
+    expect(failed).toEqual([]);
+    expect(Object.keys(payload).slice(0, 21)).toEqual(reg.map((p) => p.key));
+    expect(payload.p7).toEqual({ name: "ctx_p7" });
+  });
+  test("one that times out or throws is named under its key, the rest arrive", async () => {
+    const { payload, failed } = await buildSnapshot(reg, async (name) => {
+      if (name === "ctx_p3") return { data: null, error: { message: "canceling statement due to statement timeout" } };
+      if (name === "ctx_p4") throw new Error("fetch failed");
+      return { data: name === "ctx_p5" ? null : 1, error: null };
+    }, now);
+    expect(failed.sort()).toEqual(["p3", "p4"]);
+    expect(payload.p3).toEqual({ error: "canceling statement due to statement timeout" });
+    expect(payload.p4).toEqual({ error: "fetch failed" });
+    expect(payload.p5).toBeNull();
+    expect(payload.p20).toBe(1);
+  });
+  test("the hash is the data's, not the clock's or the key order's", () => {
+    const a = snapshotHash({ goals: { a: 1, b: [2, { c: 3, d: 4 }] }, ...clock(now) });
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(snapshotHash({ ...clock(new Date("2026-12-30T05:09:00Z")), goals: { b: [2, { d: 4, c: 3 }], a: 1 } })).toBe(a);
+    expect(snapshotHash({ goals: { a: 2, b: [2, { c: 3, d: 4 }] }, ...clock(now) })).not.toBe(a);
   });
 });
