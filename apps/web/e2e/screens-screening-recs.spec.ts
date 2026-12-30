@@ -38,7 +38,7 @@ test("screening recommendation screens", async ({ page }, testInfo) => {
     await expect(page.getByTestId("seen-pass").or(page.getByTestId("seen-none"))).toBeVisible();
     await snap(page, "recs-seen-card", phone, theme);
 
-    await page.goto("/screening?tab=trailers");
+    await page.goto("/screening?tab=trailers&view=for_you");
     await expect(page.getByTestId("trailer-view-for_you")).toHaveAttribute("aria-current", "page");
     await snap(page, "recs-trailers-for-you", phone, theme);
   }

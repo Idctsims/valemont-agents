@@ -11,9 +11,9 @@ import {
 import { useLiveSlate } from "./live-slate";
 import { TeamLogo, splitVars } from "./team-logo";
 
-// Home's sky (the approved mock, owner, Dec 29): the hour paints it, tonight's
-// games ride its arc as logos, and a big one that goes live opens its cover
-// out of its own logo. The slider looks ahead in the day and back.
+// Home's sky (the approved mock, owner, Dec 29): the hour paints it and
+// tonight's games ride its arc as logos. It always opens on the sky; tapping a
+// logo opens that game's cover. The slider looks ahead in the day and back.
 
 export type Tonight = { name: string; href: string; poster: string; line: string };
 
@@ -31,7 +31,6 @@ export function Sky({ day, weekday, tonight }: { day: string; weekday: string; t
   const real = hourAt(now);
   const [peek, setPeek] = useState<number | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const [shut, setShut] = useState<string | null>(null);
   const t = peek ?? real;
 
   const events = useMemo(() => {
@@ -44,11 +43,7 @@ export function Sky({ day, weekday, tonight }: { day: string; weekday: string; t
     ]);
   }, [rows, day, tonight]);
 
-  // The best game that is on takes over by itself; late at night, the title.
-  const best = skyGames(rows, day).find(isLive);
-  const auto = best ? `g${best.id}` : real >= 23 && tonight ? "title" : null;
-  const openKey = picked ?? (peek === null && auto !== shut ? auto : null);
-  const open = events.find((e) => e.key === openKey) ?? null;
+  const open = events.find((e) => e.key === picked) ?? null;
   const next = events.find((e) => (peek === null && e.game ? e.game.status === "scheduled" && e.hour > t - 1 : e.hour > t)) ?? null;
 
   const { under, over, mix } = skyAt(t);
@@ -84,7 +79,7 @@ export function Sky({ day, weekday, tonight }: { day: string; weekday: string; t
               key={e.key}
               type="button"
               aria-label={`${e.title}, ${e.game ? (statusLabel(e.game) ?? e.line) : e.line}`}
-              aria-expanded={openKey === e.key}
+              aria-expanded={picked === e.key}
               onClick={() => setPicked(e.key)}
               className={`sky-event ${on ? "sky-on" : ""} ${past ? "sky-past" : ""}`}
               style={{ left: `${Math.min(94, Math.max(6, at.x))}%`, top: `calc(${at.y}% - ${e.lift * 3.6}rem)` }}
@@ -106,7 +101,6 @@ export function Sky({ day, weekday, tonight }: { day: string; weekday: string; t
             onClick={() => {
               setPicked(null);
               setPeek(null);
-              setShut(open ? auto : null);
             }}
           >
             {open ? "Back to the sky" : "Back to now"}

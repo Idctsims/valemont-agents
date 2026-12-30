@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { BOOT_GATE_SCRIPT, BootSplash } from "@/components/boot-splash";
 import { ServiceWorker } from "@/components/pwa/service-worker";
 import { THEME_COLORS } from "@/generated/theme-colors";
+import { startupImage } from "@/lib/brand/splashes";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 
 import { display, mono, ui } from "./fonts";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   // Installed to the iPhone Home Screen: full screen, content under a
   // translucent status bar (the shell pads with safe-area insets).
-  appleWebApp: { capable: true, title: "Valemont", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Valemont", statusBarStyle: "black-translucent", startupImage },
   // Next emits mobile-web-app-capable for the line above; iOS still reads the
   // apple- prefixed name, so it is stated explicitly.
   other: { "apple-mobile-web-app-capable": "yes" },

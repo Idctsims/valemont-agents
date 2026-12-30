@@ -55,7 +55,7 @@ type ForYouRow = ViewRow & {
  * pillar is neutral or not interested. For you hides them in SQL. */
 const HIDDEN_LOOKBACK = 400;
 
-async function hiddenIds(supabase: SupabaseClient, pillar: Pillar): Promise<number[]> {
+export async function hiddenIds(supabase: SupabaseClient, pillar: Pillar): Promise<number[]> {
   const { data, error } = await supabase
     .from("v_feed_reaction_latest")
     .select("story_id, reaction")

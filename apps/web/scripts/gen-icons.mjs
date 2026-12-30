@@ -1,83 +1,72 @@
-// Generates the app icons: a "V" monogram in Instrument Serif, accent glyph
-// on the Night background inside a thin wood frame. Colours come from
+// Generates the app icons and the iPhone opening stills: a V made of two lit
+// towers with the sun between them, over dusk (src/lib/brand/mark.ts, the
+// same drawing the opening screen and the loader move). Colours come from
 // src/styles/tokens.css; nothing is restated here.
 //
-// Renders with Playwright's Chromium (already a dev dependency), so the glyph
-// is the real typeface, not a path traced by hand. Fetches the font from
-// Google Fonts once per run. Outputs are committed; rerun after a token or
-// design change:   pnpm gen:icons
-import { mkdirSync, readFileSync } from "node:fs";
+// Renders with Playwright's Chromium (already a dev dependency). Outputs are
+// committed; rerun after a token or design change:   pnpm gen:icons
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "@playwright/test";
+import sharp from "sharp";
 
-import { themeBlock } from "./gen-theme-colors.mjs";
+import { CITY, SUN, arms, city, windows } from "../src/lib/brand/mark.ts";
+import { SPLASHES } from "../src/lib/brand/splashes.ts";
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
-const night = themeBlock(readFileSync(root("src/styles/tokens.css"), "utf8"), "night");
+const css = readFileSync(root("src/styles/tokens.css"), "utf8");
+const token = (name) => {
+  const hex = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1];
+  if (!hex) throw new Error(`tokens.css has no --${name}`);
+  return hex;
+};
+const sky = `linear-gradient(${token("sky-dusk-1")}, ${token("city-rose")} 60%, ${token("sky-sunset-2")})`;
+const ground = token("city-ground");
+const lit = token("sky-lit");
+const sun = token("sky-sun");
 
-async function fontDataUri() {
-  // A bare User-Agent gets TrueType URLs back from the css2 API.
-  const css = await (
-    await fetch("https://fonts.googleapis.com/css2?family=Instrument+Serif&display=block", {
-      headers: { "User-Agent": "node" },
-    })
-  ).text();
-  const url = css.match(/src:\s*url\(([^)]+)\)/)?.[1];
-  if (!url) throw new Error("could not find the Instrument Serif font URL");
-  const buf = Buffer.from(await (await fetch(url)).arrayBuffer());
-  return `data:font/ttf;base64,${buf.toString("base64")}`;
-}
+const rects = (list, fill, rx = 0) => list.map((b) => `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}" fill="${fill}"/>`).join("");
 
-/**
- * kind:
- *   any       full-bleed Night square, wood frame inset 7%
- *   maskable  frame and glyph inside the 80% safe zone (Android crops to a
- *             circle or squircle), so the frame insets to 21%
- *   badge     Android status-bar badge: white glyph on transparent, no frame
- */
-function html(font, size, kind) {
-  const frameInset = kind === "maskable" ? 0.21 : 0.07;
-  const frame = Math.max(1, Math.round(size * (kind === "maskable" ? 0.012 : 0.016)));
-  const glyph = size * (kind === "maskable" ? 0.5 : kind === "badge" ? 0.92 : 0.66);
-  const bg = kind === "badge" ? "transparent" : night.bg;
-  const fg = kind === "badge" ? "#fff" : night.accent;
-  return `<!doctype html><html><head><style>
-  @font-face { font-family: IS; src: url(${font}); font-display: block; }
-  html, body { margin: 0; width: ${size}px; height: ${size}px; background: ${bg}; }
-  .frame { position: absolute; inset: ${size * frameInset}px;
-           border: ${frame}px solid ${night.wood}; border-radius: ${size * 0.06}px; }
-  .v { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-       font-family: IS; font-size: ${glyph}px; line-height: 1; color: ${fg};
-       /* Instrument Serif sits high in its em box; nudge the cap to optical centre. */
-       padding-top: ${glyph * 0.08}px; box-sizing: border-box; }
-  </style></head><body>
-  ${kind === "badge" ? "" : '<div class="frame"></div>'}
-  <div class="v">V</div></body></html>`;
-}
+/** awake: the sun up and the windows on. */
+const mark = (awake, colour = ground) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="100%" height="100%" style="display:block">
+  ${awake ? `<radialGradient id="g"><stop offset=".3" stop-color="${lit}" stop-opacity=".7"/><stop offset="1" stop-color="${lit}" stop-opacity="0"/></radialGradient>
+  <circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r * 2.6}" fill="url(#g)"/><circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r}" fill="${sun}"/>` : ""}
+  ${arms.map((d) => `<path d="${d}" fill="${colour}"/>`).join("")}${awake ? rects(windows.filter((b) => b.lit), lit, 4) : ""}</svg>`;
+
+const page = (body, bg) => `<!doctype html><style>html,body{margin:0;height:100%;overflow:hidden;background:${bg}}</style>${body}`;
+const icon = (inset) => page(`<div style="position:absolute;inset:${inset * 100}%">${mark(true)}</div>`, sky);
+// Android's status-bar badge: the V alone, white on nothing.
+const badge = page(mark(false, "white"), "transparent");
+/** The opening screen's first frame (styles/pages/brand.css): dark towers, no sun yet. */
+const still = page(`<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+  <div style="width:11rem;height:11rem;margin-top:-9rem">${mark(false)}</div><div style="margin-top:1.25rem;height:2.75rem"></div></div>
+  <svg viewBox="0 0 ${CITY.w} ${CITY.h}" preserveAspectRatio="xMidYMax slice" style="position:absolute;left:0;bottom:0;width:100%;height:12.5rem">${rects(city.map((t) => ({ ...t, w: t.w + 0.5 })), ground)}</svg>`, sky);
 
 const OUT = [
-  { file: "public/icons/icon-192.png", size: 192, kind: "any" },
-  { file: "public/icons/icon-512.png", size: 512, kind: "any" },
-  { file: "public/icons/maskable-512.png", size: 512, kind: "maskable" },
-  { file: "public/icons/badge-96.png", size: 96, kind: "badge" },
+  { file: "public/icons/icon-192.png", w: 192, html: icon(0.02) },
+  { file: "public/icons/icon-512.png", w: 512, html: icon(0.02) },
+  // Android crops this one to a circle: the V stays inside the safe zone.
+  { file: "public/icons/maskable-512.png", w: 512, html: icon(0.14) },
+  { file: "public/icons/badge-96.png", w: 96, html: badge, clear: true },
   // Next file conventions: <link rel="apple-touch-icon"> and <link rel="icon">.
-  { file: "src/app/apple-icon.png", size: 180, kind: "any" },
-  { file: "src/app/icon.png", size: 48, kind: "any" },
+  { file: "src/app/apple-icon.png", w: 180, html: icon(0.02) },
+  { file: "src/app/icon.png", w: 48, html: icon(0) },
+  ...SPLASHES.map(({ w, h, x }) => ({ file: `public/splash/${w * x}x${h * x}.png`, w, h, x, html: still, small: true })),
 ];
 
-const font = await fontDataUri();
 const browser = await chromium.launch();
 try {
   mkdirSync(root("public/icons"), { recursive: true });
-  for (const { file, size, kind } of OUT) {
-    const page = await browser.newPage({ viewport: { width: size, height: size } });
-    await page.setContent(html(font, size, kind));
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: root(file), omitBackground: kind === "badge" });
-    await page.close();
-    console.log(`${file}  ${size}px  ${kind}`);
-  }
+  mkdirSync(root("public/splash"), { recursive: true });
+  await Promise.all(OUT.map(async ({ file, w, h = w, x = 1, html, clear = false, small = false }) => {
+    const tab = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: x });
+    await tab.setContent(html);
+    const png = await tab.screenshot({ omitBackground: clear });
+    writeFileSync(root(file), small ? await sharp(png).png({ palette: true, colours: 256, dither: 1 }).toBuffer() : png);
+    await tab.close();
+    console.log(`${file}  ${w * x}x${h * x}`);
+  }));
 } finally {
   await browser.close();
 }

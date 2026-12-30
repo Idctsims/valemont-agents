@@ -75,25 +75,82 @@
   .tile-wide { grid-column: span 2; }
   .tile-tall { grid-row: span 2; }
   .tile-brass { background: var(--vm-brass); color: var(--vm-on-brass); }
-  .tile-gold { background: var(--vm-gold); color: var(--vm-on-brass); }
-  .tile-green { background: var(--vm-green-fill); color: var(--vm-on-sky); }
-  .tile-ink { background: var(--vm-ink-fill); color: var(--vm-on-sky); }
   .tile-brass.tile-wide { justify-content: flex-start; }
   .tile-huge { font-size: 2.5rem; line-height: 1.05; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+  .tile-mid { font-size: 1.75rem; line-height: 1.08; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   .tile-small { font-size: 1.375rem; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
-  .tile-word { display: block; font-size: 2.5rem; line-height: 1.05; }
   .tile-worth { display: block; font-size: 3.25rem; line-height: 1.05; }
   .tile-poster { padding: 0; color: var(--vm-on-sky); }
   .tile-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .tile-shade { position: absolute; inset: auto 0 0; padding: 3.75rem 0.875rem 0.875rem; background: linear-gradient(transparent, color-mix(in srgb, black 85%, transparent)); }
+  .tile-wait { animation: vm-wait 1s infinite alternate; }
+  @keyframes vm-wait { from { opacity: 0.85; } to { opacity: 0.4; } }
+
+  .tile-wags { display: flex; align-items: center; gap: 0.625rem; font-size: 0.875rem; }
+  .tile-wags i { position: relative; flex: none; width: 2.625rem; height: 2.625rem; overflow: hidden; border-radius: 50%; background: color-mix(in srgb, var(--vm-on-brass) 16%, transparent); }
+  .tile-wags img { position: absolute; left: 50%; bottom: -0.25rem; width: 2.75rem; max-width: none; transform: translateX(-50%); }
+
+  /* The power word, on the Arsenal's own foil. */
+  .tile-foil { container-type: inline-size; color: var(--ars-gilt); background: linear-gradient(118deg, var(--ars-deep), var(--ars-foil) 34%, var(--ars-foil-2) 50%, var(--ars-foil-3) 62%, var(--ars-deep)); }
+  .tile-foil > * { position: relative; }
+  .foil-letter { position: absolute; right: -0.5rem; top: -3.5rem; font-size: 17rem; line-height: 1; color: var(--ars-foil-4); opacity: 0.22; }
+  .foil-word { display: block; font-size: min(5rem, calc(205cqw / var(--n))); line-height: 0.95; white-space: nowrap; }
+  .foil-means { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 0.25rem; color: var(--vm-on-sky); font-size: 0.9375rem; line-height: 1.3; }
+
+  /* The week, as the Goals skyline. */
+  .tile-city { color: var(--vm-on-sky); background: linear-gradient(var(--sky-dusk-1), var(--city-rose) 72%, var(--city-peach)); }
+  .tile-count { display: block; font-size: 2rem; line-height: 1.1; }
+  .mini-city { position: absolute; inset: auto 0.75rem 0; display: flex; align-items: flex-end; gap: 0.3125rem; padding-bottom: 0.4375rem; }
+  .mini-city::after { content: ""; position: absolute; inset: auto -0.75rem 0; height: 0.4375rem; background: var(--city-ground); }
+  .mini-city > span { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 0.1875rem; }
+  .mini-city b { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0.1875rem; padding: 0.25rem 0.25rem 0.1875rem; background: var(--city-wall); }
+  .mini-city i { height: 0.3125rem; background: var(--city-dark); }
+  .mini-city .lit { background: var(--sky-lit); }
+  .mini-done { color: var(--sky-lit); }
+
+  .tile-due { background: var(--p-sky); color: var(--p-on); }
+  .tile-due .place { position: absolute; right: 0.75rem; bottom: 0; width: auto; height: 92%; }
+  .tile-due > span { position: relative; max-width: 58%; }
+
+  .tile-photo { padding: 0; background: var(--c); color: var(--vm-on-sky); }
+  .tile-photo.tile-wide .photo-title { font-size: 1.5rem; }
+
+  /* A practice ticket: its tier's colour, a stub torn along the dots. */
+  .tile-ticket { --t: var(--ticket-safer); padding: 0; flex-direction: row; gap: 0; background: var(--t); color: var(--vm-on-sky); }
+  .tile-ticket[data-tier="mid"] { --t: var(--ticket-mid); }
+  .tile-ticket[data-tier="lotto"] { --t: var(--ticket-lotto); }
+  .ticket-main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 0.875rem 0 0.875rem 1rem; }
+  .ticket-win { font-size: 2.25rem; line-height: 1; white-space: nowrap; }
+  .ticket-faces { display: flex; }
+  .ticket-faces > span { flex: none; width: 3.25rem; margin-right: -0.5rem; border-radius: 99px; background: var(--vm-surface); box-shadow: 0 0 0 3px var(--t); }
+  .ticket-stub { position: relative; flex: none; width: 5.25rem; display: grid; align-content: center; justify-items: center; border-left: 2px dashed color-mix(in srgb, var(--vm-on-sky) 55%, transparent); text-align: center; font-size: 0.875rem; line-height: 1.2; }
+  .ticket-stub::before, .ticket-stub::after { content: ""; position: absolute; left: -0.6875rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--vm-bg); }
+  .ticket-stub::before { top: -0.625rem; }
+  .ticket-stub::after { bottom: -0.625rem; }
+  .ticket-stub b { font-size: 2.5rem; line-height: 1; font-weight: 400; }
+
+  /* New trailers: the newest big, the next three under it. */
+  .tile-trailers { padding: 0; gap: 0; background: var(--vm-ink-fill); color: var(--vm-on-sky); }
+  .trailer-top { flex: 1; min-height: 0; display: flex; flex-direction: column; text-align: left; }
+  .trailer-pic { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .trailer-pic img, .trailer-next img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .trailer-pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(color-mix(in srgb, black 55%, transparent), transparent 35%); }
+  .trailer-name { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.75rem 0.25rem 1rem; }
+  .trailer-name :is(b, span span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
+  .trailer-name span b { font-size: 1.5rem; line-height: 1.1; font-weight: 400; }
+  .trailer-name i { flex: none; display: grid; place-items: center; width: 2.625rem; height: 2.625rem; border-radius: 50%; background: var(--vm-on-sky); color: var(--vm-ink-fill); }
+  .trailer-bar { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 0.25rem 0 1rem; font-size: 0.875rem; pointer-events: none; }
+  .trailer-bar a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; pointer-events: auto; }
+  .trailer-next { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
+  .trailer-next button { min-width: 0; text-align: left; font-size: 0.8125rem; line-height: 1.25; }
+  .trailer-next i { position: relative; display: block; aspect-ratio: 16 / 9; margin-bottom: 0.3125rem; overflow: hidden; border-radius: 0.625rem; background: var(--city-dark); }
+  .trailer-next span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+
   .tile-game { color: var(--vm-on-sky); background: linear-gradient(112deg, var(--a, var(--vm-accent)) 0 49.7%, var(--b, var(--vm-bar)) 50%); }
   .tile-game::before { content: ""; position: absolute; inset: 0; background: linear-gradient(color-mix(in srgb, black 35%, transparent), transparent 40%, color-mix(in srgb, black 45%, transparent)); }
   .tile-game > * { position: relative; }
   .tile-score { display: grid; grid-template-columns: 5rem 1fr 1fr 5rem; align-items: center; text-align: center; font-size: 3.625rem; line-height: 1; }
   .tile-logo { width: 5rem; height: 5rem; }
-  .tile-floors { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.5rem; }
-  .tile-floors i { width: 0.625rem; height: 0.875rem; background: var(--vm-surface-3); }
-  .tile-floors .lit { background: var(--vm-gold); }
   .tile-bets { background: var(--vm-pick); }
   .tile-bets svg { position: absolute; inset: auto 0 0; width: 100%; height: 58%; }
   .tile-bets .line { fill: none; stroke-width: 3; vector-effect: non-scaling-stroke; stroke: var(--vm-hit); }
@@ -114,11 +171,10 @@
     .cover-poster { left: auto; width: 62%; object-position: 50% 14%; mask-image: linear-gradient(90deg, transparent, black 45%); }
     .next-card { margin-top: -1.875rem; padding: 1.25rem 1.5rem; }
     .wall { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 11rem; gap: 0.75rem; padding-top: 1.625rem; }
-    .tile-full { grid-column: span 4; }
     .tile-huge { font-size: 3.25rem; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tile { animation: none; }
+    .tile, .tile-wait { animation: none; }
     .cover { transition: none; }
   }
 }
