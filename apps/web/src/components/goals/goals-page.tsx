@@ -8,6 +8,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { amount, isDone, percent, statusText, stepOf, targetFrom, type Check, type Daily, type Idea } from "@/lib/goals/city";
 import { WEEKLY_CAP, type Area, type Horizon } from "@/lib/goals/period";
 import { holdsSlot, isFolded, ordered, overCapMessage, weekTally, type Goal, type GoalStatus } from "@/lib/goals/types";
+import { VIEWS, type View } from "@/lib/goals/views";
 import type { Workstream } from "@/lib/ventures/types";
 
 import { City, FLOOR_WORD, MONTHS, Towers, YearCity } from "./city";
@@ -17,15 +18,6 @@ import { AreaChips, GoalRow, HowMany, VentureChips, type VentureOption } from ".
 // Goals as a skyline (the approved mock, owner, Dec 29). Five views of one
 // page, all loaded together, so a tab is instant. A tap shows at once
 // (useOptimistic) and the server render after each action replaces it.
-
-export const VIEWS = [
-  { key: "today", label: "Today" },
-  { key: "week", label: "Week" },
-  { key: "month", label: "Month" },
-  { key: "long-term", label: "Long term" },
-  { key: "history", label: "Past" },
-] as const;
-export type View = (typeof VIEWS)[number]["key"];
 
 type Change =
   | { type: "add"; goal: Goal }

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 
 import { GoalRow } from "@/components/goals/goal-row";
-import { GoalsPage, VIEWS, type View } from "@/components/goals/goals-page";
+import { GoalsPage } from "@/components/goals/goals-page";
 import { requireOwner } from "@/lib/auth";
 import { byMonth, ideas } from "@/lib/goals/city";
 import { ensureRollover, finishedSince, loadDailies, longTermGoals, monthGoals, weekGoals, weekHistory, type PastWeek } from "@/lib/goals/data";
 import { addDays, localToday, monthName, monthStart, weekRange, weekStart } from "@/lib/goals/period";
 import { ordered } from "@/lib/goals/types";
+import { VIEWS, type View } from "@/lib/goals/views";
 import { createClient } from "@/lib/supabase/server";
 import { floorsFor, ventureLinks } from "@/lib/ventures/data";
 
