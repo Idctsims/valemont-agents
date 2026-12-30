@@ -55,7 +55,7 @@ REQUOTE_PAGE = 1000
 REQUOTE_PER_EVENT_MAX = kb.PER_EVENT_MAX
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)  # slots: a busy slate holds ~15,000 of them
 class Market:
     """One board market as the candidate reader returns it."""
 
@@ -92,7 +92,7 @@ class Market:
     game_title: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Quote:
     yes_bid: Decimal | None
     yes_ask: Decimal | None
@@ -102,7 +102,7 @@ class Quote:
     expires: datetime | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Leg:
     market: Market
     side: str
@@ -128,7 +128,14 @@ def markets_from_rows(rows: Iterable[Mapping[str, Any]]) -> list[Market]:
     def d(v: Any) -> Decimal | None:
         return None if v is None else Decimal(str(v))
 
-    return [Market(**{**r, "line": d(r["line"]), "p_yes": d(r["p_yes"]), "yes_bid": d(r["yes_bid"]),
+    # One copy of each repeated string (the driver makes a new one per row: every
+    # market of a game carried its own copy of the game's names).
+    seen: dict[str, str] = {}
+
+    def once(v: Any) -> Any:
+        return seen.setdefault(v, v) if type(v) is str else v
+
+    return [Market(**{**{k: once(v) for k, v in r.items()}, "line": d(r["line"]), "p_yes": d(r["p_yes"]), "yes_bid": d(r["yes_bid"]),
                       "yes_ask": d(r["yes_ask"]), "p_books": d(r.get("p_books")), "p_espn": d(r.get("p_espn"))})
             for r in rows]
 

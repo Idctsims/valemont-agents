@@ -237,8 +237,12 @@ def requote_slot(*, now: Callable[[], datetime] = lambda: datetime.now(timezone.
         rows, cut = read()
         read_s = time.monotonic() - t0
         markets = pl.markets_from_rows(rows)
+        # The raw rows are most of the slot's memory; held through the ~80 s of
+        # Kalshi calls, they left the worker ~20 MB heavier for good (Dec 29).
+        del rows
         rq = requote(pl.requote_order(markets))
         fresh = pl.with_fresh_p(markets, rq.quotes)
+        del markets
         data = SlotQuotes(key=slot_key(started), markets=fresh, quotes=dict(rq.quotes), cut=dict(cut), requote=rq,
                           started_at=started, finished_at=now(), read_seconds=read_s,
                           normalized=pl.normalized_events(fresh, rq.quotes))

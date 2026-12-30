@@ -23,6 +23,7 @@ from typing import Iterator
 
 import psycopg
 
+from core import ledger
 from core.paths import load_env
 
 load_env()
@@ -125,6 +126,37 @@ class Snapshot(WagsTestCase):
         self.assertEqual(snap["local_date"], today)
         self.assertRegex(snap["iso_week"], r"^\d{4}-W\d{2}$")
         self.assertRegex(snap["local_time"], r"^\d{2}:\d{2}$")
+
+    def test_every_provider_answers_the_owner_within_the_signed_in_limit(self) -> None:
+        """The web reads each provider as its own call (apps/web lib/wags/snapshot.ts),
+        so each one alone must finish inside authenticated's 8 s statement_timeout,
+        under RLS, without raising. (Dec 29: all 21 in one statement took 10.6 s cold.)"""
+        with _rolled_back() as cur:
+            cur.execute("SELECT key, fn::text FROM context_providers WHERE enabled ORDER BY sort, key")
+            providers = cur.fetchall()
+            _act_as(cur, "authenticated", self.owner)
+            cur.execute("SET LOCAL statement_timeout = '8s'")
+            self.assertGreaterEqual(len(providers), 3)
+            for key, fn in providers:
+                with self.subTest(provider=key):
+                    self.assertRegex(fn, r"^(public\.)?ctx_[a-z0-9_]+\(\)$", "the web calls no other shape")
+                    cur.execute("SAVEPOINT p")
+                    try:
+                        cur.execute(f"SELECT length({fn}::text)")
+                    except psycopg.Error as exc:
+                        cur.execute("ROLLBACK TO SAVEPOINT p")
+                        self.fail(f"{key}: {exc}")
+
+    def test_every_read_keep_warm_makes_runs(self) -> None:
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            try:
+                reads = ledger.warm_reads(conn=conn)
+                providers = conn.execute("SELECT count(*) FROM context_providers WHERE enabled").fetchone()[0]
+                self.assertEqual(len(reads), len(ledger.WARM_READS) + providers)
+                for _, sql in reads:
+                    ledger.warm_read(sql, conn=conn)
+            finally:
+                conn.rollback()
 
     def test_a_provider_that_raises_is_reported_and_sinks_nothing(self) -> None:
         with _rolled_back() as cur:

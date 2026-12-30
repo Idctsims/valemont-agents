@@ -13,6 +13,7 @@ the capture and resolution writes. Faked: Kalshi (settlement values and candles)
 from __future__ import annotations
 
 import unittest
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from decimal import Decimal as D
 from typing import ClassVar
@@ -44,7 +45,7 @@ class FullLoop(LiveLedgerTestCase):
         now = self.server_now()
         kick = now + timedelta(seconds=3)
         expires = now + timedelta(seconds=5)
-        ms = [pl.Market(**(tp.market(i).__dict__ | {"starts_at": kick, "game_ticker": f"LG{i}",
+        ms = [pl.Market(**(asdict(tp.market(i)) | {"starts_at": kick, "game_ticker": f"LG{i}",
                                                      "market_ticker": f"KXNBAPTS-LG{i}-P{i}-10",
                                                      "event_ticker": f"KXNBAPTS-LG{i}"})) for i in range(5)]
         quotes = {m.market_ticker: pl.Quote(m.yes_bid, m.yes_ask, now, expires) for m in ms}
